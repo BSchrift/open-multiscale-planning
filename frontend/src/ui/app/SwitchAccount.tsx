@@ -2,7 +2,7 @@
 // person chooses here: erase this device's data and sign in, or cancel, which signs that account out again.
 
 import { Suspense } from 'react';
-import { syncStatus, unsyncedChanges } from '../../core/sync';
+import { syncStatus } from '../../core/sync';
 import { lazyScreen, ScreenBoundary } from './screenLoad';
 import { useApp, useQuery } from './store';
 
@@ -12,7 +12,7 @@ export function SwitchAccount() {
   const { sync } = useApp();
   const { data } = useQuery(
     async (sql) =>
-      sync && (await syncStatus(sql)).lastError === 'other_account' ? { email: await sync.email(), unsynced: await unsyncedChanges(sql) } : null,
+      sync && (await syncStatus(sql)).lastError === 'other_account' ? { email: await sync.email(), unsynced: (await sync.signingOut.unsynced()).length } : null,
     [sync],
     { status: true },
   );

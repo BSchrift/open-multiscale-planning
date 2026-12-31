@@ -9,6 +9,7 @@ import { AREAS, DESKTOP_TABS, PHONE_TABS, tabForArea } from './registry';
 import type { AreaId } from './registry';
 import { fakeUpdater, renderApp, renderScreen } from './testing';
 import type { AppSync } from '../../core/syncRunner';
+import { noSigningOut } from '../../core/sync-testing';
 
 afterEach(cleanup);
 
@@ -675,6 +676,7 @@ describe('a Google consent finished in the browser', () => {
         listeners.add(listener);
         return () => void listeners.delete(listener);
       },
+      signingOut: noSigningOut(),
     } as unknown as AppSync;
     return { sync, finish: (outcome: string) => act(() => listeners.forEach((listener) => listener(outcome))) };
   }

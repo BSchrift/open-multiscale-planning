@@ -85,10 +85,12 @@ export function ShiftDays(props: { data: WeekData; model: WeekModel; onClose(): 
 
   const body = (
     <>
-      <div className="between">
-        <h2>Shift days</h2>
-        <Button variant="icon" icon="close" label="Close" type="button" onClick={onClose} />
-      </div>
+      {!phone && (
+        <div className="between">
+          <h2>Shift days</h2>
+          <Button variant="icon" icon="close" label="Close" type="button" onClick={onClose} />
+        </div>
+      )}
       <div className="shiftchips" role="group" aria-label="Days to shift">
         {[0, 1, 2, 3, 4, 5, 6].map((i) => {
           const date = addDays(week, i);

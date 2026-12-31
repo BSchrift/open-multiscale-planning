@@ -49,7 +49,7 @@ export function SwitchSheet(props: { sync: AppSync; email: string | null; unsync
         <Button {...btn} type="button" disabled={busy} onClick={cancel}>
           Cancel
         </Button>
-        <Button {...btn} variant="primary" type="button" disabled={busy} onClick={() => void run(erase)}>
+        <Button {...btn} variant="destructive" filled type="button" disabled={busy} onClick={() => void run(erase)}>
           Erase and sign in
         </Button>
       </div>

@@ -555,7 +555,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
   const askPractice = askBlock && data.records.practices.find((p) => p.id === askBlock.practice_id);
   // Phone draws it in a sheet, so it's only here when there's something to ask.
   const keepAsk = askBlock && askPractice && ask && keepQuestion(askPractice, askBlock, weekday(askBlock.date), ask.wasMin) && (
-    <KeepAsk practice={askPractice} slot={askBlock} day={weekday(askBlock.date)} wasMin={ask.wasMin} onKeep={(c) => void keepPractice(c)} onNo={() => setAsk(null)} />
+    <KeepAsk sheet={phone} practice={askPractice} slot={askBlock} day={weekday(askBlock.date)} wasMin={ask.wasMin} onKeep={(c) => void keepPractice(c)} onNo={() => setAsk(null)} />
   );
   // A practice's other sessions this week, as Place the rest would put them.
   const also = cur?.practice && !editB && usual && usual.length > 1 ? usual.filter((x) => !same(x, usual[0]!)) : [];
@@ -607,8 +607,8 @@ export function ScheduleStep(props: ScheduleStepProps) {
   const removingRow = s.rows.find((r) => r.id === removing?.id && r.task);
   // Cancel takes focus, so Enter alone keeps the task.
   const confirm = removingRow && (
-    <Popover label={`Remove ${removingRow.title} from this week`} onClose={() => setRemoving(null)}>
-      <p>{`Remove ${removingRow.title} from this week's plan? It stays in ${removingRow.oneOff ? 'One offs' : 'its project'}.`}</p>
+    <Popover label={`Remove ${removingRow.title} from this week`} title={`Remove ${removingRow.title} from this week?`} onClose={() => setRemoving(null)}>
+      <p>{`It stays in ${removingRow.oneOff ? 'One offs' : 'its project'}.`}</p>
       <div className="row">
         <Button className={phone ? 'grow' : 'sm'} type="button" autoFocus onClick={() => setRemoving(null)}>
           Cancel
@@ -1073,16 +1073,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
         </div>
       </div>
       {listOpen && (
-        <Sheet label="All picked tasks" tall onClose={() => setListOpen(false)}>
-          <div className="between">
-            <div>
-              <h2>All tasks</h2>
-              <div className="small quiet schlines">{lines(progress)}</div>
-            </div>
-            <Button type="button" onClick={() => setListOpen(false)}>
-              Close
-            </Button>
-          </div>
+        <Sheet label="All picked tasks" title="All tasks" under={<div className="small quiet schlines">{lines(progress)}</div>} tall onClose={() => setListOpen(false)}>
           {s.rows.length === 0 && <p className="small quiet">Nothing is picked yet.</p>}
           {groups.map((g) => {
             const List = g.name === 'Tasks' ? 'ol' : 'ul';
@@ -1140,11 +1131,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
       {/* Beside All tasks rather than in it, so the two sheets don't share focus or Esc. */}
       {confirm}
       {both.asking}
-      {keepAsk && (
-        <Sheet label="Use this in future weeks too?" onClose={() => setAsk(null)}>
-          {keepAsk}
-        </Sheet>
-      )}
+      {keepAsk}
       {phone && split && <SplitAsk ask={split} sheet onDone={() => setSplit(null)} />}
     </>
   );

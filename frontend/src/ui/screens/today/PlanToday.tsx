@@ -165,23 +165,25 @@ function DayLine(props: { plan: PlanTodayModel }) {
 }
 
 /** Plan today's contents, the same in the phone's sheet and desktop's panel. checkIn is the missed blocks' row. */
-function Body(props: { plan: PlanTodayModel; checkIn: ReactNode; onClose(): void; onWeek?(): void; onChoose(item: LaneItem): void }) {
+function Body(props: { head: RefObject<HTMLHeadingElement | null>; plan: PlanTodayModel; checkIn: ReactNode; onClose(): void; onWeek?(): void; onChoose(item: LaneItem): void }) {
   const { plan } = props;
   const { layout } = useApp();
   const big = useLargeText();
   const openPractice = useOpenPractice();
   // Always here, so it takes focus once a list is empty.
-  const head = useRef<HTMLHeadingElement>(null);
+  const { head } = props;
   const freeSaid = plan.free < 0 ? `${formatMinutes(-plan.free)} over` : `${formatMinutes(plan.free)} free`;
   const waiting = plan.items.length + plan.listed.length;
   return (
     <>
-      <div className="between">
-        <h2 ref={head} tabIndex={-1}>
-          Plan today
-        </h2>
-        <Button variant="icon" icon="close" label="Close" type="button" onClick={props.onClose} />
-      </div>
+      {layout !== 'phone' && (
+        <div className="between">
+          <h2 ref={head} tabIndex={-1}>
+            Plan today
+          </h2>
+          <Button variant="icon" icon="close" label="Close" type="button" onClick={props.onClose} />
+        </div>
+      )}
       {layout === 'phone' && !big && <DayLine plan={plan} />}
       <p className="ptfig">
         <span className="strong">Today</span>{' '}
@@ -290,10 +292,12 @@ function PhoneSheet(props: { data: TodayData; missed: Missed; place: HostWeek['p
       cancel: () => back(item, false),
     });
   };
+  // Kept through the time one's placed by hand, when the sheet gives way.
+  const head = useRef<HTMLHeadingElement>(null);
   if (away) return null;
   return (
-    <Sheet label="Plan today" onClose={onClose} tall className={`tdsheet ptsheet${big ? ' dlbig' : ''}`}>
-      {plan && <Body plan={plan} checkIn={<Since data={props.data} missed={props.missed} onClose={onClose} />} onClose={onClose} onWeek={props.onWeek} onChoose={choose} />}
+    <Sheet label="Plan today" headRef={head} onClose={onClose} tall className={`tdsheet ptsheet${big ? ' dlbig' : ''}`}>
+      {plan && <Body head={head} plan={plan} checkIn={<Since data={props.data} missed={props.missed} onClose={onClose} />} onClose={onClose} onWeek={props.onWeek} onChoose={choose} />}
       <Said />
     </Sheet>
   );
@@ -346,6 +350,7 @@ export function PlanTodayPanel(props: {
     };
     onPlacing({ item, at: plan.startOf(item), place: (at) => void place(at) });
   };
+  const head = useRef<HTMLHeadingElement>(null);
   return (
     <section className="card dlcol ptpanel stack8" aria-label="Plan today">
       {plan && placing ? (
@@ -361,7 +366,7 @@ export function PlanTodayPanel(props: {
           />
         </div>
       ) : (
-        plan && <Body plan={plan} checkIn={<Since data={props.data} missed={props.missed} onClose={onClose} />} onClose={onClose} onChoose={choose} />
+        plan && <Body head={head} plan={plan} checkIn={<Since data={props.data} missed={props.missed} onClose={onClose} />} onClose={onClose} onChoose={choose} />
       )}
       {asking}
     </section>

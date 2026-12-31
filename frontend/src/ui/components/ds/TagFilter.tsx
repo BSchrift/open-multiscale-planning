@@ -276,12 +276,6 @@ function Picker(props: {
   if (phone) {
     return (
       <Sheet label="Tags" tall={names.length > 0} className="tagpicker" onClose={onClose}>
-        <div className="tagsheethead">
-          <h2>Tags</h2>
-          <Button variant="quiet" type="button" onClick={onClose}>
-            Done
-          </Button>
-        </div>
         {body}
         {foot}
       </Sheet>

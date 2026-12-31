@@ -43,7 +43,7 @@ async function showOnly(page: Page, phone: boolean, option: string) {
   await notes(page).getByRole('button', { name: /^Filter by tag, showing/ }).click();
   const picker = page.getByRole('dialog', { name: phone ? 'Tags' : 'Show only a tag' });
   await picker.getByRole('option', { name: option }).click();
-  if (phone) await picker.getByRole('button', { name: 'Done' }).click();
+  if (phone) await picker.getByRole('button', { name: 'Close' }).click();
   else await page.keyboard.press('Escape');
   await expect(picker).toHaveCount(0);
 }
@@ -78,7 +78,7 @@ test('Notes shows only #gifts, a search for #family finds those, and a tag added
     const sheet = page.getByRole('dialog', { name: 'Tags' });
     await sheet.getByRole('combobox', { name: 'Search tags' }).fill('cycling');
     await sheet.getByRole('option', { name: 'New tag #cycling' }).click();
-    await sheet.getByRole('button', { name: 'Done' }).click();
+    await sheet.getByRole('button', { name: 'Close' }).click();
   } else {
     await popup(page).getByRole('button', { name: 'Add tag' }).click();
     await popup(page).getByRole('combobox', { name: 'Tags' }).fill('cycling');

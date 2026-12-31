@@ -71,16 +71,14 @@ describe('Plan today', () => {
       for (const title of ['Renew the passport', 'Buy rye flour']) {
         expect(within(unscheduled).getByRole('checkbox', { name: `${title} done` })).not.toBeChecked();
         expect(timeOf(unscheduled, title)).toBeVisible();
-        expect(within(unscheduled).getByRole('button', { name: `Today, add day: ${title}` })).toHaveTextContent(/^Today$/);
-        expect(within(unscheduled).getByRole('button', { name: `Add day or time: ${title}` })).toBeVisible();
+        expect(within(unscheduled).getByRole('button', { name: `Add day or time: ${title}` })).toHaveTextContent(/^Add day$/);
       }
       expect(within(sheet).getByRole('heading', { name: 'For today 2, 45 minutes' })).toBeVisible();
       const forToday = list(sheet, 'For today');
       expect(rows(sheet, 'For today')).toEqual(['Return the library books, 30m', 'Buy stamps, 15m']);
       expect(timeOf(forToday, 'Buy stamps')).toBeVisible();
       // They have today already: only a time, or another day.
-      expect(within(forToday).queryByRole('button', { name: /^Today, add day: / })).toBeNull();
-      expect(within(forToday).getByRole('button', { name: 'Mon, change day or time: Buy stamps' })).toBeVisible();
+      expect(within(forToday).getByRole('button', { name: 'Today, change day or time: Buy stamps' })).toHaveTextContent(/^Today$/);
       expect(within(sheet).queryByRole('button', { name: /^(Keep|Drop)/ })).toBeNull();
       expect(within(sheet).queryByText(/Still want this|No open time/)).toBeNull();
     });
@@ -119,15 +117,16 @@ describe('Plan today', () => {
     });
   }
 
-  it('Today gives a task today with no time, and it moves down to For today; Undo takes it back', async () => {
+  it('Add to today gives a task today with no time, and it moves down to For today; Undo takes it back', async () => {
     const t = await open(morning, { layout: 'phone' });
     const sheet = await plan('phone');
-    await userEvent.click(within(sheet).getByRole('button', { name: 'Today, add day: Buy rye flour' }));
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Add day or time: Buy rye flour' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add to today' }));
     await waitFor(() => expect(rows(sheet, 'For today')).toContain('Buy rye flour, 15m'));
     expect(rows(sheet, 'Unscheduled')).toEqual(['Renew the passport, 45m, Not done Nov 1']);
     expect((await getRecord(t.db, 'task', 'flour'))?.schedule).toMatchObject({ type: 'once', from: DAY });
     // The last with no day after it, focus goes to the one before.
-    await waitFor(() => expect(within(sheet).getByRole('button', { name: 'Today, add day: Renew the passport' })).toHaveFocus());
+    await waitFor(() => expect(within(sheet).getByRole('button', { name: 'Add day or time: Renew the passport' })).toHaveFocus());
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(async () => expect((await getRecord(t.db, 'task', 'flour'))?.schedule ?? null).toBeNull());
     await waitFor(() => expect(rows(sheet, 'Unscheduled')).toHaveLength(2));
@@ -140,15 +139,16 @@ describe('Plan today', () => {
     expect(line).toBeEmptyDOMElement();
     await userEvent.click(within(sheet).getByRole('checkbox', { name: 'Buy stamps done' }));
     await waitFor(() => expect(line).toHaveTextContent('Marked Buy stamps done.'));
-    await userEvent.click(within(sheet).getByRole('button', { name: 'Today, add day: Buy rye flour' }));
-    await waitFor(() => expect(line).toHaveTextContent('Moved Buy rye flour to today, no set time'));
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Add day or time: Buy rye flour' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add to today' }));
+    await waitFor(() => expect(line).toHaveTextContent('Added Buy rye flour to today, no set time'));
     expect(document.querySelector('.toast')).toBeNull();
     // It stays until the next change, and Undo takes back that one.
     await userEvent.click(within(line).getByRole('button', { name: 'Undo' }));
     await waitFor(async () => expect((await getRecord(t.db, 'task', 'flour'))?.schedule ?? null).toBeNull());
     expect((await getRecord(t.db, 'task', 'stamps'))?.done_at).toBeTruthy();
     expect(line).toBeEmptyDOMElement();
-    await waitFor(() => expect(within(sheet).getByRole('button', { name: 'Today, add day: Buy rye flour' })).toHaveFocus());
+    await waitFor(() => expect(within(sheet).getByRole('button', { name: 'Add day or time: Buy rye flour' })).toHaveFocus());
   });
 
   it("the day's own tasks are offered its open times first", async () => {
@@ -158,12 +158,12 @@ describe('Plan today', () => {
     expect(within(sheet).getAllByRole('button', { name: /^\d[\d:]*[ap]m: / }).map((b) => b.getAttribute('aria-label')!.replace(/^\S+: /, ''))).toEqual(['Buy rye flour', 'Return the library books', 'Buy stamps']);
   });
 
-  it("another day, or out of the week, is behind the row's calendar", async () => {
+  it("another day, or out of the week, is behind the row's Add day", async () => {
     const t = await open(morning, { layout: 'phone' });
     const sheet = await plan('phone');
     await userEvent.click(within(sheet).getByRole('button', { name: 'Add day or time: Buy rye flour' }));
     let days = await dialog('Day for Buy rye flour');
-    expect(within(days).getAllByRole('button').map((b) => b.textContent)).toEqual(['Choose a time', 'Remove from this week', 'Cancel']);
+    expect(within(days).getAllByRole('button').map((b) => b.textContent)).toEqual(['', 'Add to today', 'Choose a time', 'Remove from this week']);
     expect(within(days).getByRole('button', { name: 'Choose a time' })).toHaveClass('plain');
     await userEvent.click(within(days).getByRole('button', { name: 'Remove from this week' }));
     expect(await screen.findByText('Removed Buy rye flour from this week')).toBeVisible();
@@ -175,6 +175,7 @@ describe('Plan today', () => {
     days = await dialog('Day for Renew the passport');
     expect(within(days).queryByRole('button', { name: 'Remove from this week' })).toBeNull();
     await userEvent.click(within(days).getByRole('radio', { name: /^Wednesday/ }));
+    await userEvent.click(within(days).getByRole('button', { name: 'Add to Wednesday' }));
     await waitFor(async () => expect((await getRecord(t.db, 'task', 'passport'))?.schedule).toMatchObject({ from: '2026-11-04' }));
     await waitFor(() => expect(rows(sheet, 'Unscheduled')).toEqual(['Buy rye flour, 15m']));
   });
@@ -184,7 +185,7 @@ describe('Plan today', () => {
     const sheet = await plan('phone');
     expect(timeOf(sheet, 'Water the plants')).toBeVisible();
     expect(within(sheet).queryByRole('button', { name: /day.*: Water the plants$/ })).toBeNull();
-    await userEvent.click(within(sheet).getByRole('button', { name: 'Choose a time: Water the plants' }));
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Add time: Water the plants' }));
     expect(await screen.findByText('Placing Water the plants, 15m')).toBeVisible();
   });
 
@@ -203,9 +204,11 @@ describe('Plan today', () => {
     expect(within(sheet).queryByRole('button', { name: /day.*: Paint the fence$/ })).toBeNull();
     await userEvent.click(within(sheet).getByRole('button', { name: 'Add time: Paint the fence' }));
     const choices = await dialog('Time for Paint the fence');
-    expect(within(choices).getAllByRole('button').map((b) => b.textContent)).toEqual(['Choose a time', 'Remove from this week', 'Cancel']);
+    expect(within(choices).getAllByRole('button').map((b) => b.textContent)).toEqual(['', 'Choose a time', 'Remove from this week']);
     expect(within(choices).queryByRole('radio')).toBeNull();
     await userEvent.click(within(choices).getByRole('button', { name: 'Remove from this week' }));
+    // Its block on Wednesday is still to come, so it asks.
+    await userEvent.click(within(await dialog('Remove Paint the fence from this week')).getByRole('button', { name: 'Keep its block' }));
     await waitFor(() => expect(rows(sheet, 'Unscheduled')).toHaveLength(2));
     expect((await listRecords(t.db, 'week_pick')).filter((p) => !p.deleted_at).map((p) => p.task_id)).toEqual(['flour']);
   });
@@ -267,7 +270,7 @@ describe('Plan today', () => {
     const sheet = await plan('phone');
     expect(within(sheet).getAllByText('No open time today')).toHaveLength(1);
     expect(within(sheet).queryByRole('button', { name: /^\d[\d:]*[ap]m: / })).toBeNull();
-    expect(within(sheet).getByRole('button', { name: 'Today, add day: Buy rye flour' })).toBeVisible();
+    expect(within(sheet).getByRole('button', { name: 'Add day or time: Buy rye flour' })).toBeVisible();
   });
 
   it("a row's name opens the task's popup", async () => {
@@ -314,11 +317,11 @@ describe('Plan today', () => {
     it(`on ${layout}, Cancel brings Plan today back with nothing placed`, async () => {
       const t = await open(morning, { layout });
       let sheet = await plan(layout);
-      await userEvent.click(within(sheet).getByRole('button', { name: 'Mon, change day or time: Buy stamps' }));
+      await userEvent.click(within(sheet).getByRole('button', { name: 'Today, change day or time: Buy stamps' }));
       await userEvent.click(within(await dialog('Day for Buy stamps')).getByRole('button', { name: 'Choose a time' }));
       await userEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
       sheet = layout === 'phone' ? await dialog('Plan today') : await screen.findByRole('region', { name: 'Plan today' });
-      await waitFor(() => expect(within(sheet).getByRole('button', { name: 'Mon, change day or time: Buy stamps' })).toHaveFocus());
+      await waitFor(() => expect(within(sheet).getByRole('button', { name: 'Today, change day or time: Buy stamps' })).toHaveFocus());
       expect(await blocksOf(t.db, 'stamps')).toEqual([]);
       expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
     });

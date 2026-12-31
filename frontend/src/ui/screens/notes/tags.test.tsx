@@ -25,7 +25,8 @@ async function seed(w: Writer) {
 }
 
 const titles = () => [...document.querySelectorAll('.nrow .ntitle')].map((n) => n.textContent);
-const row = (title: string) => screen.getByRole('button', { name: title });
+/** A note's row, by its title, which its name starts with. */
+const row = (title: string) => screen.getAllByRole('button').find((b) => b.querySelector('.ntitle')?.textContent === title)!;
 const heading = () => screen.getByRole('heading', { name: 'Notes', level: 1 });
 const status = () => document.getElementById(heading().getAttribute('aria-describedby')!);
 const search = () => screen.getByRole('searchbox', { name: 'Search notes' });
@@ -38,11 +39,11 @@ describe.each(['desktop', 'phone'] as const)('tags in Notes, on %s', (layout) =>
     const gifts = row('Gift ideas for Mum');
     expect(gifts.querySelector('.nmeta')).toHaveTextContent(/^Saved Oct 28 · #gifts#familytags: gifts, family$/);
     expect(pills(gifts)).toEqual(['#gifts', '#family']);
-    expect(gifts).toHaveAccessibleDescription('A scarf, or the blue teapot. Saved Oct 28 · tags: gifts, family');
+    expect(gifts).toHaveAccessibleName('Gift ideas for Mum A scarf, or the blue teapot. Saved Oct 28 · tags: gifts, family');
     expect(pills(row('Mum’s new address'))).toEqual(['#family', '#home']);
     expect(row('Mum’s new address').querySelector('.tagmore')).toHaveTextContent('+1');
     // Without tags, the saved line is as it was.
-    expect(row('Bike tyres')).toHaveAccessibleDescription('700x28c, 85 psi Saved Sep 1');
+    expect(row('Bike tyres')).toHaveAccessibleName('Bike tyres 700x28c, 85 psi Saved Sep 1');
   });
 
   it('puts the tag filter after the title, and with a tag picked the months show only its notes, without that tag on them', async () => {
@@ -68,7 +69,7 @@ describe.each(['desktop', 'phone'] as const)('tags in Notes, on %s', (layout) =>
     expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['November', 'October']);
     expect(status()).toHaveTextContent('Showing only tag gifts, 2 of 4');
     expect(pills(row('Gift ideas for Mum'))).toEqual(['#family']);
-    expect(row('Wine for the party')).toHaveAccessibleDescription('Saved Nov 2');
+    expect(row('Wine for the party')).toHaveAccessibleName('Wine for the party Saved Nov 2');
 
     await userEvent.keyboard('{Escape}');
     await userEvent.click(screen.getByRole('button', { name: 'Show all' }));
@@ -180,7 +181,7 @@ describe("the note popup's tags", () => {
     await userEvent.click(within(popup()).getByRole('button', { name: 'Add tag' }));
     const sheet = screen.getByRole('dialog', { name: 'Tags' });
     await userEvent.click(await within(sheet).findByRole('option', { name: '#home, 1 item' }));
-    await userEvent.click(within(sheet).getByRole('button', { name: 'Done' }));
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Close' }));
     expect(fieldPills()).toEqual(['#home']);
     expect(await tagsOn(t, 'note:n4')).toBeNull();
     await userEvent.click(within(popup()).getByRole('button', { name: 'Save' }));

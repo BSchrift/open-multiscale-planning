@@ -60,7 +60,7 @@ export function TaskEditor(props: {
   chip?(key: string): FoundChip | undefined;
 }) {
   const { plan, ctx, backlog, onClose } = props;
-  const { clock } = useApp();
+  const { clock, layout } = useApp();
   const toast = useToast();
   const [title, setTitle] = useState('');
   const [estimate, setEstimate] = useState(60);
@@ -96,7 +96,8 @@ export function TaskEditor(props: {
     // Its reverse takes the new task back, for the undo history.
     return { id, step: await recorded(w.sql, { writes: [{ type: 'task', id, fields: { deleted_at: nowInstant(clock) } }] }) };
   });
-  const { saveRef, leave } = useLeave(!!backlog && !!title.trim(), onClose, setError, NOT_ADDED);
+  const { saveRef, leave } = useLeave(!!title.trim(), onClose, setError, NOT_ADDED);
+  const phone = layout === 'phone';
 
   const save = async (event: FormEvent) => {
     event.preventDefault();
@@ -121,13 +122,14 @@ export function TaskEditor(props: {
   };
 
   const label = props.label ?? 'Add task';
+  const head = {
+    title: 'Add task',
+    under: backlog ? <div className="small quiet">{`Goes in ${backlogTitle(backlog.goalTitle)}.`}</div> : props.label && plan && <div className="small quiet">{plan.project.title}</div>,
+  };
+  // With nothing typed, and nothing or one just added, there's nothing to cancel: the sheet's × closes it on phone.
+  const idle = !title.trim() && !!(props.write || last);
   const form = (
     <form className="stack8 editor" aria-label={props.label} onSubmit={save}>
-      <div>
-        {props.label && plan && <div className="small quiet">{plan.project.title}</div>}
-        <h2>Add task</h2>
-        {backlog && <div className="small quiet">{`Goes in ${backlogTitle(backlog.goalTitle)}.`}</div>}
-      </div>
       <TitleField
         wrapClassName="popfield"
         label="Title"
@@ -162,18 +164,20 @@ export function TaskEditor(props: {
         <Button ref={saveRef} variant="primary" size="compact" className="grow" type="submit">
           Add
         </Button>
-        <Button size="compact" type="button" onClick={onClose}>
-          {props.write ? 'Close' : last && !title.trim() ? 'Close' : 'Cancel'}
-        </Button>
+        {!(phone && idle) && (
+          <Button size="compact" type="button" onClick={onClose}>
+            {idle ? 'Close' : 'Cancel'}
+          </Button>
+        )}
       </div>
     </form>
   );
   return props.inPlace ? (
-    <SheetOnPhone label={label} onClose={leave}>
+    <SheetOnPhone label={label} {...head} onClose={leave}>
       {form}
     </SheetOnPhone>
   ) : (
-    <Popover label={label} onClose={leave}>
+    <Popover label={label} {...head} onClose={leave}>
       {form}
     </Popover>
   );

@@ -1045,7 +1045,7 @@ describe('Pick tasks on phone', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Remove Paint the fence from this week' }));
     const ask = await screen.findByRole('dialog', { name: 'Remove Paint the fence from this week' });
     expect(ask).toHaveClass('sheet');
-    expect(within(ask).getAllByRole('button').map((b) => b.textContent)).toEqual(['Keep it', 'Take its block off too']);
+    expect(within(ask).getAllByRole('button').map((b) => b.textContent)).toEqual(['', 'Keep it', 'Take its block off too']);
     expect(within(ask).getByRole('button', { name: 'Take its block off too' })).toHaveFocus();
     await userEvent.click(within(ask).getByRole('button', { name: 'Keep it' }));
     expect(await screen.findByText('Removed Paint the fence from this week.')).toBeInTheDocument();
@@ -2499,12 +2499,12 @@ describe('Pick tasks: adding while you pick', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Add a task, one off, milestone or project' }));
     const sheet = screen.getByRole('dialog', { name: 'Add' });
     expect(within(sheet).getAllByRole('button').map((b) => b.textContent)).toEqual([
+      '',
       'Task in Write the report',
       'One off',
       'Milestone in Write the report',
       'Project',
       'Task to Inbox',
-      'Cancel',
     ]);
     await userEvent.click(within(sheet).getByRole('button', { name: 'Task in Write the report' }));
     expect(screen.getByRole('dialog', { name: 'New task in Write the report' })).toBeInTheDocument();

@@ -9,11 +9,12 @@ describe("forgetting the account's screen state", () => {
   it("keeps what this device has seen of What's new, so another account signing in doesn't show the lines again", () => {
     localStorage.setItem(WHATS_NEW_KEY, '23');
     localStorage.setItem(WHATS_NEW_IDS_KEY, '[1,2,23]');
-    localStorage.setItem('multiscale.someAccountDraft', 'x');
+    localStorage.setItem('multiscale.captureDraft', JSON.stringify({ text: 'Buy a brush' }));
     forgetScreenState();
     expect(localStorage.getItem(WHATS_NEW_KEY)).toBe('23');
     expect(localStorage.getItem(WHATS_NEW_IDS_KEY)).toBe('[1,2,23]');
-    expect(localStorage.getItem('multiscale.someAccountDraft')).toBeNull();
+    // What was typed in Capture and kept as it closed.
+    expect(localStorage.getItem('multiscale.captureDraft')).toBeNull();
   });
 
   it("forgets the diagnostic log, whose entries name the account's records", () => {

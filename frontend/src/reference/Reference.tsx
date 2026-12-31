@@ -13,6 +13,7 @@ import { OutcomeTag } from '../ui/components/blocks/Outcome';
 import { EstimateSlider } from '../ui/components/EstimateSlider';
 import { WeekPills } from '../ui/components/ds/WeekPills';
 import { InboxClear } from '../ui/components/inbox/InboxClear';
+import { SheetHead } from '../ui/components/Sheet';
 import { CheckCircle, SelectRow, TaskRow } from '../ui/components/TaskRow';
 import { TimeFields } from '../ui/components/TimeFields';
 import type { TimeChoice } from '../ui/components/TimeFields';
@@ -375,8 +376,7 @@ export function Reference(props: { layout: 'desktop' | 'phone' }) {
           </button>
         </div>
         <div className="sheet stack8" role="dialog" aria-label="Block ended" style={{ position: 'static', transform: 'none' }}>
-          <h3>Block ended</h3>
-          <p>Revise chapter three</p>
+          <SheetHead title="Revise chapter three" under={<div className="small quiet">Block ended</div>} onClose={() => {}} />
           <div className="refgrid">
             <Button variant="primary" icon="done">
               Done

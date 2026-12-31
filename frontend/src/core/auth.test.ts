@@ -310,6 +310,42 @@ describe('a deleted account', () => {
   });
 });
 
+describe('a refresh still under way', () => {
+  /** Signed in, with a refresh whose answer comes once released. */
+  async function refreshing() {
+    let release = () => {};
+    const waits = new Promise<void>((resolve) => (release = resolve));
+    const t = setup(async (form) => {
+      if (form.get('grant_type') !== 'refresh_token') return json(200, tokens(`access-${form.get('code')}`, { refresh_token: `refresh-${form.get('code')}` }));
+      await waits;
+      return json(200, tokens('access-refreshed'));
+    });
+    await signedIn(t);
+    const refresh = t.auth.accessToken({ refresh: true });
+    await vi.waitFor(() => expect(t.forms).toHaveLength(2));
+    return { t, refresh, release };
+  }
+
+  it('stores nothing once signed out', async () => {
+    const { t, refresh, release } = await refreshing();
+    await t.auth.signOut();
+    release();
+    await expect(refresh).rejects.toMatchObject({ code: 'sign_in_expired' });
+    await expect(t.auth.accessToken()).rejects.toMatchObject({ code: 'sign_in_expired' });
+    expect(await t.auth.email()).toBeNull();
+  });
+
+  it("doesn't take the place of a sign-in made meanwhile", async () => {
+    const { t, refresh, release } = await refreshing();
+    await t.auth.signIn();
+    const state = new URL(t.opened.at(-1)!).searchParams.get('state')!;
+    await t.auth.handleRedirect(`${REDIRECT}?code=another&state=${state}`);
+    release();
+    await refresh.catch(() => undefined);
+    expect(await t.auth.accessToken()).toBe('access-another');
+  });
+});
+
 describe('signing out', () => {
   it('forgets the tokens, revokes the refresh token, and ends the sign-in page session so the next sign-in asks again', async () => {
     const t = setup();

@@ -400,6 +400,71 @@ describe('Capture on phone', () => {
   });
 });
 
+describe('A draft kept on the device', () => {
+  const again = async (layout: 'desktop' | 'phone' = 'desktop') => {
+    cleanup();
+    await open(layout);
+  };
+  /** A press outside it: the scrim on phone and the page around it on desktop. */
+  const outside = (layout: 'desktop' | 'phone') => {
+    const el = document.querySelector(layout === 'phone' ? '.scrim' : '.capoverlay')!;
+    fireEvent.mouseDown(el);
+    fireEvent.click(el);
+  };
+
+  it.each(['desktop', 'phone'] as const)('on %s, a press outside closes it and keeps what was typed, and the next Capture opens with it', async (layout) => {
+    const t = await open(layout);
+    await userEvent.type(field(), 'Half a thought');
+    await userEvent.click(screen.getByRole('button', { name: 'Add details' }));
+    await userEvent.type(screen.getByRole('textbox', { name: 'Description' }), 'More of it');
+    outside(layout);
+    expect(t.close).toHaveBeenCalled();
+    expect(await tasks(t.db)).toEqual([]);
+    await again(layout);
+    expect(field()).toHaveValue('Half a thought');
+    expect(screen.getByRole('group', { name: 'Description' })).toHaveTextContent('More of it');
+  });
+
+  it("the phone's × and Esc keep it", async () => {
+    const t = await open('phone');
+    await userEvent.type(field(), 'Half a thought');
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' }));
+    expect(t.close).toHaveBeenCalledOnce();
+    await again('phone');
+    expect(field()).toHaveValue('Half a thought');
+    await userEvent.keyboard('{Escape}');
+    await again('phone');
+    expect(field()).toHaveValue('Half a thought');
+  });
+
+  it.each(['desktop', 'phone'] as const)('on %s, Cancel clears it, and shows no key, since Esc keeps it', async (layout) => {
+    const t = await open(layout);
+    await userEvent.type(field(), 'Half a thought');
+    const cancel = screen.getByRole('button', { name: 'Cancel' });
+    expect(cancel.querySelector('.keycap')).toBeNull();
+    await userEvent.click(cancel);
+    expect(t.close).toHaveBeenCalled();
+    await again(layout);
+    expect(field()).toHaveValue('');
+  });
+
+  it('goes to the Inbox when the project it was for has gone since', async () => {
+    localStorage.setItem('multiscale.captureDraft', JSON.stringify({ text: 'Buy a brush', notes: '', where: 'p2', milestone: null, links: [] }));
+    const t = await open();
+    await waitFor(() => expect(screen.getByLabelText('Send to')).toHaveDisplayValue('Inbox'));
+    await userEvent.type(field(), '{Enter}');
+    await waitFor(async () => expect((await tasks(t.db))[0]).toMatchObject({ title: 'Buy a brush', kind: 'inbox' }));
+  });
+
+  it('is gone once saved', async () => {
+    const t = await open();
+    await userEvent.type(field(), 'Call the bank{Enter}');
+    await waitFor(() => expect(t.close).toHaveBeenCalled());
+    await again();
+    expect(field()).toHaveValue('');
+  });
+});
+
 describe("Capture's details", () => {
   /** The details' controls in order, by their names. */
   const order = (dialog: HTMLElement) =>

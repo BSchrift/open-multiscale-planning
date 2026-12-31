@@ -36,6 +36,7 @@ import { DeleteAccountPage, ExportButton } from './AccountData';
 import { UnavailableList } from './Availability';
 import { LicensesPage } from './Licenses';
 import { RetentionPage } from './Retention';
+import { AppSignOutButton, EraseButton, SignOutButton } from './SignOut';
 import { TagsPage, TagsRow, TagsSection } from './Tags';
 import { useCalendarCall } from './useCalendarCall';
 import './settings.css';
@@ -75,13 +76,15 @@ const SYNC_STATE: Record<SyncErrorCode, { pill: string; tone: PillTone; line: st
 const noSyncs = () => () => {};
 
 function Account(props: { layout: Layout }) {
-  const { sync, clock, history } = useApp();
+  const { sync, clock, platform } = useApp();
   const nav = useNav();
   const { data: status } = useQuery((sql) => syncStatus(sql), [], { status: true });
   // Each card reads its own data, and this one is at the top.
   useDrawn('nav.settings', !!status);
   // Any sync, the button's or one the app started, so pressing it then never asks for a second.
   const syncing = useSyncExternalStore(sync?.onSyncing ?? noSyncs, () => sync?.syncing() ?? false);
+  // A sign out under way keeps its button, though its last sync may find that the sign-in has run out.
+  const [leaving, setLeaving] = useState(false);
   if (!status) return null;
   // A code this build doesn't know, written by a newer one before a switch back to this, reads as any other failure.
   const state = status.lastError
@@ -91,6 +94,11 @@ function Account(props: { layout: Layout }) {
       : { pill: 'Not synced yet', tone: 'grey' as const, line: null };
   const signedOut = isSignedOut(status);
   const btn = { size: 'compact' as const };
+  const syncNow = (
+    <Button {...btn} type="button" disabled={syncing} onClick={() => void sync?.syncNow()}>
+      {syncing ? 'Syncing…' : 'Sync now'}
+    </Button>
+  );
   return (
     <Section title="Account">
       <div className={props.layout === 'phone' ? 'stack8' : 'setrow'}>
@@ -103,25 +111,19 @@ function Account(props: { layout: Layout }) {
         </div>
         {sync && (
           <div className="row">
-            {signedOut ? (
-              <Button {...btn} variant="primary" type="button" onClick={() => void sync.signIn()}>
-                Sign in
-              </Button>
+            {signedOut && !leaving ? (
+              <>
+                <Button {...btn} variant="primary" type="button" onClick={() => void sync.signIn()}>
+                  Sign in
+                </Button>
+                {status.lastSyncAt && <EraseButton size="compact" />}
+              </>
+            ) : platform.kind === 'web' ? (
+              <SignOutButton onBusy={setLeaving}>{syncNow}</SignOutButton>
             ) : (
               <>
-                <Button {...btn} type="button" disabled={syncing} onClick={() => void sync.syncNow()}>
-                  {syncing ? 'Syncing…' : 'Sync now'}
-                </Button>
-                <Button
-                  {...btn}
-                  type="button"
-                  onClick={() => {
-                    history.clear();
-                    void sync.signOut();
-                  }}
-                >
-                  Sign out
-                </Button>
+                {syncNow}
+                <AppSignOutButton />
               </>
             )}
           </div>

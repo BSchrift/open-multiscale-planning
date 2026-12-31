@@ -46,6 +46,13 @@ describe('the stylesheet rules', () => {
     expect(rules(cssViolations('a.css', css))).toEqual(["restyle: .a:has(.pane:is([aria-hidden='false'], [data-leave]) :is(.tray, .srdock)) .b", 'restyle: .c:has(> .pane[inert])']);
   });
 
+  // A project's page asked one of its first child, and a task picked in Plan took 26 ms longer on desktop.
+  it('report a :has() with nothing named after it, and pass one that names what it changes', () => {
+    const css = `.a:has(> .b) > :first-child { top: 0; } .c:has(.d) * { top: 0; } .e:has(.f) > :not(.g) { top: 0; }
+      .h:has(> .b) > .i { top: 0; } .j:has(.d) button { top: 0; } .k:has(.d) { top: 0; } .l > :first-child:has(.d) { top: 0; }`;
+    expect(rules(cssViolations('a.css', css))).toEqual(['restyle: .a:has(> .b) > :first-child', 'restyle: .c:has(.d) *', 'restyle: .e:has(.f) > :not(.g)']);
+  });
+
   it('report each raw colour, size, space, radius, shadow, layer and duration', () => {
     const css = `.a { color: #fff; background: rgba(0, 0, 0, 0.3); border-color: white; font-size: 13px; font-weight: 600;
       padding: 6px var(--space-2); gap: 10px; border-radius: 10px; box-shadow: 0 2px 8px var(--scrim); z-index: 12;
@@ -174,7 +181,7 @@ describe('the component rules', () => {
     expect(tsxViolations('app/motion.ts', ts)).toEqual([]);
   });
 
-  // design.md: Delete asks first, with the one question, and red is only for Drop and Delete.
+  // design.md: Delete asks first, with the one question, and red is only for Drop, Delete and erasing a device.
   it('report a delete with no DeleteQuestion to ask first, and pass one that asks or a popup that names what goes', () => {
     const run = `const run = () => w.run((x) => closeTask(x, id, 'deleted', clock));`;
     expect(rules(tsxViolations('screens/a.tsx', run))).toEqual(["ask: closeTask(x, id, 'deleted'"]);
@@ -183,9 +190,10 @@ describe('the component rules', () => {
     expect(tsxViolations('screens/a.tsx', `${run} export const A = () => <PopupShell remove={{ label: 'Delete task…', what: title, run }} />;`)).toEqual([]);
   });
 
-  it('report red on a button or a menu choice that neither drops nor deletes', () => {
+  it('report red on a button or a menu choice that neither drops, deletes nor erases', () => {
     const tsx = `export const A = () => <><Button variant="destructive">Reset plan</Button><Button variant="destructive" filled>Yes, delete</Button>
-      <Button variant="destructive">Drop{noun}</Button><Button variant="destructive">{props.yes}</Button></>;
+      <Button variant="destructive">Drop{noun}</Button><Button variant="destructive">{props.yes}</Button>
+      <Button variant="destructive">Erase from this Mac</Button><Button variant="destructive">Sign out anyway</Button></>;
       const menu = [{ id: 'reset', label: "Reset this week's plan", tone: 'danger' }, { id: 'delete', label: 'Delete…', tone: 'danger' }];`;
     expect(rules(tsxViolations('screens/a.tsx', tsx))).toEqual(['red: Reset plan', "red: Reset this week's plan"]);
   });

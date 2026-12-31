@@ -66,7 +66,9 @@ describe('DeleteQuestion', () => {
     expect(question).toHaveAccessibleDescription('Its blocks come off the calendar.');
     // One text, which VoiceOver reads whole: WebKit on iOS gives each text node an element.
     expect(within(question).getByRole('heading', { name: 'Delete Buy milk?' }).childNodes).toHaveLength(1);
-    expect(within(question).getAllByRole('button').map((b) => [b.textContent, b.className])).toEqual([['Cancel', 'btn'], ['Yes, delete', 'btn pri danger']]);
+    expect(within(question).getAllByRole('button', { name: /Cancel|Yes/ }).map((b) => [b.textContent, b.className])).toEqual([['Cancel', 'btn'], ['Yes, delete', 'btn pri danger']]);
+    // A sheet has its × too, and one heading.
+    expect(within(question).queryAllByRole('button', { name: 'Close' })).toHaveLength(sheet ? 1 : 0);
     expect(within(question).getByRole('button', { name: 'Cancel' })).toHaveFocus();
     await userEvent.keyboard('{Enter}');
     expect(onCancel).toHaveBeenCalledTimes(1);

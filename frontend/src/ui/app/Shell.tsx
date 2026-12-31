@@ -608,13 +608,17 @@ function Layout(props: { layout: string; children: ReactNode }) {
   );
 }
 
-/** Setup until first run has finished, then the app. The settings record carries this between devices. */
+/**
+ * Setup until first run has finished, then the app. The settings record carries this between devices. A browser signed
+ * out shows setup's first page too, whatever is still in it, so nothing else is drawn until that's known.
+ */
 export function Shell(props: { initial?: Route }) {
-  const { layout, platform } = useApp();
+  const { layout, platform, sync } = useApp();
   const settings = useQuery((sql) => getSettings(sql), []);
+  const out = useQuery(async (sql) => (await sync?.signingOut.state(sql)) ?? null, [sync], { status: true });
   useNativeAppearance();
   // The data opened and the app drew, so a newly downloaded bundle is kept rather than rolled back.
-  const started = settings.data !== undefined;
+  const started = settings.data !== undefined && out.data !== undefined;
   useEffect(() => {
     if (started) platform.updates?.ready();
   }, [started, platform]);
@@ -632,14 +636,14 @@ export function Shell(props: { initial?: Route }) {
   useEffect(() => {
     if (firstRun && showsWhatsNew(platform)) void import('./WhatsNew').then((m) => m.markAllSeen());
   }, [firstRun, platform]);
-  if (!settings.data) {
-    return settings.error ? <div className="boot">Couldn't open your data. Restart the app to try again.</div> : null;
+  if (!settings.data || out.data === undefined) {
+    return settings.error || out.error ? <div className="boot">Couldn't open your data. Restart the app to try again.</div> : null;
   }
   // Toasts sit inside the layout, which is what styles them.
   return (
     <Layout layout={layout}>
       <ToastProvider>
-        {settings.data.setup_done_at ? (
+        {settings.data.setup_done_at && !out.data ? (
           <NavProvider layout={layout} {...(props.initial ? { initial: props.initial } : {})}>
             <Frame />
           </NavProvider>

@@ -99,10 +99,19 @@
   user-select: none;
 }
 
+/* Its ×, beside the heading's first line, its icon in line with the fields' edge. */
+[data-layout='phone'] .capgrab > .btn {
+  position: absolute;
+  top: var(--space-1);
+  right: calc(var(--space-4) + (var(--icon-md) - var(--tap)) / 2);
+}
+
 /* Its height is its lines' and nothing more, two at most: it stays put, so with a long project and milestone at the
    larger text sizes it would cover half the sheet. Send to and Milestone show what's cut, and a screen reader hears it. */
 [data-layout='phone'] .capgrab > label {
   display: -webkit-box;
+  /* Clear of the ×. */
+  padding-right: calc(var(--space-2) + (var(--icon-md) + var(--tap)) / 2);
   overflow: hidden;
   overflow-wrap: anywhere;
   -webkit-box-orient: vertical;

@@ -2,7 +2,7 @@
 // foot of One offs, and "+ Add project" after the list, as the stretch flow adds while it plans. The task form is
 // TaskEditor, with the week pills named by their dates, the week planned on to start; + Milestone takes a name and an
 // optional date, then opens the task form under it; + Add project is ProjectAdd with its goal. Each add saves at
-// once with a toast whose Undo deletes it, so the forms close with Close, not Cancel. In the task and one off forms,
+// once with a toast whose Undo deletes it, so Cancel only drops what's typed. In the task and one off forms,
 // Title finds the tasks you have, and one that can go in the week has its row's time button beside it as a chip, since
 // its popup has no week control.
 
@@ -25,6 +25,7 @@ import type { WeekChoice } from '../../../components/ds/WeekPills';
 import { Icon } from '../../../components/ds/Icon';
 import { MAX_TITLE } from '../../../../core/captureTitle';
 import { useFieldError } from '../../../components/ds/Controls';
+import { useLeave } from '../../../components/editors/useLeave';
 
 /**
  * Beside a task found in an add form's search, its row's time button as a chip, when one tap adds it to the week, or
@@ -141,13 +142,16 @@ export function CardAdder(
   );
 }
 
+const NOT_ADDED = "This milestone isn't added yet. Add it, or Cancel to drop it.";
+
 /** A milestone's name and, if it has one yet, its date. Add makes it and opens the task form under it. */
 function MilestoneForm(props: PickProps & { plan: ProjectPlan; phone: boolean; onAdded(id: string): void; onClose(): void }) {
   const { plan } = props;
   const [title, setTitle] = useState('');
   const [due, setDue] = useState('');
   const [error, setError] = useState('');
-  const tie = useFieldError(error);
+  const { saveRef, leave } = useLeave(!!title.trim(), props.onClose, setError, NOT_ADDED);
+  const tie = useFieldError(error !== NOT_ADDED && error);
   const btn = { size: 'compact' as const };
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -158,9 +162,9 @@ function MilestoneForm(props: PickProps & { plan: ProjectPlan; phone: boolean; o
     if (id) props.onAdded(id);
   };
   return (
-    <SheetOnPhone label={`New milestone in ${plan.project.title}`} onClose={props.onClose}>
+    <SheetOnPhone label={`New milestone in ${plan.project.title}`} onClose={leave}>
       <form className="addform stack8" aria-label={`New milestone in ${plan.project.title}`} noValidate onSubmit={submit}>
-        <span className="small strong">{`New milestone in ${plan.project.title}`}</span>
+        {!props.phone && <span className="small strong">{`New milestone in ${plan.project.title}`}</span>}
         <div className={props.phone ? 'stack8' : 'row'}>
           <input
             maxLength={MAX_TITLE}
@@ -186,11 +190,11 @@ function MilestoneForm(props: PickProps & { plan: ProjectPlan; phone: boolean; o
           </div>
         )}
         <div className="row">
-          <Button {...btn} variant="primary" type="submit">
+          <Button ref={saveRef} {...btn} variant="primary" type="submit">
             Add
           </Button>
           <Button {...btn} type="button" onClick={props.onClose}>
-            Close
+            Cancel
           </Button>
         </div>
       </form>

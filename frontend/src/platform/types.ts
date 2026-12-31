@@ -116,6 +116,10 @@ export interface Platform {
   readonly filesBlocked?: true;
   /** Opens a URL in the system browser. Sign-in starts here and returns through onDeepLink. */
   openExternal(url: string): Promise<void>;
+  /** Only in a browser: takes this tab to a URL, in place of the page, so Back doesn't return to it. */
+  goTo?(url: string): void;
+  /** Only where changes wait to be written to disk: writes them now, and rejects when it can't. */
+  saveNow?(): Promise<void>;
   /**
    * Downloads a file the server sends as an attachment, such as an export. The browser saves it in place, the Mac app
    * hands it to the default browser, and the iPhone to Safari, which saves it to Files.

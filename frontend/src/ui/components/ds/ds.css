@@ -399,7 +399,8 @@
 }
 
 /* A long name stops at three lines, so it never pushes the answers out of a bar that stays put. */
-.delq h2 {
+.delq h2,
+.delsheet h2 {
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;

@@ -1,16 +1,18 @@
 // Every change Week makes, as one transaction each with its message and Undo. Both layouts share it.
 
 import { moveBlock, placeBlock, placeSession, removeBlock, skipPractice, skipSession, unscheduleBlock } from '../../../core/blocks';
-import { formatTimeOfDay, formatWeekday, formatWeekdayLong, localDate, nowInstant, today, weekday } from '../../../core/dates';
+import { formatTimeOfDay, formatWeekday, localDate, thisWeek, today, weekday } from '../../../core/dates';
 import { betweenOf, dayFields } from '../../../core/dayList';
 import type { PlanChange } from '../../../core/plan';
-import { sessionDay, weekPickId, weekPlanId } from '../../../core/records';
+import { sessionDay, weekPlanId } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import { slotInstants } from '../../../core/slots';
 import type { Slot } from '../../../core/slots';
 import { dropWork } from '../../../core/queue';
 import type { QueueItem } from '../../../core/queue';
 import { isRepeating } from '../../../core/schedule';
+import { dayWords, weekSaid } from '../../../core/dayWords';
+import { pickChange } from '../../../core/weekPick';
 import { closeTask, saveTask, tickOneOff, unmarkDone } from '../../../core/tasks';
 import type { LocalDate, Task } from '../../../core/types';
 import { useApp, useMutation } from '../../app/store';
@@ -52,7 +54,7 @@ export function useWeekActions() {
   const { run: record, withUndo } = useUndoable();
   const zone = clock.zone();
   const block = (id: string) => ({ type: 'time_block' as const, id });
-  const itemOf = (item: Placeable) => (item.practice ? { type: 'practice' as const, id: item.practice.id } : { type: 'task' as const, id: item.id });
+  const itemOf = (item: Pick<Placeable, 'id' | 'practice'>) => (item.practice ? { type: 'practice' as const, id: item.practice.id } : { type: 'task' as const, id: item.id });
 
   const at = (slot: Slot) => `${dayName(slot.date)}, ${formatTimeOfDay(slot.start)}`;
   const already = (title: string, date: LocalDate) => toast.show(`${title} is already on ${DAY_NAMES[weekday(date)]}.`);
@@ -95,24 +97,34 @@ export function useWeekActions() {
      * the calendar. A deadline or a time range keeps to the new day. Also a row's own day control (GiveDay), where null
      * takes its day off, and its deadline or time range with it. undone: once Undo has put it back.
      */
-    giveDay: (task: Task, date: LocalDate | null, blockId?: string, undone?: () => void) =>
-      withUndo(
+    giveDay: (task: Task, date: LocalDate | null, blockId?: string, undone?: () => void) => {
+      const had = task.schedule?.type === 'once' ? task.schedule.from : null;
+      const on = today(clock);
+      return withUndo(
         async (w) => {
           const removed = blockId ? (await removeBlock(w, blockId)).writes : [];
           const fields = dayFields(date, null, { deadline: task.deadline === true, between: betweenOf(task) });
           return { writes: [...removed, ...(await saveTask(w, task.id, fields, clock)).writes] };
         },
-        date ? `Moved ${task.title} to ${date === today(clock) ? 'today' : formatWeekdayLong(date)}, no set time` : `Removed ${task.title} from ${formatWeekdayLong(task.schedule?.type === 'once' ? task.schedule.from! : task.next_due!)}`,
+        date ? `${had || blockId ? 'Moved' : 'Added'} ${task.title} to ${dayWords(date, on).said}, no set time` : `Removed ${task.title} from ${dayWords(had || task.next_due!, on).said}`,
         { name: date ? 'Move' : 'Remove from day', subject: { type: 'task', id: task.id }, after: undone },
         { focusUndo: !!blockId },
-      ),
-    /** A pick comes out of the week; a practice is skipped this week. undone: once Undo has put it back. */
-    takeOut: (item: Placeable, week: LocalDate, undone?: () => void) =>
-      withUndo(async (w) => {
+      );
+    },
+    /**
+     * A pick comes out of the week, and the blocks named off the calendar with it; a practice is skipped this week.
+     * undone: once Undo has put it back.
+     */
+    takeOut: (item: Pick<Placeable, 'id' | 'title' | 'practice'>, week: LocalDate, undone?: () => void, blocks: readonly string[] = []) => {
+      const from = weekSaid(week, thisWeek(clock));
+      const off = blocks.length === 1 ? 'its block' : `its ${blocks.length} blocks`;
+      return withUndo(async (w) => {
         if (item.practice) return skipPractice(w, week, item.practice.id, true, clock);
-        const id = weekPickId(week, item.id);
-        return { writes: [{ type: 'week_pick', id, fields: await w.set('week_pick', id, { deleted_at: nowInstant(clock) }) }] };
-      }, `Removed ${item.title} from this week`, { name: 'Remove from this week', subject: itemOf(item), after: undone }),
+        const writes = (await pickChange(w, week, item.id, null, clock)).writes;
+        for (const id of blocks) writes.unshift(...(await removeBlock(w, id)).writes);
+        return { writes };
+      }, `Removed ${item.title} from ${from}${blocks.length ? `, and ${off} from the calendar` : ''}`, { name: `Remove from ${from}`, subject: itemOf(item), after: undone });
+    },
     /** Skips one set day's session this week; the practice's other days stay. */
     skipDay: (item: Placeable, week: LocalDate) =>
       withUndo((w) => skipSession(w, week, item.practice!.id, item.dates!.from, true), `Skipped ${item.title} on ${DAY_NAMES[weekday(item.dates!.from)]} this week.`, {

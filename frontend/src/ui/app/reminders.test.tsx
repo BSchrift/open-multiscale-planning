@@ -99,6 +99,20 @@ describe('reminders', () => {
     expect(await t.scheduled()).toHaveLength(9);
   });
 
+  it('once the plan has gone from the screen, as on signing out, sets no list still waiting its turn', async () => {
+    const t = await open();
+    let release = () => {};
+    const replace = vi.spyOn(t.platform.notifications, 'replaceAll').mockImplementationOnce(() => new Promise((resolve) => (release = resolve)));
+    await act(() => t.write((w) => w.create('time_block', { task_id: 't1', start: at(17), end: at(18), tz: ZONE }, 'b2')));
+    await waitFor(() => expect(replace).toHaveBeenCalledTimes(1));
+    await act(() => t.write((w) => w.create('time_block', { task_id: 't1', start: at(19), end: at(20), tz: ZONE }, 'b3')));
+    await act(async () => await new Promise((resolve) => setTimeout(resolve, 50)));
+    t.unmount();
+    release();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(replace).toHaveBeenCalledTimes(1);
+  });
+
   it('follows the records: an answer from anywhere clears that block', async () => {
     const t = await open();
     await act(() => t.write((w) => w.create('block_outcome', { result: 'done', answered_at: NOW }, outcomeId('b1'))));

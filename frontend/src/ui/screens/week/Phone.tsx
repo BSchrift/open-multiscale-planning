@@ -662,12 +662,6 @@ function AddDrawer(props: { model: WeekModel; onClose(): void; onPlace(row: AddR
   const [lengths, setLengths] = useState<Record<string, Minutes>>({});
   return (
     <Sheet label="Add to this week" tall onClose={props.onClose}>
-      <div className="between">
-        <h2>Add to this week</h2>
-        <Button type="button" onClick={props.onClose}>
-          Close
-        </Button>
-      </div>
       {model.addList().length === 0 && <p className="quiet">Nothing is waiting to be added.</p>}
       {model.addList().map((g) => (
         <div key={g.name}>

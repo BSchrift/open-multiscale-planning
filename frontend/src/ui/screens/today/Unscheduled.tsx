@@ -127,8 +127,7 @@ export function Unscheduled(props: {
       const { meta, why } = rowLines(tasks[i]!, day);
       return { ...r, news: meta, why };
     }),
-    // In columns there's no room for it, so the calendar gives it.
-    day: columns ? null : day,
+    day,
     week: props.week,
     today: props.today,
     label: 'Unscheduled tasks',
@@ -144,10 +143,6 @@ export function Unscheduled(props: {
       },
       place: (row, undone) => void act.place(of(row)!, times.get(row.task.id)!, undone),
       choose: (row) => props.onChoose(of(row)!),
-      takeOut: (row) => {
-        const item = of(row);
-        return item?.picked ? (undone) => void act.takeOut(item, props.week, undone) : undefined;
-      },
     },
   });
   const Sub = props.sub;

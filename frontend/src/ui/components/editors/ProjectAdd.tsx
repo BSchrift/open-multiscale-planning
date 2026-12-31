@@ -58,7 +58,7 @@ export function ProjectAdd(props: {
   const goalLine = useId();
   const from = props.fromTasks;
   const label = from ? `New project from ${from} task${from === 1 ? '' : 's'}` : 'Add project';
-  const { saveRef, leave } = useLeave(!!from && !!title.trim(), props.onClose, setError, "This project isn't made yet. Make it, or Cancel to drop it.");
+  const { saveRef, leave } = useLeave(!!title.trim(), props.onClose, setError, from ? "This project isn't made yet. Make it, or Cancel to drop it." : "This project isn't added yet. Add it, or Cancel to drop it.");
 
   const save = async (event: FormEvent) => {
     event.preventDefault();
@@ -88,16 +88,19 @@ export function ProjectAdd(props: {
   };
 
   return (
-    <SheetOnPhone label={label} onClose={leave}>
+    <SheetOnPhone
+      label={label}
+      title={label}
+      under={
+        props.goalTitle && (
+          <div id={goalLine} className="small quiet">
+            {props.goalTitle}
+          </div>
+        )
+      }
+      onClose={leave}
+    >
       <form className="stack8 editor" aria-label={label} onSubmit={save}>
-        <div>
-          {props.goalTitle && (
-            <div id={goalLine} className="small quiet">
-              {props.goalTitle}
-            </div>
-          )}
-          <h2>{label}</h2>
-        </div>
         <label className="popfield">
           Name
           <input

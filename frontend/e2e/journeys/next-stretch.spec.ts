@@ -144,7 +144,8 @@ test('plans the next stretch from what the last one held', async ({ page }, info
   // Something to sort, captured from Add without leaving planning.
   await page.getByRole('button', phone ? { name: 'Add a goal, practice, project or Inbox task' } : { name: 'Add', exact: true }).click();
   const adds = page.getByRole('dialog', { name: 'Add' });
-  await expect(adds.getByRole('button').first()).toHaveText('Project');
+  // After its ×, on phone.
+  await expect(adds.getByRole('button').nth(phone ? 1 : 0)).toHaveText('Project');
   await adds.getByRole('button', { name: 'Task to Inbox' }).click();
   const capture = page.getByRole('dialog', { name: 'Capture' });
   await capture.getByRole('combobox', { name: 'Capture to Inbox' }).fill('Buy a banneton');

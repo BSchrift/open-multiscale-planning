@@ -261,7 +261,7 @@ describe('tags on the card, on phone', () => {
     const sheet = screen.getByRole('dialog', { name: 'Tags' });
     await userEvent.click(within(sheet).getByRole('option', { name: /^#errands/ }));
     await waitFor(async () => expect((await getRecord(t.db, 'task', 'i2'))?.tags).toEqual(['errands']));
-    await userEvent.click(within(sheet).getByRole('button', { name: 'Done' }));
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Close' }));
     expect(screen.queryByRole('dialog', { name: 'Tags' })).toBeNull();
     expect(pills()).toEqual(['#errands']);
     expect(btn('Add tag')).toBeInTheDocument();

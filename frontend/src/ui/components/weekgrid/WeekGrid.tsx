@@ -24,6 +24,8 @@ import { blockClass, blockLead, BlockMarks, blockState, LOOK } from '../ds/Block
 import { columnStyle, laneRows, overlapGroups, overlapNote } from './columns';
 import { bandAt, clearLane, holdToDrag, overLane, timeDrop } from './drop';
 import type { useHoldToCreate } from './holdCreate';
+import '../day/day.css';
+import './hold.css';
 import './weekgrid.css';
 import { Icon } from '../ds/Icon';
 import { BlockTags, blockTagLook } from '../blocks/BlockTags';
@@ -450,6 +452,7 @@ export function WeekGrid(props: WeekGridProps) {
                 // Its hour lines, at the hour's drawn height.
                 style={{ height: gridH, '--hour': `${hr}px` } as CSSProperties}
                 data-drop-date={date}
+                {...lift.day}
                 // Empty time is the day itself and its closed hours; a block, an event or a suggested time keeps its own press.
                 onPointerDown={(e) => holdNew && !drag && empty(e.target) && holdNew.press(e)}
                 {...(props.onEmptyMenu && {

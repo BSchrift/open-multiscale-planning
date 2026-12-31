@@ -42,7 +42,7 @@ async function showOnly(page: Page, phone: boolean, option: string, from = pane(
   await from.getByRole('button', { name: /^Filter by tag, showing/ }).click();
   const picker = page.getByRole('dialog', { name: phone ? 'Tags' : 'Show only a tag' });
   await picker.getByRole('option', { name: option }).click();
-  if (phone) await picker.getByRole('button', { name: 'Done' }).click();
+  if (phone) await picker.getByRole('button', { name: 'Close' }).click();
   else await page.keyboard.press('Escape');
   await expect(picker).toHaveCount(0);
 }
@@ -68,7 +68,7 @@ test('the Inbox shows only #errands, Process walks those three, adding a tag on 
     const sheet = page.getByRole('dialog', { name: 'Tags' });
     await sheet.getByRole('combobox', { name: 'Search tags' }).fill('urgent');
     await sheet.getByRole('option', { name: 'New tag #urgent' }).click();
-    await sheet.getByRole('button', { name: 'Done' }).click();
+    await sheet.getByRole('button', { name: 'Close' }).click();
   } else {
     await card(page).getByRole('heading', { level: 1 }).getByRole('button').focus();
     await page.keyboard.press('Alt+KeyT');

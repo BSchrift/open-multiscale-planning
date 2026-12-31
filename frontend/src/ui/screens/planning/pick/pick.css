@@ -5,8 +5,6 @@
 /* The done circle's grey edge is under 3:1 on a tint, so it takes the quiet ink there, and on every row here. */
 :where([data-layout]) :is(.mband,.added,.oo,.is-maint,.tk) .checkcircle:not(:checked){border-color:var(--ink-3)}
 
-:where([data-layout='phone']) .sheet .pastacts .btn{flex:1 1 auto}
-
 /* One list of every project's tasks, the week's shape beside it, or under it in a window without room for both. */
 :where([data-layout='desktop']) .planning .colC{display:flex;flex-wrap:wrap;gap:var(--space-6);align-items:flex-start}
 :where([data-layout='desktop']) .planning .cleft{flex:999 1 360px;min-width:0;display:flex;flex-direction:column;gap:var(--space-3)}
@@ -105,8 +103,6 @@
 /* Two or more overdue: one line over the list, and the sheet that moves them all. */
 :where([data-layout]) .planning .ovline{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2) var(--space-3);padding:var(--space-3) var(--space-3) var(--space-3) var(--space-4)}
 :where([data-layout]) .planning .ovline .ovw{display:flex;align-items:center;gap:var(--space-2);color:var(--danger);font-weight:var(--fw-strong)}
-:where([data-layout]) .ovhead{display:flex;align-items:flex-start;gap:var(--space-2)}
-:where([data-layout]) .ovhead h2{flex:1 1 auto;min-width:0;margin:0}
 :where([data-layout]) .ovsteps{flex-wrap:wrap;gap:var(--space-2)}
 :where([data-layout]) .ovrow{display:grid;grid-template-columns:44px minmax(0,1fr);align-items:start;padding:var(--space-2) 0;border-top:1px solid var(--hairline)}
 :where([data-layout]) .ovrow>input{justify-self:center;margin:var(--space-3) 0 0}
@@ -135,8 +131,6 @@
 /* Add suggested: the list under each project with each one's time, the week's grid beside it on desktop, the footer pinned. */
 :where([data-layout]) .sgsheet{display:flex;flex-direction:column}
 :where([data-layout='desktop']) .sheet.sgsheet{max-width:min(1240px, 94vw);max-height:calc(100vh - 2 * var(--space-8))}
-:where([data-layout]) .sgtitle{flex:1 1 auto;min-width:0}
-:where([data-layout]) .sgtitle :is(h2,p){margin:0}
 :where([data-layout]) .sgbody{flex:1 1 auto;min-height:0;overflow:auto}
 :where([data-layout='desktop']) .sgbody{display:grid;grid-template-columns:minmax(300px,380px) minmax(0,1fr);gap:var(--space-4);align-items:start}
 :where([data-layout]) .sglist{display:flex;flex-direction:column;gap:var(--space-3)}
@@ -190,9 +184,8 @@
 :where([data-layout='phone']) .planning .wsr{min-height:var(--tap);padding-block:var(--space-3)}
 :where([data-layout='phone']) .planning .wsr .mmeter{width:64px;height:6px}
 /* What a row opens: a task a line, its time, which opens its slider under it, and × to take it out of the week. */
-:where([data-layout]) .planning .pdhead{flex-wrap:nowrap;align-items:flex-start}
-:where([data-layout]) .planning .pdhead h2{display:flex;align-items:baseline;margin:0;font-size:var(--fs-heading);line-height:var(--lh-heading);overflow-wrap:anywhere}
-:where([data-layout]) .planning .pdhead h2>.ico{flex:none;align-self:center;margin-right:var(--space-2);color:var(--ink-3)}
+:where([data-layout]) .planning .pdtitle{display:flex;align-items:baseline;overflow-wrap:anywhere}
+:where([data-layout]) .planning .pdtitle>.ico{flex:none;align-self:center;margin-right:var(--space-2);color:var(--ink-3)}
 :where([data-layout]) .planning .pdrow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;column-gap:var(--space-2);min-height:var(--tap);border-top:1px solid var(--hairline);font-size:var(--fs-label);line-height:var(--lh-label)}
 :where([data-layout]) .planning button.pdtime{display:flex;align-items:center;min-height:var(--tap-compact);padding:0;border:0;background:transparent}
 :where([data-layout='phone']) .planning button.pdtime{min-height:var(--tap)}
@@ -223,6 +216,8 @@
 :where([data-layout]) .planning .tk.chk{background:var(--accent-tint)}
 /* Add suggested's preview: a ticked row per task. */
 :where([data-layout='desktop']) .planning .wkshape .qpop{left:-8px;right:-8px;width:auto}
+/* While one's open, its column is over the bar with Does it fit?, which its top can reach. */
+:where([data-layout='desktop']) .planning .cright:has(.qpop){z-index:calc(var(--z-raised) + 6)}
 /* The This week column is sticky, so the page never scrolls one into view: it fits the room left below its link, and
    its body scrolls with Save and Cancel kept in view at its foot. */
 :where([data-layout='desktop']) .planning .wkshape .qpop.popover{max-height:min(70vh,var(--room,70vh));overflow-y:auto}
@@ -305,11 +300,11 @@
 :where([data-layout]) .planning .tk .selbox{margin:var(--space-3)}
 :where([data-layout='desktop']) .planning .tk>.qpop{left:auto;right:0;width:320px}
 :where([data-layout]) .planning .timeacts{gap:var(--space-1) var(--space-4)}
-/* Its sliders stack: the label and value on a line, the slider under them. */
-:where([data-layout='desktop']) .planning .tk>.qpop .estslider{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--space-1) var(--space-2);max-width:none}
-:where([data-layout='desktop']) .planning .tk>.qpop .estslider>label{grid-column:1;grid-row:1}
-:where([data-layout='desktop']) .planning .tk>.qpop .estslider>.estval{grid-column:2;grid-row:1;min-width:0;text-align:right}
-:where([data-layout='desktop']) .planning .tk>.qpop .estslider>input{grid-column:1/3;grid-row:2;min-width:0}
+/* Its sliders stack, and so do the week's aims: the label and value on a line, the slider under them. */
+:where([data-layout='desktop']) .planning :is(.tk>.qpop,.aimlist) .estslider{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--space-1) var(--space-2);max-width:none}
+:where([data-layout='desktop']) .planning :is(.tk>.qpop,.aimlist) .estslider>label{grid-column:1;grid-row:1}
+:where([data-layout='desktop']) .planning :is(.tk>.qpop,.aimlist) .estslider>.estval{grid-column:2;grid-row:1;min-width:0;text-align:right}
+:where([data-layout='desktop']) .planning :is(.tk>.qpop,.aimlist) .estslider>input{grid-column:1/3;grid-row:2;min-width:0}
 /* Its day and time: Add day or Add time until there's one, then a label with its Clear above the day picker or the two times. */
 :where([data-layout]) .planning .pickadd{align-self:flex-start}
 :where([data-layout]) .planning .pickwhen{display:flex;flex-direction:column;gap:var(--space-1)}
@@ -362,7 +357,7 @@
 /* What needs you has its answer under it. */
 [data-text='large'] .needrow{grid-template-columns:minmax(0,1fr);justify-items:start}
 /* And a time wider than what's beside the check wraps inside its pill. */
-[data-text='large'] .tp{max-width:100%;white-space:normal}
+[data-text='large'] :is(.planning,.needrow) .tp{max-width:100%;white-space:normal}
 /* What's planned: a name takes its line, with its meter and figure, or its time and ×, on the next. */
 [data-text='large'] .planning .wsr:has(>.wn){grid-template-columns:64px minmax(0,1fr)}
 [data-text='large'] .planning .wsr>.wn{grid-column:1/-1;white-space:normal}

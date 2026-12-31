@@ -7,9 +7,11 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, onMac, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
-import { openInGoal, openProjectPopup, openSeeded, screenStill, seed, settled, textSize } from './seed';
+import { keptSample } from './kept-sample';
+import { namedProject, openCards, openInGoal, openProjectPopup, openSeeded, pane as paneOf, screenStill, seed, settled, textSize } from './seed';
 import type { Seed } from './seed';
 import { NOW as BREAD_DAY, SAMPLE as SHORT_BLOCKS } from './short-blocks-sample';
+import { firstStretchRow, todayRead } from './today';
 
 test.use({ timezoneId: 'America/Chicago' });
 
@@ -33,6 +35,10 @@ const WEEK: Seed[] = [
   { type: 'task', id: 't1', fields: { kind: 'project', project_id: 'p1', title: 'Bake for friends', estimate_min: 60, tags: ['home'] } },
   { type: 'task', id: 't2', fields: { kind: 'project', project_id: 'p1', title: 'Try a rye loaf', estimate_min: 120 } },
   { type: 'task', id: 't3', fields: { kind: 'project', project_id: 'p1', title: 'Order a banneton', estimate_min: 15 } },
+  { type: 'memo', id: 'n1', fields: { title: 'Flour we liked', body: 'Stone ground.', saved_on: '2026-10-20', home: { type: 'project', id: 'p1' } } },
+  { type: 'project', id: 'p2', fields: { objective_id: 'g1', title: 'Find a mill', state: 'finished', start: '2026-09-01', end: '2026-09-30' } },
+  { type: 'milestone', id: 'm2', fields: { project_id: 'p2', title: 'Three visited', due: '2026-09-20', met_at: '2026-09-19T15:00:00Z' } },
+  { type: 'task', id: 't4', fields: { kind: 'project', project_id: 'p2', milestone_id: 'm2', title: 'Visit the one on the river', done_at: '2026-09-18T15:00:00Z' } },
   { type: 'practice', id: 'pr', fields: { title: 'Piano', target_min: 30, per: 'day', state: 'active', objective_id: 'g2' } },
   { type: 'task', id: 'i1', fields: { kind: 'inbox', title: 'Book the car service', estimate_min: 15, tags: ['errands', 'calls'] } },
   { type: 'task', id: 'i2', fields: { kind: 'inbox', title: 'Pick up the dry cleaning', tags: ['errands'] } },
@@ -97,6 +103,9 @@ for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
     await page.clock.install({ time: BREAD_DAY });
     await openSeeded(page, SHORT_BLOCKS);
+    // What comes in above the day moves the blocks down, so it's in before one is pressed.
+    await todayRead(page);
+    await firstStretchRow(page);
     await settled(page);
     const block = page.locator('[data-block="flour"]').filter({ visible: true });
     await block.evaluate((e) => e.scrollIntoView({ block: 'center' }));
@@ -149,6 +158,34 @@ for (const scheme of ['light', 'dark'] as const) {
       expect(errors).toEqual([]);
     });
   }
+
+  test(`how practices are going passes axe's WCAG A and AA rules, on Plan, Analytics and a practice's popup, ${scheme}`, async ({ page }, info) => {
+    const phone = info.project.name === 'phone';
+    const { errors } = await start(page, scheme, phone);
+    await seed(page, keptSample('2026-10-26'));
+    await openCards(page);
+    const line = paneOf(page, 'Plan').getByRole('button', { name: /^Practices \d/ });
+    await expect(line).toBeVisible();
+    await check(page, 'Plan, with practices');
+    await line.click();
+    await screenStill(page);
+    await check(page, 'Analytics, with practices');
+    await dialog(page, 'Read before bed', () => paneOf(page, 'Analytics').getByRole('button', { name: /^Read before bed, Kept/ }).click());
+    expect(errors).toEqual([]);
+  });
+
+  test(`how practices are going passes axe's WCAG A and AA rules at the largest text, ${scheme}`, async ({ page }, info) => {
+    test.skip(info.project.name !== 'phone', "the phone's text sizes");
+    const { errors } = await start(page, scheme, true);
+    await seed(page, keptSample('2026-10-26'));
+    await openCards(page);
+    await textSize(page, 53);
+    await paneOf(page, 'Plan').getByRole('button', { name: /^Practices \d/ }).click();
+    await screenStill(page);
+    await check(page, 'Analytics, with practices, at the largest text');
+    await dialog(page, 'Read before bed', () => paneOf(page, 'Analytics').getByRole('button', { name: /^Read before bed, Kept/ }).click(), 'a practice at the largest text');
+    expect(errors).toEqual([]);
+  });
 
   test(`what Plan's cards open pass axe's WCAG A and AA rules, the cards at the largest text too, ${scheme}`, async ({ page }, info) => {
     const phone = info.project.name === 'phone';
@@ -222,6 +259,23 @@ for (const scheme of ['light', 'dark'] as const) {
       await textSize(page, 53);
       await check(page, "A project's popup, at the largest text");
     }
+    expect(errors).toEqual([]);
+  });
+
+  test(`a project's own page, Add note on it and a done project's page pass axe's WCAG A and AA rules, ${scheme}`, async ({ page }, info) => {
+    const { errors } = await start(page, scheme, info.project.name === 'phone');
+    await openCards(page);
+    await namedProject(page, 'Sourdough').click();
+    await expect(visiblePane(page).getByRole('region', { name: 'Notes' })).toBeVisible();
+    await screenStill(page);
+    await check(page, "A project's own page");
+    await dialog(page, 'Add note', () => visiblePane(page).getByRole('button', { name: 'Add note' }).click());
+    await openCards(page);
+    await visiblePane(page).getByRole('button', { name: /^Archived/ }).click();
+    await visiblePane(page).getByRole('button', { name: 'Find a mill', exact: true }).click();
+    await expect(visiblePane(page).getByText('Visit the one on the river')).toBeVisible();
+    await screenStill(page);
+    await check(page, "A done project's page");
     expect(errors).toEqual([]);
   });
 

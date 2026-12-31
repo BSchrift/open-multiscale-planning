@@ -833,7 +833,7 @@ describe("Week's band", () => {
     const card = await screen.findByRole('button', { name: 'Read the chapter notes, Project, 45 minutes' });
     pointAt(() => band(FRI));
     drag(card, { x: 50, y: 20 });
-    expect(await screen.findByText('Moved Read the chapter notes to Friday, no set time')).toBeVisible();
+    expect(await screen.findByText('Added Read the chapter notes to Friday, no set time')).toBeVisible();
     expect((await getRecord(t.db, 'task', 'notes'))?.schedule).toEqual({ type: 'once', from: FRI, to: null });
     expect(await within(band(FRI)).findByRole('checkbox', { name: 'Read the chapter notes done' })).toBeVisible();
     expect(within(screen.getByRole('region', { name: 'Unscheduled' })).queryByText('Read the chapter notes')).toBeNull();
@@ -964,6 +964,7 @@ describe('Unscheduled on Week', () => {
     const day = await within(lane).findByRole('button', { name: 'Add day or time: Fix the gate' });
     await userEvent.click(day);
     await userEvent.click(within(await screen.findByRole('dialog', { name: 'Day for Fix the gate' })).getByRole('radio', { name: /^Friday/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add to Friday' }));
     await waitFor(async () => expect((await getRecord(t.db, 'task', 'gate'))?.schedule).toMatchObject({ from: '2026-11-06' }));
     await undo();
 
@@ -1058,6 +1059,7 @@ describe('Unscheduled on Week', () => {
     // Part of it is placed, so it takes another time but no day.
     await userEvent.click(await screen.findByRole('button', { name: 'Add time: Draft the summary' }));
     await userEvent.click(within(await screen.findByRole('dialog', { name: 'Time for Draft the summary' })).getByRole('button', { name: 'Remove from this week' }));
+    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Remove Draft the summary from this week' })).getByRole('button', { name: 'Keep its block' }));
     await waitFor(async () => expect((await getRecord(t.db, 'week_pick', weekPickId(MON, 't1')))?.deleted_at).toBeTruthy());
     await userEvent.click(await screen.findByRole('button', { name: /^Piano practice, Practice, 30 minutes on Thursday/ }));
     await userEvent.click(within(screen.getByRole('group', { name: 'Piano practice' })).getByRole('button', { name: 'Remove from this week' }));

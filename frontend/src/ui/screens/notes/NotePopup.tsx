@@ -7,7 +7,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { formatDate } from '../../../core/dates';
-import { deleteNote, editNote, toTask } from '../../../core/memos';
+import { addNote, deleteNote, editNote, toTask } from '../../../core/memos';
 import type { NoteEdit } from '../../../core/memos';
 import { getRecord, getSettings } from '../../../core/records';
 import type { Writer } from '../../../core/records';
@@ -22,11 +22,15 @@ import { NotesField } from '../../components/notes/NotesField';
 import { useToast } from '../../components/Toast';
 import { Button, Icon, TagField, useTagList } from '../../components/ds';
 import '../task/task.css';
+import './notes.css';
 import { PopupShell } from '../task/PopupShell';
 import { HomeList, homeKey, useHomes } from './HomePicker';
 import type { HomeOption } from './HomePicker';
+import { SheetHead } from '../../components/Sheet';
 
 const ON_ITS_OWN: HomeOption = { key: 'own', label: 'Notes', type: 'On its own', home: null };
+/** Takes Delete note off a note that isn't made yet. */
+const NOTHING_TO_DELETE: object = { remove: undefined };
 const INBOX: HomeOption = { key: 'inbox', label: 'Inbox', type: 'Make it a task', home: null, inbox: true };
 
 /** close's refocus is false once the note has left where it was opened from, as after Delete note, for Undo to take focus. */
@@ -45,8 +49,17 @@ export function NotePopup(props: { id: string; close(refocus?: boolean): void })
   return <Popup key={id} memo={memo} settings={data.settings} close={close} />;
 }
 
-function Popup(props: { memo: Memo; settings: Settings; close(refocus?: boolean): void }) {
-  const { memo, close } = props;
+/**
+ * A blank note for a home, which Save makes. Until then there's nothing to delete, to attach to or to make a task of, so
+ * those aren't in it, and closed with nothing typed it leaves nothing.
+ */
+export function NewNote(props: { home: HomeOption; settings: Settings; close(): void }) {
+  const [memo] = useState<Memo>({ id: '', title: '', home: props.home.home });
+  return <Popup memo={memo} settings={props.settings} close={props.close} adding={props.home} />;
+}
+
+function Popup(props: { memo: Memo; settings: Settings; close(refocus?: boolean): void; adding?: HomeOption }) {
+  const { memo, close, adding } = props;
   const { layout, clock } = useApp();
   const toast = useToast();
   const phone = layout === 'phone';
@@ -67,12 +80,17 @@ function Popup(props: { memo: Memo; settings: Settings; close(refocus?: boolean)
   const belongsRef = useRef<HTMLButtonElement>(null);
   const ids = { belongs: useId(), value: useId() };
   // Tags go on and off by name, so a tag changed on another device while the popup was open stays as that left it.
-  const retag = async (w: Writer, change: TagChange | null) => (change ? (await setTags(w, 'memo', memo.id, change)).writes : []);
+  const retag = async (w: Writer, change: TagChange | null, id = memo.id) => (change ? (await setTags(w, 'memo', id, change)).writes : []);
   // Each comes back with what it wrote, for the undo history.
   const save = useMutation(async (w, fields: NoteEdit, change: TagChange | null) => {
     const tagged = await retag(w, change);
     const edited = Object.keys(fields).length ? await editNote(w, memo.id, fields) : { writes: [] };
     return recorded(w.sql, { writes: [...edited.writes, ...tagged] });
+  });
+  const add = useMutation(async (w, change: TagChange | null) => {
+    const made = await addNote(w, { title: name, body: bodyValue, home: current.home, show_on: showOn || null }, clock);
+    await retag(w, change, made.id);
+    return { id: made.id, undo: await recorded(w.sql, made.reverse) };
   });
   // The tags as edited go with it, since toTask carries the note's.
   const makeTask = useMutation(async (w, fields: { title: string; body: string | null }, change: TagChange | null) => {
@@ -86,8 +104,9 @@ function Popup(props: { memo: Memo; settings: Settings; close(refocus?: boolean)
   const name = title.trim();
   const bodyValue = body.trim() ? body : null;
   // Where it is now: its home, or Notes on its own when it has none, or one that's finished or gone.
-  const current: HomeOption = belongs ?? homes?.find((o) => o.key === homeAt) ?? ON_ITS_OWN;
+  const current: HomeOption = belongs ?? homes?.find((o) => o.key === homeAt) ?? adding ?? ON_ITS_OWN;
   const toInbox = current.inbox === true;
+  const last = adding ? [] : [INBOX];
   const edits: NoteEdit = {
     ...(name !== memo.title ? { title: name } : {}),
     ...(bodyValue !== (memo.body || null) ? { body: bodyValue } : {}),
@@ -120,6 +139,13 @@ function Popup(props: { memo: Memo; settings: Settings; close(refocus?: boolean)
       toast.show(`Moved ${name} to your Inbox.`, { step: { name: 'Save', subject, ...made }, focusUndo: true });
       return;
     }
+    if (adding) {
+      const made = await add.run(tagChange);
+      if (!made) return;
+      close();
+      toast.show(`Added ${name}.`, { step: { name: 'Add note', words: `Added note ${name}.`, subject: { type: 'memo', id: made.id }, ...made.undo } });
+      return;
+    }
     if (!changed) return close();
     const saved = await save.run(edits, tagChange);
     if (!saved) return;
@@ -134,7 +160,7 @@ function Popup(props: { memo: Memo; settings: Settings; close(refocus?: boolean)
     toast.show(`Deleted ${memo.title}.`, { step: { name: 'Delete', subject, ...removed }, focusUndo: true });
   };
 
-  const share = typeof navigator.share === 'function' && (
+  const share = !adding && typeof navigator.share === 'function' && (
     <Button size="compact" type="button" onClick={() => void navigator.share({ title: name, text: bodyValue ? `${name}\n\n${bodyValue}` : name }).catch(() => undefined)}>
       Share…
     </Button>
@@ -142,7 +168,7 @@ function Popup(props: { memo: Memo; settings: Settings; close(refocus?: boolean)
 
   return (
     <PopupShell
-      label={`Note: ${memo.title}`}
+      label={adding ? 'Add note' : `Note: ${memo.title}`}
       name={title}
       rename={(value) => {
         setTitle(value);
@@ -152,33 +178,29 @@ function Popup(props: { memo: Memo; settings: Settings; close(refocus?: boolean)
       close={() => close()}
       className="notepop"
       onClose={() => (picking ? closePicking() : leave())}
-      // On phone, Belongs to searches in the sheet itself, full height, its field at the top, and Close goes back.
+      // On phone, Belongs to searches in the sheet itself, full height, its field at the top, and the × goes back.
       before={
         picking &&
         phone &&
         homes && (
           <div className="nbelongsview stack8">
-            <div className="between">
-              <h2>Belongs to</h2>
-              <Button type="button" onClick={closePicking}>
-                Close
-              </Button>
-            </div>
-            <HomeList label="Belongs to" homes={homes} first={[ON_ITS_OWN]} last={[INBOX]} value={current.key} onChoose={choose} onCancel={closePicking} />
+            <SheetHead title="Belongs to" onClose={closePicking} />
+            <HomeList label="Belongs to" homes={homes} first={[ON_ITS_OWN]} last={last} value={current.key} onChoose={choose} onCancel={closePicking} />
           </div>
         )
       }
       hideForm={picking && phone}
-      top={<p className="small quiet">{memo.saved_on ? `Note · saved ${formatDate(memo.saved_on)}` : 'Note'}</p>}
+      top={<p className="small quiet">{adding ? 'New note' : memo.saved_on ? `Note · saved ${formatDate(memo.saved_on)}` : 'Note'}</p>}
       error={error}
       remove={{ label: 'Delete note…', what: memo.title, busy: remove.pending, run: deleteIt }}
       save={{ ref: saveRef, submit }}
+      {...(adding ? NOTHING_TO_DELETE : {})}
     >
       <div className="popfield">
         <span id={ids.belongs}>Belongs to</span>
         {picking && !phone && homes ? (
           <div className="nbelongs">
-            <HomeList label="Belongs to" homes={homes} first={[ON_ITS_OWN]} last={[INBOX]} value={current.key} onChoose={choose} onCancel={closePicking} />
+            <HomeList label="Belongs to" homes={homes} first={[ON_ITS_OWN]} last={last} value={current.key} onChoose={choose} onCancel={closePicking} />
           </div>
         ) : (
           <button
@@ -218,7 +240,7 @@ function Popup(props: { memo: Memo; settings: Settings; close(refocus?: boolean)
         </div>
       )}
       <NotesField value={body} onChange={setBody} />
-      <Attachments memoId={memo.id} />
+      {!adding && <Attachments memoId={memo.id} />}
       {share && <div className="row">{share}</div>}
       <p className="small quiet">
         Notes are stored on your devices and, once you sign in, on Amazon Web Services, encrypted there but not end to end. Use a password manager

@@ -22,8 +22,8 @@ async function save() {
 
 field.addEventListener('keydown', (event) => {
   if (event.key === 'Enter') void save();
+  // Esc puts the panel away and keeps what was typed for the next time it opens, as a click elsewhere does.
   if (event.key === 'Escape') {
-    field.value = '';
     problem.hidden = true;
     void multiscaleCapture.dismiss();
   }

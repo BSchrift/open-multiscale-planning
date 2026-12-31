@@ -24,7 +24,7 @@ import type { DiagnosticLog } from './diagnosticLog';
 import type { Clock } from './clock';
 import { nowInstant } from './dates';
 import { getMeta, META, refreshStatistics, setMeta } from './db';
-import type { Db } from './db';
+import type { Db, Sql } from './db';
 import { backfillExpiry, expireLocal, trimLists } from './expiry';
 import { createFiles } from './files';
 import { perf } from './perf';
@@ -33,6 +33,7 @@ import { CALENDAR_ID, getRecord, listRecords, rebaseClocks } from './records';
 import type { Diagnostics, Energy, NativeApp, Reports } from './telemetry';
 import { apiPost, apiRequest, createHttpSend, createRateLimit, runSync, SyncError } from './sync';
 import type { FetchFn, SyncErrorCode, SyncSend } from './sync';
+import { createSigningOut } from './signOut';
 import { pruneTagColours } from './tags';
 import type { Updater } from './updates';
 
@@ -277,6 +278,8 @@ export function startAppSync(
     tokens: Parameters<typeof createAuth>[0]['tokens'];
     lifecycle: { onForeground(listener: () => void): () => void; onLeave?(listener: () => void): () => void };
     openExternal(url: string): Promise<void>;
+    goTo?(url: string): void;
+    saveNow?(): Promise<void>;
     signInRedirectUri: string;
     onDeepLink(listener: (url: string) => void): () => void;
     onWake?(listener: () => void): () => void;
@@ -306,10 +309,26 @@ export function startAppSync(
     clearTimeout(leaving);
     leaving = setTimeout(() => (leaving = undefined), LEAVE_MS);
   });
+  // Signing out of a browser ends the requests under way, rather than wait for them, and starts none as it erases, so
+  // nothing they bring comes back after.
+  // shortcut: an answer whose headers came is still read to its end, up to its timeout of 30 seconds.
+  let held = false;
+  const underWay = new Set<() => void>();
+  const endRequests = () => [...underWay].forEach((end) => end());
   const whileHere =
     <A extends unknown[], R>(request: (...args: A) => Promise<R>) =>
     (...args: A): Promise<R> =>
-      leaving === undefined ? request(...args) : Promise.reject(new SyncError('offline'));
+      new Promise((resolve, reject) => {
+        const end = () => {
+          underWay.delete(end);
+          reject(new SyncError('offline'));
+        };
+        if (leaving !== undefined || held) return end();
+        underWay.add(end);
+        request(...args)
+          .then(resolve, reject)
+          .finally(() => underWay.delete(end));
+      });
   // Wrapped because the browser's fetch fails when called as a method of another object.
   const fetchFn: FetchFn = whileHere(options.fetch ?? ((url, init) => fetch(url, init)));
   // Every request to the API names this build and this device, so the server can refuse a build too old for what the
@@ -345,12 +364,15 @@ export function startAppSync(
   const api = { apiUrl: config.apiUrl, auth, fetch: fetchFn, headers: named, limit };
   // What telemetry's app.sync.count takes each minute.
   let synced = { count: 0, bytes: 0 };
+  const answered = new Set<() => void>();
   const httpSend = createHttpSend(api, (bytes) => {
     synced.count++;
     synced.bytes += bytes;
+    answered.forEach((listener) => listener());
   });
   // Before every request, since signing out and in can change the account between syncs.
   const send: SyncSend = async (request) => {
+    if (held) throw new SyncError('offline');
     await checkAccount(platform.db, tokenSubject(await auth.accessToken()));
     return httpSend(request);
   };
@@ -361,7 +383,8 @@ export function startAppSync(
     // The page's own request where there is one, for the progress a row shows; fetch, with no progress, elsewhere.
     put: options.fetch || typeof XMLHttpRequest === 'undefined' ? fetchPut(fetchFn) : whileHere(xhrPut),
     get: async (url) => {
-      const res = await fetchFn(url, {});
+      // The app keeps its own copy, which signing out erases, so the browser needn't keep one it can't.
+      const res = await fetchFn(url, { cache: 'no-store' });
       if (!res.ok) throw new SyncError('error');
       return res.blob();
     },
@@ -377,10 +400,12 @@ export function startAppSync(
    * Erases this device's copy of the account it holds: records, outbox, sync state, files, shared text, reminders, and
    * what the widgets show and queued.
    * reason is the sync error to show afterwards, written with the erase so an app closed part way still shows it.
+   * may, for a sign out, is asked as it begins, and whether that said yes is what it resolves to.
    */
-  const eraseLocal = async (account: string | null, reason?: SyncErrorCode) => {
+  const eraseLocal = async (account: string | null, reason?: SyncErrorCode, may?: (sql: Sql) => Promise<boolean>): Promise<boolean> => {
     const { db } = platform;
-    await db.transaction(async (tx) => {
+    const erased = await db.transaction(async (tx) => {
+      if (may && !(await may(tx))) return false;
       await tx.run('DELETE FROM records');
       await tx.run('DELETE FROM outbox');
       await tx.run('DELETE FROM meta WHERE key NOT IN (:schema, :minApp, :device)', {
@@ -390,14 +415,23 @@ export function startAppSync(
       });
       if (account) await setMeta(tx, META.account, account);
       if (reason) await setMeta(tx, META.lastSyncError, reason);
+      // Still under way, until its files have gone too.
+      if (may) await setMeta(tx, META.signingOut, 'pressed');
+      return true;
     });
+    if (!erased) return false;
+    // On disk before the files go, where that's a moment later: a page closed between the two would be followed by one that
+    // still has the plan, without its photos. One that can't be written is erased here all the same.
+    await platform.saveNow?.().catch(() => undefined);
     db.notifyChanged({ source: 'remote' });
+    files.erasing();
     await platform.files.clear();
     const share = platform.shareImport;
     if (share) await share.remove((await share.peek()).map((item) => item.id));
     await platform.widgets?.clear();
     // Those already showing too: they name tasks.
     await platform.notifications.clear();
+    return true;
   };
   /**
    * A deleted account: signed out, and nothing of it left here. Only the account this device's data belongs to is erased;
@@ -411,6 +445,8 @@ export function startAppSync(
       await auth.expire();
       return false;
     }
+    // First, for the browser's other copy. This one goes whether or not it can be noted.
+    await signingOut.mark({ [account]: 'deleted' }).catch((error: unknown) => console.error('Noting a deleted account failed', error));
     await eraseLocal(null, 'account_deleted');
     options.forget?.();
     await auth.expire();
@@ -429,6 +465,43 @@ export function startAppSync(
     afterExpiry: () => files.sweep(),
     onWake: platform.onWake,
     onAccountDeleted: eraseDeleted,
+  });
+  const signingOut = createSigningOut({
+    db: platform.db,
+    auth,
+    syncNow: runner.syncNow,
+    onProgress: (listener) => {
+      answered.add(listener);
+      const stopFiles = files.subscribe(listener);
+      return () => {
+        answered.delete(listener);
+        stopFiles();
+      };
+    },
+    endRequests,
+    still: async (work) => {
+      runner.stop();
+      held = true;
+      endRequests();
+      try {
+        await runner.settled();
+        await files.settled();
+        return await work();
+      } finally {
+        held = false;
+        runner.start();
+      }
+    },
+    fileIds: () => platform.files.ids(),
+    erase: async (may) => {
+      const erased = await eraseLocal(null, undefined, may);
+      if (erased) options.forget?.();
+      return erased;
+    },
+    eraseFor: (account) => eraseLocal(account),
+    home: new URL('/', platform.signInRedirectUri).href,
+    ...(platform.goTo ? { goTo: platform.goTo, shared: platform.tokens } : {}),
+    ...(platform.saveNow ? { save: platform.saveNow } : {}),
   });
   const calendarPost = async (path: string, body?: unknown) => {
     const res = await apiPost(api, path, body);
@@ -450,7 +523,10 @@ export function startAppSync(
     void (async () => {
       if (callback) await signingIn(true);
       try {
-        if (await auth.handleRedirect(url)) await runner.syncNow();
+        if (await auth.handleRedirect(url)) {
+          await signingOut.signedIn(tokenSubject(await auth.accessToken()));
+          await runner.syncNow();
+        }
       } catch (err) {
         console.error('Sign-in failed', err);
         await recordFailure(platform.db, 'sign_in_failed');
@@ -557,6 +633,8 @@ export function startAppSync(
       await auth.signOut();
       await runner.syncNow();
     },
+    /** Signing out of a browser, which clears it. */
+    signingOut,
     /** The signed-in account's email, for asking before its sign-in erases another account's data here. */
     email: () => auth.email(),
     /**
@@ -571,6 +649,9 @@ export function startAppSync(
       runner.stop();
       try {
         await runner.syncNow();
+        // Noted first, for the browser's other copy.
+        const other = await getMeta(platform.db, META.account);
+        await signingOut.mark({ ...(other ? { [other]: 'out' } : {}), [account]: undefined, '': undefined });
         // The other account's photos and files too.
         await eraseLocal(account);
       } finally {

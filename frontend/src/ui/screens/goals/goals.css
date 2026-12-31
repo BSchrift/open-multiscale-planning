@@ -38,6 +38,114 @@
   display: none;
 }
 
+/* A project's own page. Its name takes focus as it opens, so a screen reader starts there, and there's nothing to press. */
+[data-layout] .projectpage h1:focus,
+[data-layout] .ppnotes h2:focus {
+  outline: none;
+}
+
+/* Its goal, with how many notes there are at the line's end, whose target takes no height from the line. */
+[data-layout] .ppgoal {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+[data-layout] .ppjump {
+  flex: none;
+  margin-block: calc(-1 * var(--space-3));
+  margin-inline-end: calc(-1 * var(--space-2));
+}
+
+/* At the accessibility text sizes it has a line of its own. */
+[data-layout] .ppgoal.big {
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+[data-layout] .ppgoal.big > .ppjump {
+  margin-block: 0;
+}
+
+/* Its notes, rows of one card under how many they are. */
+[data-layout] .ppnotes {
+  min-width: 0;
+  padding: var(--space-1) var(--space-4);
+  scroll-margin-top: var(--space-4);
+}
+
+[data-layout] .ppnoteshead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--space-2);
+  padding-block: var(--space-2) var(--space-1);
+}
+
+[data-layout] .ppnoteshead h2 {
+  color: var(--ink-3);
+  font-size: var(--fs-meta);
+  font-weight: var(--fw-strong);
+  line-height: var(--lh-meta);
+}
+
+[data-layout] .ppnoteshead h2 > span {
+  font-weight: var(--fw-regular);
+}
+
+[data-layout] .ppnoteshead > .btn {
+  margin-block: calc(-1 * var(--space-3));
+  margin-inline-end: calc(-1 * var(--space-2));
+}
+
+[data-layout] .ppnotes .nlist {
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+[data-layout] .ppnotes .nlist > li {
+  border-top: var(--border-hairline) solid var(--hairline);
+}
+
+[data-layout] .ppnotes .nrow {
+  padding-inline: 0;
+}
+
+[data-layout='desktop'] .ppnotes .nrow {
+  width: calc(100% + 2 * var(--space-2));
+  margin-inline: calc(-1 * var(--space-2));
+  padding-inline: var(--space-2);
+}
+
+/* From here the notes are in sight beside the tasks, so nothing has to go to them. They span what comes after the tasks
+   too, and the last row takes what's left of a long list of them. */
+@media (min-width: 1200px) {
+  [data-layout='desktop'] .ppgoal > .ppjump {
+    display: none;
+  }
+
+  [data-layout='desktop'] .projectbody:has(> .ppnotes) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 340px;
+    grid-template-rows: auto auto 1fr;
+    align-items: start;
+  }
+
+  /* Of any project's page, as it does nothing without the columns: asked with :has(), it slowed every screen. */
+  [data-layout='desktop'] .projectbody > :first-child {
+    grid-column: 1 / -1;
+  }
+
+  [data-layout='desktop'] .projectbody > .ppnotes {
+    grid-area: 2 / 2 / 4 / auto;
+  }
+}
+
 /* Each milestone group, Done included, is a small card. */
 [data-layout] .msgroup {
   display: flex;
@@ -54,6 +162,32 @@
 
 [data-layout='desktop'] .msgroup {
   border-radius: var(--radius-control);
+}
+
+[data-layout='desktop'] .projectpage .msgroup {
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-1);
+}
+
+/* A late milestone's question, at the foot of its card, and what its answer did, in its place. */
+[data-layout] .msgroup > :is(.fixpanel, .changeline) {
+  padding: var(--space-3);
+  border: 0;
+  border-top: var(--border-hairline) solid var(--hairline);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+/* A closed project's milestone, which opens nothing: its name where an open one's card starts. */
+[data-layout] .mshead.closedhead {
+  padding: var(--space-3) var(--space-4);
+}
+
+[data-layout] .closedhead > .msname {
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
 }
 
 [data-layout='phone'] .groups {

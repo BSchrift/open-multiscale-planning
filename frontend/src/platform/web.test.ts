@@ -1,5 +1,16 @@
-import { describe, expect, it, vi } from 'vitest';
+import { createRequire } from 'node:module';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fixedClock } from '../core/clock';
+import type { SqlDriver } from '../core/db';
+import { transact, updateSettings } from '../core/records';
+import { fakeSyncServer } from '../core/sync-testing';
+import { startAppSync } from '../core/syncRunner';
+import { nodeSqliteDriver } from './node-sqlite';
 import { downloadLink, relaySignIn, vibrateOnce } from './web';
+import { FILE } from './web-file';
+
+// Node reads the file itself, where a browser is given its URL.
+vi.mock('@sqlite.org/sqlite-wasm/sqlite3.wasm?url', () => ({ default: createRequire(import.meta.url).resolve('@sqlite.org/sqlite-wasm/sqlite3.wasm') }));
 
 const REDIRECT = 'http://localhost:5173/auth/callback';
 
@@ -44,5 +55,180 @@ describe('downloadLink', () => {
     expect(link).toMatchObject({ href: 'https://files.example.test/export.zip', rel: 'noopener' });
     expect(link.target).toBeUndefined();
     expect(link.click).toHaveBeenCalledOnce();
+  });
+});
+
+// The page's two databases, each real SQLite over stand-ins for what a browser keeps: on OPFS, and in IndexedDB where the
+// browser refuses OPFS, as it may on one load and not the next.
+describe('signing out, whichever database the page opened', () => {
+  const NOW = '2026-11-02T15:00:00Z';
+  const HOME = 'https://app.example.test/';
+  const API = 'https://api.example.test';
+  const AUTH = 'https://auth.example.test';
+  const later = (ms = 30) => new Promise((resolve) => setTimeout(resolve, ms));
+
+  /** What the browser keeps between pages. */
+  let idb: Map<string, Map<string, unknown>>;
+  let opfs: { works: boolean; driver: SqlDriver };
+  /** Whether the disk is too full for the database file. */
+  let full: boolean;
+  let went: string[];
+  let server: ReturnType<typeof fakeSyncServer>;
+
+  function fakeIndexedDb() {
+    const request = (value: () => unknown) => {
+      const r: { result?: unknown; error?: unknown; onsuccess?(): void; onerror?(): void } = {};
+      queueMicrotask(() => {
+        try {
+          r.result = value();
+          r.onsuccess?.();
+        } catch (error) {
+          r.error = error;
+          r.onerror?.();
+        }
+      });
+      return r;
+    };
+    return {
+      open(name: string) {
+        const store = idb.get(name) ?? idb.set(name, new Map()).get(name)!;
+        return request(() => ({
+          transaction() {
+            const tx: { error?: unknown; oncomplete?(): void; onabort?(): void; objectStore?: unknown } = {};
+            setTimeout(() => (tx.error ? tx.onabort?.() : tx.oncomplete?.()), 0);
+            tx.objectStore = () => ({
+              get: (key: string) => request(() => store.get(key)),
+              put: (value: unknown, key: string) =>
+                request(() => {
+                  if (full && key === FILE) throw (tx.error = new Error('QuotaExceededError'));
+                  store.set(key, value);
+                }),
+              delete: (key: string) => request(() => void store.delete(key)),
+              clear: () => request(() => store.clear()),
+              getAllKeys: () => request(() => [...store.keys()]),
+            });
+            return tx;
+          },
+        }));
+      },
+    };
+  }
+
+  /** opfs.worker.ts: its open says false where the browser refuses it OPFS, and otherwise drops the file in IndexedDB. */
+  class FakeWorker {
+    onmessage: ((event: { data: unknown }) => void) | null = null;
+    onerror = null;
+    // This page's, as an earlier test's page may still be finishing.
+    driver = opfs.driver;
+    terminate() {}
+    async postMessage({ id, op, sql, values }: { id: number; op: 'open' | 'exec' | 'all' | 'run'; sql: string; values: never[] }) {
+      if (op === 'open' && opfs.works) kept().delete(FILE);
+      const result = op === 'open' ? opfs.works : op === 'exec' ? await this.driver.exec(sql) : await this.driver[op](sql, values);
+      this.onmessage?.({ data: { id, result } });
+    }
+  }
+  const kept = () => idb.get('multiscale-dev') ?? idb.set('multiscale-dev', new Map()).get('multiscale-dev')!;
+
+  beforeEach(() => {
+    idb = new Map();
+    opfs = { works: true, driver: nodeSqliteDriver() };
+    full = false;
+    went = [];
+    server = fakeSyncServer({ now: () => Date.parse(NOW) });
+    const token = `e30.${Buffer.from(JSON.stringify({ sub: 'user-a' })).toString('base64url')}.sig`;
+    kept().set('token:auth.session', JSON.stringify({ access_token: token, refresh_token: 'r', expires_at: Date.parse(NOW) + 3_600_000 }));
+    vi.stubGlobal('indexedDB', fakeIndexedDb());
+    vi.stubGlobal('Worker', FakeWorker);
+    vi.stubGlobal('window', { addEventListener() {}, removeEventListener() {}, open() {} });
+    vi.stubGlobal('location', { origin: HOME.slice(0, -1), href: HOME, replace: (url: string) => void went.push(url) });
+    vi.stubGlobal('navigator', { storage: { getDirectory: async () => ({}) }, locks: { request: async (_: string, __: unknown, hold: () => unknown) => void hold() }, userAgent: '' });
+    vi.stubGlobal('document', { addEventListener() {}, visibilityState: 'visible' });
+    vi.stubGlobal('BroadcastChannel', class { onmessage = null; postMessage() {} });
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  async function open() {
+    const { createWebPlatform } = await import('./web');
+    const platform = await createWebPlatform();
+    const clock = fixedClock(NOW);
+    const answer = async (url: string, init: RequestInit) =>
+      url === `${AUTH}/oauth2/revoke` ? new Response(null) : new Response(JSON.stringify(await server.send(JSON.parse(String(init.body)))));
+    const sync = startAppSync(platform, clock, { env: 'local', apiUrl: API, authUrl: AUTH, authClientId: 'client-1' }, { fetch: answer, reports: { on: false, since: undefined } });
+    await later();
+    return {
+      platform,
+      sync,
+      write: (title: string) => transact(platform.db, clock, async (w) => {
+        await updateSettings(w, { setup_done_at: NOW });
+        await w.create('task', { kind: 'inbox', title });
+      }),
+      titles: async () => (await platform.db.all<{ title: string }>("SELECT json_extract(data, '$.title') AS title FROM records WHERE type = 'task'")).map((r) => r.title).sort(),
+      out: () => sync.signingOut.state(platform.db),
+    };
+  }
+  /** Signs out, with everything synced. */
+  async function signOut(page: Awaited<ReturnType<typeof open>>) {
+    const { left } = await page.sync.signingOut.start();
+    await page.sync.signingOut.confirm(left);
+    void page.sync.signingOut.finish().catch(() => undefined);
+    await later(200);
+  }
+
+  it.each([
+    ['erases it', null],
+    ['asks about what never synced', 'Never sent'],
+  ])('in IndexedDB, the plan still on OPFS stays out of sight on a later load, which %s', async (_, unsent) => {
+    const first = await open();
+    await first.write('Paint the fence');
+    await first.sync.syncNow();
+    if (unsent) await first.write(unsent);
+    first.sync.stop();
+
+    // One load where the browser refuses OPFS: everything comes down again, into IndexedDB.
+    opfs.works = false;
+    const second = await open();
+    expect(second.platform.database).toContain('IndexedDB');
+    expect(await second.titles()).toEqual(['Paint the fence']);
+    await signOut(second);
+    expect(went).toHaveLength(1);
+    second.sync.stop();
+
+    opfs.works = true;
+    const third = await open();
+    expect(third.platform.database).toContain('OPFS');
+    expect(await third.out()).toBe('pressed');
+    expect(await third.sync.signingOut.finish()).toBe(!unsent);
+    expect(await third.titles()).toEqual(unsent ? ['Never sent', 'Paint the fence'] : []);
+    expect(await third.out()).toBe(unsent ? 'pressed' : 'done');
+    third.sync.stop();
+  });
+
+  it('in IndexedDB, a save the browser refuses is a sign out that failed, not one done', async () => {
+    opfs.works = false;
+    const page = await open();
+    await page.write('Buy a gift');
+    await page.sync.syncNow();
+    await later(300);
+    full = true;
+    await expect(page.sync.signingOut.start()).rejects.toThrow('QuotaExceededError');
+    await page.sync.signingOut.cancel().catch(() => undefined);
+    // Still signed in, with the plan in sight.
+    expect(await page.out()).toBeNull();
+
+    // Full only as it erases: the page after it finishes, rather than show the plan the disk still has.
+    full = false;
+    await page.sync.signingOut.start();
+    await page.sync.signingOut.confirm([]);
+    full = true;
+    await expect(page.sync.signingOut.finish()).rejects.toThrow('QuotaExceededError');
+    expect(went).toEqual([]);
+    expect(await page.out()).toBe('pressed');
+    page.sync.stop();
+    full = false;
+    const next = await open();
+    expect(await next.out()).toBe('pressed');
+    expect(await next.sync.signingOut.finish()).toBe(true);
+    expect(await next.titles()).toEqual([]);
+    next.sync.stop();
   });
 });

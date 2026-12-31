@@ -374,6 +374,14 @@ export interface CalendarSource extends BaseRecord {
 
 export type PracticeState = 'active' | 'paused' | 'ended';
 
+/** What held for a practice up to the day before `until`: set days, a count of sessions a week, or a pause. */
+export interface PastPlan {
+  until: LocalDate;
+  days?: Weekday[];
+  sessions?: number;
+  paused?: true;
+}
+
 /** Ongoing time on something, linked to a goal or nothing. Never part of a project, never completed. */
 export interface Practice extends BaseRecord {
   objective_id?: string | null;
@@ -396,6 +404,13 @@ export interface Practice extends BaseRecord {
    */
   day_times?: (TimeOfDay | null)[] | null;
   state: PracticeState;
+  /**
+   * What held before each change of its days or count, each pause and each resume, the latest first, at most MAX_WAS,
+   * written with the change by withWas (slots.ts). Apps from before it keep it, and make those changes without it.
+   */
+  was?: PastPlan[] | null;
+  /** When Keep it as it is was last pressed: weeks before it no longer argue for a change. Apps from before it keep it. */
+  kept_as_is_at?: Instant | null;
 }
 
 /**

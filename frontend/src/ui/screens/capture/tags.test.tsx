@@ -206,7 +206,7 @@ describe('Capture with tags, on phone', () => {
     await userEvent.click(tag);
     const sheet = screen.getByRole('dialog', { name: 'Tags' });
     await userEvent.click(within(sheet).getByRole('option', { name: '#calls, 1 item' }));
-    await userEvent.click(within(sheet).getByRole('button', { name: 'Done' }));
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Close' }));
     expect(screen.queryByRole('dialog', { name: 'Tags' })).toBeNull();
     const saves = document.querySelector('.capsaves') as HTMLElement;
     expect(within(saves).getByRole('button', { name: 'Remove tag calls' })).toBeInTheDocument();

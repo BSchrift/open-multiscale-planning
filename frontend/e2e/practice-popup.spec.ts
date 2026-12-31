@@ -82,7 +82,7 @@ test("Today: a session opens its popup from the calendar, the list and the Now c
   await expect(popup.getByRole('heading', { name: 'Piano practice' })).toBeFocused();
   await shoot(page, popup, shot('today-calendar'));
   await popup.getByLabel('Goal').selectOption({ label: 'Keep fit' });
-  await popup.getByRole('button', { name: 'Save' }).click();
+  await popup.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(popup).toHaveCount(0);
   await expect(page.locator('.toast')).toContainText('Saved Piano practice.');
   await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();
@@ -110,10 +110,11 @@ test("Today: a session opens its popup from the calendar, the list and the Now c
   await openBlock(page, timeline.getByRole(phone ? 'slider' : 'button', { name: /^Plan the week of Nov 9, 7pm to 7:30pm/ }), phone);
   const planning = page.getByRole('dialog', { name: 'Plan the week of Nov 9' });
   await expect(planning.getByRole('region', { name: 'Time block' }).getByRole('button')).toHaveText(['Start planning', 'Move…', 'Remove from calendar']);
-  await expect(planning.locator('.taskpopbar').getByRole('button')).toHaveText(['Close']);
-  if (phone) await expectTapTarget(planning.locator('.taskpopbar').getByRole('button', { name: 'Close' }));
+  // Nothing to save, so no bar: its × closes it.
+  await expect(planning.locator('.taskpopbar')).toHaveCount(0);
+  if (phone) await expectTapTarget(planning.getByRole('button', { name: 'Close' }));
   await shoot(page, planning, shot('planning'));
-  await planning.locator('.taskpopbar').getByRole('button', { name: 'Close' }).click();
+  await planning.getByRole('button', { name: 'Close' }).click();
   await expect(planning).toHaveCount(0);
   expect(errors).toEqual([]);
 });

@@ -1,0 +1,1 @@
+Closing a sheet with changes not saved keeps it open and says so, everywhere.

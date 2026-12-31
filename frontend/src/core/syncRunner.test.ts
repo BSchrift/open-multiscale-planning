@@ -5,7 +5,7 @@ import type { Db } from './db';
 import { applyRemote, CALENDAR_ID, getRecord, transact } from './records';
 import { configureRetention } from './retention';
 import { parsePeriod } from '../../../config/retention';
-import { SyncError, syncStatus, unsyncedChanges } from './sync';
+import { SyncError, syncStatus } from './sync';
 import type { SyncSend } from './sync';
 import { fakeSyncServer } from './sync-testing';
 import { createSyncRunner, startAppSync } from './syncRunner';
@@ -1317,7 +1317,7 @@ describe('startAppSync', () => {
       const t = await askedToSwitch();
       expect((await syncStatus(t.db)).lastError).toBe('other_account');
       expect(await t.sync.email()).toBe('b@example.com');
-      expect(await unsyncedChanges(t.db)).toBe(1);
+      expect(await t.sync.signingOut.unsynced()).toHaveLength(1);
 
       // However many triggers fire meanwhile.
       t.platform.lifecycle.foreground();
@@ -1328,7 +1328,7 @@ describe('startAppSync', () => {
       expect(await titles(t.db)).toEqual(['Learn to bake rye bread', 'Write the report']);
       expect(await getMeta(t.db, META.cursor)).toBe(t.cursor);
       expect(await getMeta(t.db, META.account)).toBe('user-a');
-      expect(await unsyncedChanges(t.db)).toBe(1);
+      expect(await t.sync.signingOut.unsynced()).toHaveLength(1);
       t.sync.stop();
     });
 
@@ -1359,7 +1359,7 @@ describe('startAppSync', () => {
       expect(await titles(t.db)).toEqual(['Paint the fence']);
       expect(await getRecord(t.db, 'task', t.synced)).toBeUndefined();
       expect(await getRecord(t.db, 'task', t.unsynced)).toBeUndefined();
-      expect(await unsyncedChanges(t.db)).toBe(0);
+      expect(await t.sync.signingOut.unsynced()).toEqual([]);
       expect(t.shares).toEqual([]);
       expect(await t.platform.notifications.scheduled()).toEqual([]);
       expect(await getMeta(t.db, META.account)).toBe('user-b');

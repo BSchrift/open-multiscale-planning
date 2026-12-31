@@ -39,9 +39,10 @@ export function DateForm(props: {
     >
       <div className={props.phone ? 'stack8' : 'row small'}>
         <label className={props.phone ? 'popfield' : 'row datelabel'}>
-          {props.label}
+          {props.phone ? 'Date' : props.label}
           <input
             className="field datefield"
+            aria-label={props.label}
             {...tie.field()}
             type="date"
             autoFocus

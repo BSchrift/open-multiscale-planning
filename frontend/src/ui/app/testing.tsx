@@ -33,7 +33,7 @@ import { createUndoHistory } from './undoHistory';
 import type { UndoHistory } from './undoHistory';
 import type { AppSync } from '../../core/syncRunner';
 import type { AppPlace, NativeUpdates, UpdateStatus, Updater } from '../../core/updates';
-import { noFiles } from '../../core/sync-testing';
+import { noFiles, noSigningOut } from '../../core/sync-testing';
 
 export interface HarnessOptions {
   layout?: Layout;
@@ -228,7 +228,7 @@ export function watchView(): { show(): void } {
 
 /** Yes to the question every delete asks first (ds/DeleteQuestion.tsx), its focus on Cancel, so Enter alone keeps it. */
 export async function sayDelete(what: string) {
-  const ask = (await screen.findByRole('heading', { name: `Delete ${what}?` })).closest<HTMLElement>('.delq')!;
+  const ask = (await screen.findByRole('heading', { name: `Delete ${what}?` })).closest<HTMLElement>('.delq, [role="dialog"]')!;
   await waitFor(() => expect(within(ask).getByRole('button', { name: 'Cancel' })).toHaveFocus());
   await userEvent.click(within(ask).getByRole('button', { name: 'Yes, delete' }));
 }
@@ -357,6 +357,7 @@ export function fakeSync({ email = null }: { email?: string | null } = {}) {
     deletionTarget: vi.fn(async () => ({ sameAccount: true, email: 'reader@example.com' as string | null })),
     deleteAccount: vi.fn(async (): Promise<'deleted' | 'sign_in_again' | 'wrong_account' | 'protected'> => 'deleted'),
     files: noFiles(),
+    signingOut: noSigningOut(),
   } satisfies AppSync & { setSyncing(on: boolean): void };
 }
 

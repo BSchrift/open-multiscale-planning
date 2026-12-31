@@ -87,11 +87,11 @@ final class GoalsUITests: ShellTestCase {
         onTab("Plan", app.webButton("Bake a sourdough loaf, Overdue"), in: app)
         app.tapWeb("Learn to bake bread", until: app.webButton("Back to Plan"))
 
-        // A week past its date with a task still open, the milestone asks what to do. Marking it done is undone from the
-        // project's line of changes.
+        // A week past its date with a task still open, the milestone asks what to do, on its own card. Marking it done is
+        // undone from the line that says so there.
         let question = app.labeled(startingWith: "Make a starter was due ")
         app.tap(app.webButton(startingWith: "Bake a sourdough loaf"), until: question)
-        exists(app.webText("1 of 2 tasks done, 2h left."))
+        exists(app.webText("2h left."))
         app.tapWeb("Mark 1 task done")
         exists(app.labeled(containing: "Marked Make a starter done, and ticked 1 task."))
         gone(question)
@@ -127,9 +127,10 @@ final class GoalsUITests: ShellTestCase {
         exists(app.webText("Added First loaf."))
         app.hideKeyboard()
         app.tapLast("Close")
-        exists(app.labeled("Milestone: First loaf, due \(appDate(nextFifteenth))"))
+        let empty = app.labeled("Milestone: First loaf, due \(appDate(nextFifteenth))")
+        exists(empty)
 
-        // The task's popup moves it there, into a milestone that stays folded, so the task shows again only with Undo.
+        // The task's popup moves it there, which the milestone counts until Undo.
         // Belongs to opens a search of places in a sheet of its own; the keyboard goes before the place found is tapped,
         // so nothing slides under the taps that follow. The milestone's sheet leaves the page scrolled with the task up
         // under the status bar, where the tree still calls it hittable but a tap is lost, so the page comes down first.
@@ -148,8 +149,9 @@ final class GoalsUITests: ShellTestCase {
         exists(app.labeled("Belongs to: Bake a sourdough loaf, First loaf"))
         app.tapWeb("Save")
         exists(app.webText("Moved Proof the dough to Bake a sourdough loaf, First loaf."))
-        gone(task)
+        exists(app.labeled("Milestone: First loaf, 0 of 1 done, due \(appDate(nextFifteenth))"))
         app.tapWeb("Undo")
+        exists(empty)
         exists(task)
     }
 
@@ -179,6 +181,7 @@ final class GoalsUITests: ShellTestCase {
         // Its sheet to add a milestone, dragged down by its heading, which is just above its first field's label. The point
         // is fixed to the screen, as a finger is.
         let name = app.page.textFields["Name"]
+        app.scrollClearOfTheBar(app.webButton("Add milestone"))
         app.tapWeb("Add milestone", until: name)
         app.hideKeyboard()
         let heading = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: name.frame.midX, dy: name.frame.minY - 44))
@@ -197,12 +200,13 @@ final class GoalsUITests: ShellTestCase {
 
     func testAPracticeWithNoGoalKeepsFridayAtItsOwnTimeWhenReopenedThenLinksToAGoalWithUndo() {
         let app = launchApp(seed: "Seed goals practice", toastsStay: true)
-        let noGoal = app.webButton(startingWith: "No goal. ")
+        let noGoal = app.webButton("No goal")
         let weekdays = app.webButton("Weekdays")
         onTab("Plan", noGoal, in: app)
         // The practice's row opens its popup, so iOS gives it the pop-up button type: matched by label alone.
         let stretch = app.labeled(startingWith: "Stretch, ")
-        app.tap(noGoal, until: stretch)
+        // No goal's card names it too, and either opens it.
+        app.tap(noGoal, until: app.webButton("Back to Plan"))
         app.tap(stretch, until: weekdays)
 
         // Monday, Tuesday and Friday, then Friday at 9:30 from the system's time picker.
@@ -233,7 +237,7 @@ final class GoalsUITests: ShellTestCase {
         app.pickOption("Run a 10k", in: "Goal", showing: "No goal")
         app.tapWeb("Save")
         gone(stretch)
-        app.tapWeb("Back to Plan", until: app.webButton(startingWith: "Run a 10k. 1 practice"))
+        app.tapWeb("Back to Plan", until: app.webButton(startingWith: "Run a 10k"))
         gone(noGoal)
     }
 
@@ -329,16 +333,6 @@ private extension XCUIApplication {
         tap(descendants(matching: .any).matching(NSPredicate(format: "label == %@ AND elementType IN %@", option, types)).firstMatch, file: file, line: line)
         // The select shows what its screen holds, which takes the new option a moment after the tap.
         MultiscaleUITests.exists(select(label, showing: option), file: file, line: line)
-    }
-
-    /**
-     * Taps the last button of a name, once there is one. A sheet's own Close comes after the backdrop's, which has the
-     * same name, and a question asked in place, such as Drop's, has a Cancel after its dialog's own.
-     */
-    func tapLast(_ label: String, file: StaticString = #filePath, line: UInt = #line) {
-        let named = page.buttons.matching(NSPredicate(format: "label == %@", label))
-        MultiscaleUITests.exists(named.firstMatch, file: file, line: line)
-        named.element(boundBy: named.count - 1).tap()
     }
 
     /**

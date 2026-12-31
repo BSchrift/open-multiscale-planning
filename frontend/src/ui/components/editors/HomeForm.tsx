@@ -17,6 +17,7 @@ import { Checkbox } from '../ds/Checkbox';
 import { Icon } from '../ds/Icon';
 import { MAX_TITLE } from '../../../core/captureTitle';
 import { useFieldError } from '../ds/Controls';
+import { useLeave } from './useLeave';
 
 export type HomeKind = Home['kind'];
 
@@ -67,7 +68,9 @@ export function HomeForm(props: {
   const filing = kind === 'goal' && backlog;
   const [error, setError] = useState('');
   // Each message is about one field: the name, the new goal's name, the goal or the end date.
-  const tie = useFieldError(error);
+  const notAdded = `This ${kind} isn't added yet. Add it, or Cancel to drop it.`;
+  const { saveRef } = useLeave(title !== (props.name ?? props.item) || !!newGoal?.trim(), props.onClose, setError, notAdded);
+  const tie = useFieldError(error !== notAdded && error);
   const nameRef = useRef<HTMLInputElement>(null);
   const goalRef = useRef<HTMLInputElement>(null);
   const goalSelectRef = useRef<HTMLSelectElement>(null);
@@ -140,7 +143,6 @@ export function HomeForm(props: {
 
   const form = (
     <form className="stack8 editor homeform" aria-label={label} onSubmit={save} noValidate>
-      {phone && <h2>{label}</h2>}
       <div className="row" role="group" aria-label="Make it a">
         {KINDS.map(([k, text]) => (
           <button
@@ -271,7 +273,7 @@ export function HomeForm(props: {
         </div>
       )}
       <div className="row homeacts">
-        <Button {...btn} variant="primary" className="grow" type="submit">
+        <Button ref={saveRef} {...btn} variant="primary" className="grow" type="submit">
           {submit}
           {cap('↩')}
         </Button>

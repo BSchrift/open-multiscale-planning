@@ -18,7 +18,6 @@ import { count, mark, RowName } from '../../components/SearchList';
 import { Sheet } from '../../components/Sheet';
 import { IN_STRETCH } from './data';
 import type { Destination, PickGroup } from './data';
-import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
 
 /** A place to add an item to: a project, or One offs as null. */
@@ -454,12 +453,6 @@ export function Picker(props: {
         </div>
         {open && (
           <Sheet label={LABEL} tall className="pksheet" onClose={reset}>
-            <div className="between">
-              <h2>{LABEL}</h2>
-              <Button type="button" onClick={reset}>
-                Close
-              </Button>
-            </div>
             <div className="pkfield">
               <Icon name="search" />
               {field({ placeholder: PLACEHOLDER, autoFocus: true })}

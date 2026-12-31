@@ -9,7 +9,6 @@ import type { BlockKind } from '../blocks/describe';
 import { Sheet } from '../Sheet';
 import { overlapNote } from './columns';
 import type { OverlapGroup } from './columns';
-import { Button } from '../ds/Button';
 
 interface Listed {
   id: string;
@@ -52,7 +51,6 @@ export function MoreButton<T extends Listed>(props: {
       </button>
       {open && (
         <Sheet label={label} onClose={() => setOpen(false)}>
-          <h2>{label}</h2>
           <div>
             {group.items.map(({ item, with: others }) => {
               const body = (
@@ -82,9 +80,6 @@ export function MoreButton<T extends Listed>(props: {
               );
             })}
           </div>
-          <Button type="button" onClick={() => setOpen(false)}>
-            Close
-          </Button>
         </Sheet>
       )}
     </>

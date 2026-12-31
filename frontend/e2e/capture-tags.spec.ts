@@ -35,7 +35,7 @@ async function plusTag(page: Page, capture: Locator) {
   await tag.click();
   const sheet = page.getByRole('dialog', { name: 'Tags' });
   await sheet.getByRole('option', { name: '#home, 1 item' }).click();
-  await sheet.getByRole('button', { name: 'Done' }).click();
+  await sheet.getByRole('button', { name: 'Close' }).click();
   await expect(sheet).toHaveCount(0);
 }
 

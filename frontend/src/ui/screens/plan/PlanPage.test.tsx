@@ -62,7 +62,7 @@ describe.each(['desktop', 'phone'] as const)("Plan's cards on %s", (layout) => {
       'Learn to bake bread',
       'Run a 10k',
       'Paint the house. Nothing active',
-      'No goal. 1 practice',
+      'No goal',
     ]);
     // The drawing says nothing of its own: the card's name has its words.
     expect(document.querySelector('.pcmonths')).toHaveAttribute('aria-hidden', 'true');
@@ -158,7 +158,7 @@ describe.each(['desktop', 'phone'] as const)("Plan's cards on %s", (layout) => {
       'On time',
       'Later',
       'Resting. Not now until Jan 1',
-      'Practised. 1 practice',
+      'Practised',
       'Only tasks. Nothing active',
     ]);
   });
@@ -234,7 +234,7 @@ describe.each(['desktop', 'phone'] as const)('The projects named on the goals’
       ['Open a stall Jan 11', 'Open a stall, Jan 11, Not started'],
     ]);
     expect(named('g2').map((b) => b.getAttribute('aria-label'))).toEqual(['Train for the race, Past end date', 'Fix the bike, Paused']);
-    expect(named('nogoal').map((b) => b.getAttribute('aria-label'))).toEqual(['Sort the shed, On track']);
+    expect(named('nogoal').map((b) => b.getAttribute('aria-label'))).toEqual(['Sort the shed, On track', 'Stretch, practice']);
     // Safari takes the list out of one with no bullets unless its role says it.
     expect(list('g1')).toHaveAttribute('role', 'list');
     // With none, there's no list.

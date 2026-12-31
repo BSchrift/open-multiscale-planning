@@ -2433,8 +2433,8 @@ describe('Editing the item on the card', () => {
     expect(within(card().querySelector<HTMLElement>('.pxfacts')!).getAllByRole('button').map((b) => b.textContent)).toEqual(['Add details']);
     await userEvent.click(btn('Add details'));
     const sheet = screen.getByRole('dialog', { name: 'Add details' });
-    expect(within(sheet).getAllByRole('button').map((b) => b.textContent)).toEqual(['Date', 'Description', 'Tags', 'Link', 'Cancel']);
-    await userEvent.click(within(sheet).getByRole('button', { name: 'Cancel' }));
+    expect(within(sheet).getAllByRole('button').map((b) => b.textContent)).toEqual(['', 'Date', 'Description', 'Tags', 'Link']);
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Close' }));
     expect(screen.queryByRole('dialog', { name: 'Add details' })).toBeNull();
     await userEvent.click(pen());
     const field = within(card()).getByRole('textbox', { name: 'Title' });
@@ -3078,8 +3078,8 @@ describe('Process on phone', () => {
     expect(btn('More for Call the bank')).toHaveAttribute('aria-haspopup', 'dialog');
     await userEvent.click(btn('More for Call the bank'));
     const sheet = screen.getByRole('dialog', { name: 'More for Call the bank' });
-    expect(within(sheet).getAllByRole('button').map((b) => b.textContent)).toEqual(['Delete…', 'Cancel']);
-    await userEvent.click(within(sheet).getByRole('button', { name: 'Cancel' }));
+    expect(within(sheet).getAllByRole('button').map((b) => b.textContent)).toEqual(['', 'Delete…']);
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Close' }));
     expect(screen.queryByRole('dialog', { name: 'More for Call the bank' })).toBeNull();
     await askDelete();
     expect(question()).toHaveAccessibleName('Delete Call the bank?');

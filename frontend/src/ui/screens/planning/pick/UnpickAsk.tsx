@@ -55,7 +55,16 @@ function UnpickQuestion(props: Question) {
       <Button size="compact" className={phone ? 'grow' : undefined} type="button" onClick={() => props.answer('keep')}>
         {props.words?.keep ?? (props.blocks === 1 ? 'Keep it' : 'Keep them')}
       </Button>
-      <Button variant="primary" size="compact" className={phone ? 'grow' : undefined} type="button" autoFocus onClick={() => props.answer('take')}>
+      <Button
+        variant="primary"
+        size="compact"
+        className={phone ? 'grow' : undefined}
+        type="button"
+        autoFocus
+        // Not one still held down from what asked.
+        onKeyDown={(e) => e.key === 'Enter' && e.repeat && e.preventDefault()}
+        onClick={() => props.answer('take')}
+      >
         {props.blocks === 1 ? `Take ${whose} block off too` : `Take ${whose} ${props.blocks} blocks off too`}
       </Button>
     </div>
@@ -63,7 +72,6 @@ function UnpickQuestion(props: Question) {
   if (phone) {
     return (
       <Sheet label={label} className="bothsheet" onClose={() => props.answer('cancel')}>
-        <h2>{label}</h2>
         {body}
       </Sheet>
     );

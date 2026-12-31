@@ -4,11 +4,13 @@
 
 import { expect, onMac, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
+import { loseSignIn } from './api';
 import { finger } from './finger';
 import { deleteFromProcess } from './journeys/journey';
-import { deleteQuestion, openCurrentPlan, openGoal, openProjectPopup, openSeeded, pane, screenStill, seed, settled, startPlanningOnToday } from './seed';
+import { account, deleteQuestion, openCurrentPlan, openGoal, openProjectPopup, openSeeded, pane, screenStill, seed, settled, startPlanningOnToday, textSize } from './seed';
 import type { Seed } from './seed';
 import { NOW as BREAD_DAY, SAMPLE as SHORT_BLOCKS } from './short-blocks-sample';
+import { backend, openSettings, openSignedIn, standInFor, unsynced } from './sign-out';
 import { pressDay } from './today';
 
 test.use({ timezoneId: 'America/Chicago', blur: true });
@@ -28,6 +30,7 @@ const records: Seed[] = [
     { type: 'project', id: `p${i}`, fields: { objective_id: i === 5 ? 'h' : 'g', title, state: 'active', start: `2026-10-${10 + i}`, end: `2026-1${i % 2 ? 1 : 2}-${20 + i}` } },
     { type: 'task', id: `pt${i}`, fields: { kind: 'project', project_id: `p${i}`, title: `Next step ${i + 1}`, estimate_min: 60 } },
   ]),
+  { type: 'memo', id: 'n1', fields: { title: 'What the shed needs before the winter, and who has the key', body: 'New felt on the roof, and a bolt.', saved_on: '2026-11-01', home: { type: 'project', id: 'p2' } } },
   { type: 'project', id: 'later', fields: { objective_id: 'h', title: 'Lay the patio', state: 'active', start: '2027-01-11', end: '2027-03-26' } },
   ...Array.from({ length: 24 }, (_, i): Seed => ({ type: 'task', id: `o${i}`, fields: { kind: 'one_off', title: `Thing to do about the house ${i + 1}`, estimate_min: 30, ...(i % 3 ? {} : { tags: ['errands'] }) } })),
   { type: 'time_block', id: 'b1', fields: { task_id: 'pt0', start: at(3, 9), end: at(3, 11), tz: 'America/Chicago' } },
@@ -176,6 +179,20 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
     await expect(pane(page, 'Plan').getByRole('heading', { level: 1, name: 'Garden shed' })).toBeVisible();
     await screenStill(page);
     await noSideways(page, 'a project');
+    // Its notes are beside its tasks where the window has room, and else under them, with their count at the top.
+    const shed = pane(page, 'Plan');
+    const [tasks, noteCard, adds] = [await box(shed.locator('.groups')), await box(shed.locator('.ppnotes')), await box(shed.getByRole('button', { name: 'Add milestone' }))];
+    if (width >= 1200) expect([noteCard.x > tasks.x + tasks.width, Math.round(noteCard.y - tasks.y)], 'the notes beside the tasks').toEqual([true, 0]);
+    else expect(noteCard.y, 'the notes under the tasks').toBeGreaterThan(adds.y + adds.height);
+    const count = shed.getByRole('button', { name: '1 note' });
+    await expect(count).toBeVisible({ visible: width < 1200 });
+    if (width < 1200) {
+      const over = await count.evaluate((e) => [0.1, 0.5, 0.9].every((x) => ((r) => e.contains(document.elementFromPoint(r.left + r.width * x, r.top + r.height / 2)))(e.getBoundingClientRect())));
+      expect(over, 'the count of notes takes its own press').toBe(true);
+      await count.click();
+      await expect(shed.getByRole('heading', { name: 'Notes 1' })).toBeInViewport();
+      await shed.evaluate((e) => e.scrollTo(0, 0));
+    }
 
     // A project's popup keeps to the screen, its actions in sight and Save in reach.
     if (!phone) await openGoal(page, 'Home');
@@ -432,6 +449,65 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
   });
 }
 
+// Weekly planning, with a block that ended still asking in a computer's corner: on phone, This week keeps to the page's
+// margin once next week shows; on a computer, Add suggested is over that corner card, and the aims are over the bar at the
+// top, each named on lines of its own above its slider.
+for (const [width, height] of [...PHONES, ...WIDER]) {
+  test(`planning's week, suggestions and aims at ${width} by ${height}`, async ({ page }, info) => {
+    const phone = info.project.name === 'phone';
+    test.skip(phone !== PHONES.some(([w]) => w === width), 'phones as a phone, and wider screens as a computer');
+    test.skip(onMac && width < 900, "the Mac app's window is never narrower than 900");
+    await page.setViewportSize({ width, height });
+    await page.clock.install({ time: NOW });
+    await openSeeded(page, [...records.filter((r) => r.type !== 'week_plan'), ...NAMES.map((_, i): Seed => ({ type: 'project', id: `p${i}`, fields: { weekly_aim: 120 } }))]);
+    await startPlanningOnToday(page);
+    if (phone) {
+      await page.getByRole('button', { name: 'Next week' }).click();
+      const back = await box(page.getByRole('button', { name: 'This week', exact: true }));
+      expect(back.x).toBeGreaterThanOrEqual(16);
+      expect(back.x + back.width).toBeCloseTo(width - 16, 0);
+      await page.screenshot({ path: info.outputPath('next-week.png') });
+      return;
+    }
+    /** What a press at the middle of it reaches is in it. */
+    const pressed = (l: Locator) => l.evaluate((e) => ((r) => e.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)))(e.getBoundingClientRect()));
+    const corner = page.getByRole('dialog', { name: /^Block ended/ });
+    await expect(corner).toBeVisible();
+    // From the keyboard, since the corner card can be over the button in a small window.
+    await page.getByRole('button', { name: /^Add suggested/ }).press('Enter');
+    const suggested = page.getByRole('dialog', { name: 'Add suggested' });
+    const add = suggested.getByRole('button', { name: /^Add \d+$/ });
+    await add.scrollIntoViewIfNeeded();
+    expect(await pressed(add), 'the corner card is over Add').toBe(true);
+    expect(await pressed(corner), 'the corner card is over the sheet').toBe(false);
+    await page.screenshot({ path: info.outputPath('suggested.png') });
+    await page.keyboard.press('Escape');
+    await expect(suggested).toHaveCount(0);
+    expect(await pressed(corner), 'the corner card is back').toBe(true);
+    await corner.getByRole('button', { name: 'Answer later' }).click();
+
+    await page.getByRole('button', { name: 'Change aims for this week' }).click();
+    const aims = page.getByRole('dialog', { name: 'Aims for this week' });
+    expect(await pressed(aims.getByRole('heading')), 'something is over its heading').toBe(true);
+    await page.screenshot({ path: info.outputPath('aims.png') });
+    const all = await box(aims);
+    expect(all.x >= 0 && all.x + all.width <= width && all.y >= 0 && all.y + all.height <= height + 1, 'the aims are off the screen').toBe(true);
+    const drawn = await aims.locator('.estslider').evaluateAll((rows) =>
+      rows.map((row) => {
+        const [r, name, slider] = [row, row.querySelector('label')!, row.querySelector('input[type="range"]')!].map((e) => e.getBoundingClientRect());
+        return { above: name!.bottom <= slider!.top + 1, lines: Math.round(name!.height / parseFloat(getComputedStyle(row.querySelector('label')!).lineHeight)), wide: slider!.width / r!.width };
+      }),
+    );
+    // One offs has one too.
+    expect(drawn).toHaveLength(NAMES.length + 1);
+    for (const d of drawn) {
+      expect(d.above, 'its name is above its slider').toBe(true);
+      expect(d.lines).toBeLessThanOrEqual(3);
+      expect(d.wide).toBeGreaterThan(0.95);
+    }
+  });
+}
+
 for (const [width, height] of [...PHONES, ...WIDER]) {
   test(`at ${width} by ${height}, the cards that short blocks rise as fit the screen`, async ({ page }, info) => {
     const phone = info.project.name === 'phone';
@@ -448,5 +524,182 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
     await settled(page);
     await cardsFit(page, phone);
     await noSideways(page, 'the day');
+  });
+}
+
+/** Every button but a sheet's × is on the screen and holds its words, and nothing scrolls sideways. In a question, all of it shows. */
+const holds = (page: Page, phone: boolean) => async (scope: Locator, what: string, names: string[]) => {
+  for (const body of phone ? [17, 53] : [17]) {
+    await textSize(page, body);
+    await expect(page.locator('[data-layout][data-text=large]')).toHaveCount(body === 53 ? 1 : 0, { timeout: 20_000 });
+    await expect(scope.locator('button:not([aria-label="Close"])')).toHaveText(names);
+    await screenStill(page);
+    const at = `${what} at ${body}`;
+    for (const name of names) {
+      const button = scope.getByRole('button', { name, exact: true });
+      await button.scrollIntoViewIfNeeded();
+      await expect(button, `${at}: ${name}`).toBeInViewport({ ratio: 0.99 });
+      expect(await button.evaluate((b) => b.scrollWidth <= b.clientWidth + 1 && b.scrollHeight <= b.clientHeight + 1), `${at}: ${name} holds its words`).toBe(true);
+    }
+    const wide = await scope.evaluate((e) => [e, ...e.querySelectorAll('*')].filter((x) => x.getBoundingClientRect().width > 1 && (x.getBoundingClientRect().right > innerWidth + 1 || x.getBoundingClientRect().left < -1)).map((x) => x.className));
+    expect(wide, `${at}: past the screen's edge`).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${at} scrolls sideways`).toBeLessThanOrEqual(0);
+  }
+  await textSize(page, 17);
+};
+
+// Signing out of a browser: each question, the Account card and the Signed out page, on a phone at the largest text too.
+for (const [width, height] of [...PHONES, ...WIDER]) {
+  test(`signing out at ${width} by ${height}`, async ({ page, context, baseURL }, info) => {
+    const phone = info.project.name === 'phone';
+    test.skip(phone !== PHONES.some(([w]) => w === width), 'phones as a phone, and wider screens as a computer');
+    test.skip(onMac, 'The Mac app keeps the plan on the Mac.');
+    test.setTimeout(90_000);
+    await page.setViewportSize({ width, height });
+    const api = await backend(context, baseURL!);
+    await openSignedIn(page, api);
+
+    const fits = holds(page, phone);
+    const card = account(page);
+    const dialog = page.getByRole('dialog');
+    const out = page.locator('.setup');
+
+    await unsynced(page, api, ['Buy stamps', 'Call the bank', 'Book the dentist', 'Water the plants'], 'hangs');
+    await card.getByRole('button', { name: 'Sign out', exact: true }).click();
+    const [stop, busy] = [card.getByRole('button', { name: 'Cancel' }), card.getByRole('button', { name: 'Signing out…' })];
+    await expect(busy).toBeVisible();
+    expect((await box(stop)).y, 'Cancel is beside it').toBe((await box(busy)).y);
+    await stop.click();
+    await expect(card.getByRole('button', { name: 'Sign out', exact: true })).toBeVisible();
+
+    api.sync = 'error';
+    await page.reload();
+    await settled(page);
+    await openSettings(page);
+    await card.getByRole('button', { name: 'Sign out', exact: true }).click();
+    await fits(dialog, 'a sync that failed', ['Cancel', 'Try again', 'Sign out anyway']);
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    api.sync = 'offline';
+    await card.getByRole('button', { name: 'Sign out', exact: true }).click();
+    await fits(dialog, 'offline', ['Cancel', 'Sign out anyway']);
+
+    // Left at the question, the next page says so.
+    await page.reload();
+    await fits(out, 'signed out with changes waiting', ['Sign in', 'Erase from this browser']);
+    await out.getByRole('button', { name: 'Erase from this browser' }).click();
+    await fits(dialog, 'the question to erase', ['Cancel', 'Yes, erase']);
+    await dialog.getByRole('button', { name: 'Yes, erase' }).click();
+    await fits(out, 'signed out', ['Sign in']);
+
+    // A sign-in that ran out, in a browser of its own.
+    api.sync = 'ok';
+    const other = await context.browser()!.newContext({ ...info.project.use, baseURL: baseURL! });
+    try {
+      const lapsed = await other.newPage();
+      await lapsed.setViewportSize({ width, height });
+      await openSignedIn(lapsed, await backend(other, baseURL!));
+      await loseSignIn(lapsed);
+      await lapsed.reload();
+      await openSettings(lapsed);
+      const [button, box] = [account(lapsed).getByRole('button', { name: 'Erase from this browser' }), account(lapsed).locator('.card')];
+      const [b, c] = [(await button.boundingBox())!, (await box.boundingBox())!];
+      expect(b.x >= c.x && b.x + b.width <= c.x + c.width, 'the button is in its card').toBe(true);
+    } finally {
+      await other.close();
+    }
+  });
+}
+
+// What the Mac app and the iPhone ask instead, drawn by the browser build standing in for each.
+for (const [width, height] of [...PHONES, ...WIDER]) {
+  const device = PHONES.some(([w]) => w === width) ? 'iPhone' : 'Mac';
+  test(`the ${device}'s Sign out at ${width} by ${height}`, async ({ page, context, baseURL }, info) => {
+    const phone = info.project.name === 'phone';
+    test.skip(phone !== (device === 'iPhone'), 'phones as a phone, and wider screens as a computer');
+    test.skip(onMac || (!phone && width < 900), "electron/e2e/sync.spec.ts signs the Mac app out, whose window is never narrower than 900");
+    await page.setViewportSize({ width, height });
+    await standInFor(context, phone ? 'ios' : 'electron');
+    const api = await backend(context, baseURL!);
+    await openSignedIn(page, api);
+    await unsynced(page, api, ['Buy stamps']);
+    const fits = holds(page, phone);
+    const [card, dialog] = [account(page), page.getByRole('dialog')];
+    if (phone) {
+      // Opened at the largest text, it starts at its question, though Cancel has focus below.
+      await textSize(page, 53);
+      await expect(page.locator('[data-layout][data-text=large]')).toHaveCount(1, { timeout: 20_000 });
+      await card.getByRole('button', { name: 'Sign out', exact: true }).click();
+      await expect(dialog.getByRole('heading')).toBeInViewport({ ratio: 1 });
+      await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
+      await dialog.getByRole('button', { name: 'Close' }).click();
+      await expect(dialog).toHaveCount(0);
+      await textSize(page, 17);
+    }
+    await card.getByRole('button', { name: 'Sign out', exact: true }).click();
+    await expect(dialog.getByText(`Keep your plan on this ${device}?`)).toBeVisible();
+    await expect(dialog.getByText("1 change hasn't synced. Erasing loses it.")).toBeVisible();
+    await fits(dialog, 'keep or erase', ['Cancel', 'Sign out and keep it', 'Sign out and erase it']);
+    await dialog.getByRole('button', { name: 'Sign out and erase it' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Welcome' })).toBeVisible();
+  });
+}
+
+// A row's day (GiveDay), on Today: No day yet's rows on phone, Unscheduled's on a computer. The name keeps most of its row,
+// the day's words are whole, and the calendar it opens is on the screen with every control in it, at the largest text too.
+for (const [width, height] of [...PHONES, ...WIDER]) {
+  test(`A row's day at ${width} by ${height}`, async ({ page }, info) => {
+    const phone = info.project.name === 'phone';
+    test.skip(phone !== PHONES.some(([w]) => w === width), 'phones as a phone, and wider screens as a computer');
+    test.skip(onMac && width < 900, "the Mac app's window is never narrower than 900");
+    await page.setViewportSize({ width, height });
+    await page.clock.install({ time: NOW });
+    const long = 'Compare the three quotes for the worktop and write down what each one leaves out';
+    const picked = (id: string, title: string, minutes: number): Seed[] => [
+      { type: 'task', id, fields: { kind: 'one_off', title, estimate_min: minutes } },
+      { type: 'week_pick', id: `pick:2026-11-02:${id}`, fields: { week_start: '2026-11-02', task_id: id, minutes } },
+    ];
+    await openSeeded(page, [...records.filter((r) => r.type !== 'time_block'), ...picked('long', long, 90), ...picked('short', 'Fix the gate', 30)]);
+    for (const large of phone ? [false, true] : [false]) {
+      if (large) await textSize(page, 53);
+      const turn = page.getByRole('button', { name: /^No day yet, / });
+      if (phone) {
+        const heading = page.getByRole('button', { name: /^For today/ });
+        if (large && (await heading.getAttribute('aria-expanded')) === 'false') await heading.click();
+        if ((await turn.getAttribute('aria-expanded')) === 'false') await turn.click();
+        await expect(page.locator('.foldbox[data-moving]')).toHaveCount(0);
+      }
+      const list = page.getByRole('list', { name: phone ? 'No day yet' : 'Unscheduled tasks' });
+      for (const title of [long, 'Fix the gate']) {
+        const row = list.getByRole('listitem').filter({ hasText: title });
+        const control = row.getByRole('button', { name: new RegExp(`^Add day( or time)?: ${title}$`) });
+        await expect(control).toHaveText('Add day');
+        const [r, name, day] = [await box(row), await box(row.locator('.dlname')), await box(control)];
+        expect(day.x + day.width, 'the day runs off its row').toBeLessThanOrEqual(r.x + r.width + 12);
+        expect(day.x >= name.x + name.width - 1 || day.y >= name.y + name.height - 12, 'the day is over the name').toBe(true);
+        expect(await control.evaluate((b) => b.scrollWidth <= b.clientWidth + 1 && b.scrollHeight <= b.clientHeight + 1), "the day's words are cut").toBe(true);
+        if (phone) expect(name.width, 'the name has too little of its row').toBeGreaterThan(r.width * 0.6);
+        if (phone) expect(Math.min(day.width, day.height)).toBeGreaterThanOrEqual(43.5);
+      }
+      await list.getByRole('button', { name: /^Add day( or time)?: Fix the gate$/ }).click();
+      const menu = page.getByRole('dialog', { name: 'Day for Fix the gate' });
+      await screenStill(page);
+      await expect(menu.getByRole('radio')).toHaveCount(7);
+      await menu.getByRole('radio', { name: 'Sunday, November 8' }).click();
+      for (const control of [...(await menu.getByRole('radio').all()), ...(await menu.getByRole('button').all())]) {
+        await control.scrollIntoViewIfNeeded();
+        // Scrolled to the window's foot, it can stop part of a pixel short.
+        await expect(control).toBeInViewport({ ratio: 0.98 });
+        expect(await control.evaluate((b) => b.scrollWidth <= b.clientWidth + 1 && b.scrollHeight <= b.clientHeight + 1), `${await control.textContent()} is cut`).toBe(true);
+        if (phone) expect((await box(control)).height).toBeGreaterThanOrEqual(43.5);
+      }
+      const add = menu.getByRole('button', { name: 'Add to Sunday' });
+      await expect(add).toBeEnabled();
+      // At the usual text sizes nothing in it needs scrolling to.
+      if (!large) for (const control of await menu.getByRole('button').all()) await expect(control).toBeInViewport({ ratio: 0.98 });
+      const m = await box(menu);
+      expect(m.x >= 0 && m.x + m.width <= width + 1 && m.y >= 0 && m.y + m.height <= height + 1, 'the menu is off the screen').toBe(true);
+      await page.keyboard.press('Escape');
+      await expect(menu).toHaveCount(0);
+    }
   });
 }

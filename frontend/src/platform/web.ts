@@ -94,11 +94,15 @@ async function openInIndexedDb() {
   // shortcut: a reload or a closed tab within 200ms of an edit loses it, since a browser drops a write started as the page
   // goes, and each save writes the whole file. Only browsers without OPFS take this path.
   let timer: ReturnType<typeof setTimeout> | undefined;
+  const saveNow = async () => {
+    clearTimeout(timer);
+    await put({ [FILE]: capi.sqlite3_js_db_export(sqlite) });
+  };
   db.subscribe(() => {
     clearTimeout(timer);
-    timer = setTimeout(() => void put({ [FILE]: capi.sqlite3_js_db_export(sqlite) }).catch(() => undefined), 200);
+    timer = setTimeout(() => void saveNow().catch(() => undefined), 200);
   });
-  return db;
+  return { db, saveNow };
 }
 
 /**
@@ -192,7 +196,7 @@ export async function createWebPlatform(): Promise<Platform> {
   }
 
   const opfs = await openOpfs();
-  const db = opfs ? await openDb(opfs) : await openInIndexedDb();
+  const { db, ...file } = opfs ? { db: await openDb(opfs) } : await openInIndexedDb();
 
   const lifecycle = memoryLifecycle();
   document.addEventListener('visibilitychange', () => {
@@ -216,6 +220,8 @@ export async function createWebPlatform(): Promise<Platform> {
     lifecycle,
     files: indexedDbFiles,
     openExternal: async (url) => void window.open(url, '_blank', 'noopener'),
+    goTo: (url) => location.replace(url),
+    ...file,
     openDownload: downloadLink,
     signInRedirectUri,
     onDeepLink: links.onDeepLink,

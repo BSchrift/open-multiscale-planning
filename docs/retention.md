@@ -96,6 +96,10 @@ A task's Later mark, `later_on` and `later_until`, is two fields of the task. A 
 done or deleted like any other, and Back is read from `later_until`, so nothing about it is kept apart
 (`src/core/later.ts`).
 
+A practice is kept until it's deleted, and `was`, what held before each change of its days or count, each pause and each
+resume, keeps its last 8 entries. Whether a practice is being kept is read from the sessions and answers of the last
+eight weeks (`src/core/kept.ts`) and stored nowhere.
+
 The diagnostic log that **Settings > Diagnostics** exports is not synced data and none of these periods apply to it. Each
 device keeps its own in the page's local storage, never sent: the newest 2,000 entries from the last 7 days
 (`frontend/src/core/diagnosticLog.ts`). It holds errors, syncs and the app's comings and goings, and nothing anyone
@@ -152,8 +156,9 @@ across a change that then expires is reset when it next syncs, which on staging 
 - **Removing the files that went with them.** After each of those passes, the app deletes the photos and files it keeps
   whose attachment it no longer holds: expired, or left out of the pull of everything after a reset
   ([files.ts](../frontend/src/core/files.ts), `sweep`). A removed attachment's record stays until it expires, and its
-  file with it, so Undo brings back both, as on the server. A device signed out by hand keeps its copy, files included,
-  until another account signs in on it.
+  file with it, so Undo brings back both, as on the server. A Mac or an iPhone signed out by hand keeps its copy, files
+  included, until another account signs in on it, unless the person chose to erase it. Signing out of a browser always
+  does (Devices, below).
 - Every change a device sends carries the record's `expires_at` as it stands, so the server can tell a change to an
   expired record even when it no longer holds the record.
 
@@ -340,7 +345,26 @@ reserving here.
 - An app from before this gets the same `401` from sync, and its refresh is refused, so it shows the signed-out state.
   It keeps its copy until someone signs in on it, which a deleted account can't. Updating it doesn't change that: it no
   longer holds a token to ask with.
-- A device that was signed out by hand before the deletion keeps its copy: it holds no token to ask with.
+- A device that was signed out by hand before the deletion keeps its copy: it holds no token to ask with. A browser
+  signed out has none.
+- **Signing out of a browser erases its copy,** by the same steps ([signOut.ts](../frontend/src/core/signOut.ts)): one
+  last sync, then its records, outbox and sync state, its photos and files, its reminders, its sign-in, the diagnostic
+  log and what screens keep, but not the device's own choices. What hasn't synced, photos and files that haven't
+  uploaded among it, is erased only once the person has agreed to lose it. The press is noted in the database first, so
+  a tab closed part way never shows the plan again: the next page tries the sync once more, then finishes, or says how
+  many changes are waiting, with a sign-in or a button to erase them. Then the tab goes through the sign-in service's
+  own sign-out and comes back to a fresh page. Offline that waits for the next sign-in there, which goes through it
+  first.
+- **A browser can hold a second copy,** in IndexedDB beside the one on OPFS, from a load where it refused OPFS
+  ([web.ts](../frontend/src/platform/web.ts)). Whose plan went, by a sign out, a deletion or Switch accounts, is noted
+  beside the sign-in, which both share, so the other copy goes the next time it's opened, before anything of it shows. A
+  change in it that never synced is asked about first, unless its account was deleted.
+- **Signing out of a Mac or an iPhone asks** whether to keep the plan there or erase it. Erasing is the same steps, from
+  the question on: text shared to it, its widgets and its reminders go too, and it starts over as a new device.
+- A device whose sign-in ran out keeps its copy, since nobody chose to clear it, as does one that was signed out and kept
+  it. Settings has a button that erases it, as does the page a browser shows.
+- Out of reach: files someone downloaded, passwords the browser saved, and copies of photos the browser itself cached
+  from an app before this, which asks it not to.
 
 ### Backups
 

@@ -13,6 +13,8 @@ const PENDING_KEY = 'auth.pending';
 /** A token this close to expiring could lapse on its way to the server. */
 const EXPIRY_MARGIN_MS = 60_000;
 const REQUEST_TIMEOUT_MS = 30_000;
+/** Shorter where someone waits for the sign-in service only to leave for it. */
+const CANCEL_TIMEOUT_MS = 10_000;
 
 interface Session {
   access_token: string;
@@ -46,10 +48,13 @@ const base64url = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).rep
 const randomString = () => base64url(crypto.getRandomValues(new Uint8Array(32)));
 
 export { tokenSubject };
+export type Auth = ReturnType<typeof createAuth>;
 
 export function createAuth(deps: AuthDeps) {
   const { tokens, clock } = deps;
   let refreshing: Promise<string> | null = null;
+  /** How many times a session has ended here, or given way to a new sign-in's, so tokens asked for before aren't stored after. */
+  let ended = 0;
 
   const readSession = async () => {
     const stored = await tokens.get(SESSION_KEY);
@@ -70,10 +75,38 @@ export function createAuth(deps: AuthDeps) {
     } satisfies Session;
   };
 
-  const expire = () => tokens.remove(SESSION_KEY);
+  const expire = () => {
+    ended++;
+    return tokens.remove(SESSION_KEY);
+  };
 
-  /** Stores what the token endpoint returned, or throws with the response's status for the caller to judge. */
-  async function requestTokens(form: Record<string, string>, previous: Session | null): Promise<string> {
+  /**
+   * Forgets the tokens, and returns them for the rest of signing out. A sign-in under way goes too: one begun before a
+   * sign out and finished after it would bring the plan back.
+   */
+  const forget = async () => {
+    await tokens.remove(PENDING_KEY);
+    const session = await readSession();
+    await expire();
+    return session;
+  };
+
+  /** The address that ends the sign-in page's own session in the browser, then comes back to `to`. */
+  const logoutUrl = (to: string) => `${deps.authUrl}/logout?${new URLSearchParams({ client_id: deps.clientId, logout_uri: to })}`;
+
+  const revoke = (token: string, init: RequestInit) =>
+    deps.fetch(`${deps.authUrl}/oauth2/revoke`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ token, client_id: deps.clientId }).toString(),
+      ...init,
+    });
+
+  /**
+   * Stores what the token endpoint returned, or throws with the response's status for the caller to judge. since is what
+   * `ended` said when the caller began: signed out meanwhile, nothing is stored.
+   */
+  async function requestTokens(form: Record<string, string>, previous: Session | null, since: number): Promise<string> {
     let res: Response;
     try {
       res = await deps.fetch(`${deps.authUrl}/oauth2/token`, {
@@ -98,20 +131,22 @@ export function createAuth(deps: AuthDeps) {
       expires_at: expiresAt,
       email: (typeof body.id_token === 'string' ? claim(body.id_token, 'email') : null) ?? previous?.email ?? null,
     };
+    if (since !== ended) throw new SyncError('sign_in_expired');
+    if (!previous) ended++;
     await tokens.set(SESSION_KEY, JSON.stringify(session));
     return session.access_token;
   }
 
-  async function refresh(session: Session): Promise<string> {
+  async function refresh(session: Session, since: number): Promise<string> {
     if (!session.refresh_token) {
       await expire();
       throw new SyncError('sign_in_expired');
     }
     try {
-      return await requestTokens({ grant_type: 'refresh_token', refresh_token: session.refresh_token }, session);
+      return await requestTokens({ grant_type: 'refresh_token', refresh_token: session.refresh_token }, session, since);
     } catch (err) {
       // Only a refused token ends the session: being offline must not sign anyone out.
-      if (err instanceof SyncError && err.code === 'sign_in_expired') {
+      if (err instanceof SyncError && err.code === 'sign_in_expired' && since === ended) {
         await expire();
         // Refused because the account was deleted on another device, while this one's token lapsed: it can't sync to
         // find out, so it asks with the lapsed token.
@@ -122,6 +157,12 @@ export function createAuth(deps: AuthDeps) {
       throw err;
     }
   }
+
+  /** Ends a forgotten session: the sign-in page's own in the browser, and its refresh token. */
+  const endSession = async (session: Session | null) => {
+    await deps.openExternal(logoutUrl(deps.redirectUri)).catch(() => undefined);
+    if (session?.refresh_token) await revoke(session.refresh_token, { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) }).catch(() => undefined);
+  };
 
   return {
     /**
@@ -148,6 +189,7 @@ export function createAuth(deps: AuthDeps) {
 
     /** Finishes a sign-in from a deep link. False if the link is something else; throws if the sign-in failed. */
     async handleRedirect(url: string): Promise<boolean> {
+      const since = ended;
       const i = url.indexOf('?');
       const target = i < 0 ? url : url.slice(0, i);
       const queryString = i < 0 ? '' : url.slice(i + 1);
@@ -163,16 +205,17 @@ export function createAuth(deps: AuthDeps) {
       await tokens.remove(PENDING_KEY);
       const code = query.get('code');
       if (!code) throw new Error('Sign-in was not completed');
-      await requestTokens({ grant_type: 'authorization_code', code, code_verifier: pending.verifier, redirect_uri: deps.redirectUri }, null);
+      await requestTokens({ grant_type: 'authorization_code', code, code_verifier: pending.verifier, redirect_uri: deps.redirectUri }, null, since);
       return true;
     },
 
     /** A usable access token, refreshed if needed. Throws SyncError: sign_in_expired, offline or error. */
     async accessToken(options: { refresh?: boolean } = {}): Promise<string> {
+      const since = ended;
       const session = await readSession();
       if (!session) throw new SyncError('sign_in_expired');
       if (!options.refresh && session.expires_at - EXPIRY_MARGIN_MS > clock.now()) return session.access_token;
-      refreshing ??= refresh(session).finally(() => {
+      refreshing ??= refresh(session, since).finally(() => {
         refreshing = null;
       });
       return refreshing;
@@ -180,6 +223,9 @@ export function createAuth(deps: AuthDeps) {
 
     /** The signed-in account's email, or null when signed out or the identity provider didn't say. */
     email: async () => (await readSession())?.email ?? null,
+
+    /** The signed-in account, without asking for a fresh token, or null when signed out. */
+    account: async () => tokenSubject((await readSession())?.access_token ?? ''),
 
     /** When the person last signed in, in epoch milliseconds, from the token's auth_time, which a refresh keeps. */
     async signedInAt(): Promise<number | null> {
@@ -197,20 +243,20 @@ export function createAuth(deps: AuthDeps) {
      * shortcut: offline, the revoke is skipped and the refresh token stays good until it lapses; queue it for the next
      * time online if that matters.
      */
-    async signOut(): Promise<void> {
-      const session = await readSession();
-      await expire();
-      const logout = new URLSearchParams({ client_id: deps.clientId, logout_uri: deps.redirectUri });
-      await deps.openExternal(`${deps.authUrl}/logout?${logout}`).catch(() => undefined);
-      if (!session?.refresh_token) return;
-      await deps
-        .fetch(`${deps.authUrl}/oauth2/revoke`, {
-          method: 'POST',
-          headers: { 'content-type': 'application/x-www-form-urlencoded' },
-          body: new URLSearchParams({ token: session.refresh_token, client_id: deps.clientId }).toString(),
-          signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-        })
-        .catch(() => undefined);
-    },
+    signOut: async (): Promise<void> => endSession(await forget()),
+
+    // The same, a step at a time, for a sign out that erases (signOut.ts), a browser's in its own tab.
+    forget,
+    endSession,
+    logoutUrl,
+    /**
+     * Revokes a forgotten session's refresh token. Resolves to whether the sign-in service could be reached, which it
+     * finds out with no session too: no-cors, since any answer will do, even one the page may not read.
+     */
+    cancel: (session: Session | null): Promise<boolean> =>
+      revoke(session?.refresh_token ?? '', { mode: 'no-cors', signal: AbortSignal.timeout(CANCEL_TIMEOUT_MS) }).then(
+        () => true,
+        () => false,
+      ),
   };
 }

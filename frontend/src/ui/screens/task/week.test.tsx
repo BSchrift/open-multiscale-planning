@@ -192,7 +192,7 @@ describe('the week in the task popup', () => {
       await userEvent.click(pill(popup, 'next'));
       await save(popup);
       ask = await screen.findByRole('dialog', { name: 'Move Order the seeds to next week' });
-      expect(within(ask).getAllByRole('button').map((b) => b.textContent)).toEqual(['Cancel', 'Keep its block', 'Take its block off too']);
+      expect(within(ask).getAllByRole('button').map((b) => b.textContent)).toEqual([...(layout === 'phone' ? [''] : []), 'Cancel', 'Keep its block', 'Take its block off too']);
       await userEvent.click(within(ask).getByRole('button', { name: 'Take its block off too' }));
       await screen.findByText('Saved Order the seeds. Moved to next week.');
       expect(await picks()).toEqual([null, 45]);

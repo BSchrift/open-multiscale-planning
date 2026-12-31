@@ -163,9 +163,9 @@ describe('Mark done or Drop with open tasks', () => {
     expect((await getRecord(t.db, 'project', 'p1'))?.state).toBe('active');
   });
 
-  it('goes All 4 tasks, each row, Cancel, then Yes with Tab', async () => {
+  it('goes ×, All 4 tasks, each row, Cancel, then Yes with Tab', async () => {
     const { dialog } = await ask();
-    const order = ['All 4 tasks, Choose', /^Measure the walls/, /^Get three quotes/, /^Visit the showroom/, /^Ask neighbours/, 'Cancel', 'Yes, mark done'];
+    const order = ['Close', 'All 4 tasks, Choose', /^Measure the walls/, /^Get three quotes/, /^Visit the showroom/, /^Ask neighbours/, 'Cancel', 'Yes, mark done'];
     for (const name of order) {
       await userEvent.tab();
       expect(within(dialog).getByRole('button', { name })).toHaveFocus();

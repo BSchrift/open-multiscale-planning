@@ -13,7 +13,7 @@ import type { Harness } from '../../app/testing';
 import { moreLine } from './moreLine';
 import { describePeriod } from './Retention';
 import { parsePeriod } from '../../../../../config/retention';
-import { noFiles } from '../../../core/sync-testing';
+import { noFiles, noSigningOut } from '../../../core/sync-testing';
 import { diagnosticLog } from '../../../core/diagnosticLog';
 import { EST_STEPS } from '../../components/EstimateSlider';
 
@@ -50,6 +50,7 @@ function fakeSync() {
     deletionTarget: vi.fn(async () => ({ sameAccount: true, email: 'reader@example.com' as string | null })),
     deleteAccount: vi.fn(async (): Promise<'deleted' | 'sign_in_again' | 'wrong_account' | 'protected'> => 'deleted'),
     files: noFiles(),
+    signingOut: noSigningOut(),
   } satisfies AppSync & { setSyncing(on: boolean): void };
 }
 
@@ -298,11 +299,8 @@ describe('Settings', () => {
       expect(within(account).getByText('Last synced 1:30pm').childNodes).toHaveLength(1);
       await userEvent.click(within(account).getByRole('button', { name: 'Sync now' }));
       expect(sync.syncNow).toHaveBeenCalledOnce();
-      // Signing out empties the undo history.
-      t.history.push({ name: 'Rename', words: 'Renamed it.', subject: { type: 'task', id: 'x' }, reverse: { writes: [{ type: 'task', id: 'x', fields: { title: 'Old' } }] }, wrote: [] });
-      await userEvent.click(within(account).getByRole('button', { name: 'Sign out' }));
-      expect(sync.signOut).toHaveBeenCalledOnce();
-      expect(t.history.next().undo).toBeNull();
+      // What it asks is signOut.test.tsx's.
+      expect(within(account).getByRole('button', { name: 'Sign out' })).toBeEnabled();
     });
 
     it('while a sync is under way, says so in place of Sync now, so pressing it starts no second one', async () => {

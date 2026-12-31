@@ -13,12 +13,19 @@ export interface Seed {
   type: string;
   id?: string;
   fields: Record<string, unknown>;
+  /** Written on Jan 5, 2026, as its fields' clocks say, rather than as the test starts. */
+  old?: true;
 }
+const JAN_5 = '1767636000000-000000-seed';
 
 /** Waits for the app to open its data, then writes the records in one transaction. */
 export async function seed(page: Page, records: readonly Seed[]): Promise<void> {
   await page.waitForFunction(() => 'multiscaleSeed' in window);
-  await page.evaluate((r) => (window as unknown as { multiscaleSeed(r: readonly Seed[]): Promise<void> }).multiscaleSeed(r), records);
+  // An old one arrives as a sync would bring it, with its clocks.
+  const old = records.flatMap((r): RecordChange[] => (r.old ? [{ type: r.type, id: r.id!, fields: Object.fromEntries(Object.entries(r.fields).map(([name, v]) => [name, { v, c: JAN_5 }])) }] : []));
+  if (old.length) await page.evaluate((c) => (window as unknown as { multiscaleApply(c: readonly RecordChange[]): Promise<void> }).multiscaleApply(c), old);
+  const now = records.filter((r) => !r.old);
+  await page.evaluate((r) => (window as unknown as { multiscaleSeed(r: readonly Seed[]): Promise<void> }).multiscaleSeed(r), now);
 }
 
 /**
@@ -238,7 +245,7 @@ export async function expectBelongs(popup: Locator, place: string, phone: boolea
 }
 
 /** The question every delete asks first: in place of what asked, or a sheet of its own. */
-export const deleteQuestion = (page: Page, what: string): Locator => page.locator('.delq').filter({ has: page.getByRole('heading', { name: `Delete ${what}?`, exact: true }) });
+export const deleteQuestion = (page: Page, what: string): Locator => page.locator('.delq.boxed, .delsheet').filter({ has: page.getByRole('heading', { name: `Delete ${what}?`, exact: true }) });
 
 /** Yes to it, its focus on Cancel, so Enter alone deletes nothing. */
 export async function sayDelete(page: Page, what: string): Promise<void> {
@@ -347,6 +354,13 @@ export async function openCurrentPlan(page: Page): Promise<void> {
 
 /** A project's row in its goal or in the current plan. It opens the project's page on phone, and opens it in place on desktop. */
 export const projectRow = (page: Page, project: string): Locator => pane(page, 'Plan').locator('[data-project] > button').and(page.getByRole('button', { name: new RegExp(`^${escaped(project)}, `) }));
+
+/** Opens a milestone's tasks, or Project end's, where they're folded: a project's own page starts with what's to do open. */
+export async function unfold(scope: Page | Locator, name: string): Promise<void> {
+  const fold = scope.getByRole('button', { name: `${name} tasks` });
+  if ((await fold.getAttribute('aria-expanded')) === 'false') await fold.click();
+  await expect(fold).toHaveAttribute('aria-expanded', 'true');
+}
 
 /** What opens a project's popup where it's open: its name or its pen, or in the release before, Project settings. */
 export const projectOpener = (scope: Page | Locator, project: string): Locator => scope.getByRole('button', { name: new RegExp(`^(Edit ${escaped(project)}|Project settings)$`) });

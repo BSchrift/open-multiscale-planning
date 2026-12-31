@@ -51,12 +51,6 @@ export function LaterSheet(props: { choices: readonly LaterChoice[]; onChoose(id
   );
   return (
     <Sheet label="Later" onClose={props.onClose}>
-      <div className="between">
-        <h2>Later</h2>
-        <Button type="button" onClick={props.onClose}>
-          Close
-        </Button>
-      </div>
       <div className="laterrows">
         {none && row(none.id, none.label)}
         {week && row(week.id, week.label, 'Next week')}

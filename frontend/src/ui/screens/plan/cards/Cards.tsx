@@ -1,14 +1,15 @@
 // Plan's cards: the current plan's, with every project in it as a named bar, then one a goal and one for what has no goal,
 // with Add project, Add goal and Archived after them. The current plan's is one button, which opens it in full (Views.tsx),
-// and each bar on it is one too, which opens its project. A goal's has its name, which opens it in full, and its open
-// projects' under it, each opening its project's page.
+// and each bar on it is one too, which opens its project. Under it, one line on the practices opens Analytics. A goal's has
+// its name, which opens it in full, then its open projects', each opening its project's page, and its practices', each with
+// whether it's being kept and opening its popup.
 
 import { formatDate } from '../../../../core/dates';
-import { plural } from '../../../../core/words';
 import { useLargeText } from '../../../app/largeText';
 import { Button } from '../../../components/ds/Button';
 import { Icon } from '../../../components/ds/Icon';
 import { Pill } from '../../../components/Pill';
+import { KeptLine, PracticeNamed, useKept } from '../../kept/Kept';
 import { range } from '../model';
 import { Months, ThinBars } from './Bars';
 import { lookOf, needALook, NO_GOAL, PLAN, saidPlan } from './model';
@@ -76,7 +77,7 @@ function idle(plan: PlanModel, card: GoalCard): string {
   const { notNow, asks } = plan.goalState(card);
   if (notNow) return `Not now until ${formatDate(card.goal!.not_now_until!)}`;
   if (asks) return 'Still a goal?';
-  return card.practices.length ? plural(card.practices.length, 'practice') : card.future.length ? '' : 'Nothing active';
+  return card.practices.length || card.future.length ? '' : 'Nothing active';
 }
 
 /** A goal's name, which opens it in full, and what holds one with nothing in the stretch. */
@@ -112,6 +113,7 @@ function ProjectNamed({ row, onOpen }: { row: StretchRow; onOpen(): void }) {
 export function Cards(props: CardsProps) {
   const { plan } = props;
   const large = useLargeText();
+  const kept = useKept();
   return (
     <div className={`pccards${large ? ' pcbig' : ''}`}>
       <div className="plantitle">
@@ -119,15 +121,20 @@ export function Cards(props: CardsProps) {
         <PlanMenu plan={plan} onCadence={props.onCadence} />
       </div>
       <PlanCard {...props} />
+      {plan.data.practices.some((p) => p.state === 'active') && <KeptLine list={kept} />}
       {plan.cards.length > 0 && (
         <div className="pcgoals">
           {plan.cards.map((card) => (
             <section key={card.key} className="card pccard" data-card={card.key}>
               <GoalName plan={plan} card={card} onOpen={() => props.onOpen(card.key)} />
-              {card.now.length + card.future.length > 0 && (
+              {card.now.length + card.future.length + card.practices.length > 0 && (
                 <ul role="list">
                   {[...card.now, ...card.future].map((row) => (
                     <ProjectNamed key={row.plan.project.id} row={row} onOpen={() => props.onProject(row.plan.project.id)} />
+                  ))}
+                  {/* Paused ones last. */}
+                  {[...card.practices].sort((a, b) => Number(a.state === 'paused') - Number(b.state === 'paused')).map((p) => (
+                    <PracticeNamed key={p.id} practice={p} list={kept} />
                   ))}
                 </ul>
               )}

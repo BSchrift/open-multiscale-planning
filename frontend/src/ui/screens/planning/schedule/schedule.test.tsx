@@ -873,8 +873,8 @@ describe('Schedule on desktop', () => {
     const action = await screen.findByRole('button', { name: 'Remove Write chapter one from this week' });
     await userEvent.click(action);
     const ask = screen.getByRole('dialog', { name: 'Remove Write chapter one from this week' });
-    expect(ask).toHaveTextContent("Remove Write chapter one from this week's plan? It stays in its project.");
-    expect(within(ask).getByText("Remove Write chapter one from this week's plan? It stays in its project.").childNodes).toHaveLength(1);
+    expect(within(ask).getByRole('heading', { name: 'Remove Write chapter one from this week?' }).childNodes).toHaveLength(1);
+    expect(within(ask).getByText('It stays in its project.')).toBeVisible();
     expect(within(ask).getByRole('button', { name: 'Cancel' })).toHaveFocus();
     await userEvent.click(within(ask).getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -927,7 +927,7 @@ describe('Schedule on desktop', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Remove Paint the fence from this week' }));
     expect(screen.getByRole('dialog', { name: 'Remove Paint the fence from this week' })).toHaveTextContent(
-      "Remove Paint the fence from this week's plan? It stays in One offs.",
+      'Remove Paint the fence from this week?It stays in One offs.',
     );
     await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove' }));
     await waitFor(async () => expect((await getRecord(t.db, 'week_pick', weekPickId(WEEK, 'o1')))?.deleted_at).toBeTruthy());
@@ -1207,7 +1207,7 @@ describe('Schedule on phone', () => {
     fireEvent.pointerDown(session(), { clientY: 300, button: 0 });
     fireEvent.pointerUp(window, { clientY: 300 });
     expect(await screen.findByText('Practice, 30m on Tue and Wed, around 7am')).toBeInTheDocument();
-    expect(screen.queryByRole('dialog', { name: 'Use this in future weeks too?' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Use 8am in future weeks too?' })).toBeNull();
     // A practice's session is taken off its day, to wait in Unscheduled.
     expect(screen.getByRole('button', { name: 'Remove from calendar' })).toBeInTheDocument();
     // A practice isn't a task to finish.
@@ -1217,10 +1217,10 @@ describe('Schedule on phone', () => {
     holdDown(session(), { clientY: 300 });
     fireEvent.pointerMove(window, { clientY: 348 });
     fireEvent.pointerUp(window, { clientY: 348 });
-    const ask = await screen.findByRole('dialog', { name: 'Use this in future weeks too?' });
+    const ask = await screen.findByRole('dialog', { name: 'Use 8am in future weeks too?' });
     expect(within(ask).getByRole('group', { name: 'Use 8am in future weeks too?' })).toHaveAccessibleDescription('Morning stretch moved to Tue 8am.');
     await userEvent.click(within(ask).getByRole('button', { name: 'No, just this week' }));
-    expect(screen.queryByRole('dialog', { name: 'Use this in future weeks too?' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Use 8am in future weeks too?' })).toBeNull();
   });
 
   it('dragging a session of a practice at any time asks nothing', async () => {
@@ -1239,7 +1239,7 @@ describe('Schedule on phone', () => {
     fireEvent.pointerUp(window, { clientY: 348 });
     await waitFor(async () => expect((await getRecord(t.db, 'time_block', 's1'))?.start).toBe(at('2026-11-03', 8)));
     await waitFor(() => expect(screen.getByRole('slider', { name: /^Morning stretch\./ })).toHaveAttribute('aria-valuetext', expect.stringContaining('8am')));
-    expect(screen.queryByRole('dialog', { name: 'Use this in future weeks too?' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Use 8am in future weeks too?' })).toBeNull();
   });
 
   it('a practice session keeps its time of day on every other day, though that day suggests the evening for a task', async () => {
@@ -1379,7 +1379,7 @@ describe('Schedule on phone', () => {
     const action = within(list).getByRole('button', { name: 'Remove Write chapter one from this week' });
     await userEvent.click(action);
     const ask = screen.getByRole('dialog', { name: 'Remove Write chapter one from this week' });
-    expect(ask).toHaveTextContent("Remove Write chapter one from this week's plan? It stays in its project.");
+    expect(ask).toHaveTextContent('Remove Write chapter one from this week?It stays in its project.');
     expect(within(ask).getByRole('button', { name: 'Cancel' })).toHaveFocus();
     await userEvent.click(within(ask).getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByRole('dialog', { name: 'Remove Write chapter one from this week' })).toBeNull();

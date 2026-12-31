@@ -1,0 +1,1 @@
+Every sheet has one heading, with an × in its corner to close it.

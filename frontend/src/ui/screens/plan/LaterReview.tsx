@@ -177,12 +177,6 @@ function LaterSheet(props: Props & { later: Task[]; onClose(): void }) {
   return (
     <Sheet label="One offs, Later" onClose={props.onClose}>
       <div ref={root} className="stack8">
-        <div className="between laterhead">
-          <h2 tabIndex={-1}>One offs, Later</h2>
-          <Button {...btn} type="button" onClick={props.onClose}>
-            Close
-          </Button>
-        </div>
         {untouched.length > 0 && (
           <div className="stack8" role="group" aria-labelledby={untouchedId}>
             <h3 id={untouchedId} className="small strong" tabIndex={-1}>

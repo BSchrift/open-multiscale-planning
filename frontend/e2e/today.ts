@@ -21,6 +21,11 @@ export async function todayRead(page: Page, phone?: boolean): Promise<void> {
   else await expect(page.getByRole('region', { name: 'Unscheduled' }).getByText(/^(Everything this week is on the calendar\.|Nothing waiting for today\.|\d+ · )/)).toBeVisible();
 }
 
+/** The row that todayRead can't wait for has come in too: only for a Today that offers to plan the first stretch. */
+export async function firstStretchRow(page: Page): Promise<void> {
+  await expect(page.getByRole('region', { name: 'Plan your first stretch' })).toBeVisible();
+}
+
 /** The block under way, or the next: desktop's Now card, or on phone the block raised on the day. */
 export function nowCard(page: Page, phone: boolean): Locator {
   return phone ? page.locator('.cev.raised:not(.settling)') : page.getByRole('region', { name: 'Current block' });
@@ -139,6 +144,12 @@ export async function pressDay(page: Page, day: RegExp | number): Promise<void> 
   const button = typeof day === 'number' ? days.getByRole('button').nth(day) : days.getByRole('button', { name: day });
   await expect(button).toBeInViewport({ ratio: 1 });
   await tapWhereDrawn(page, button);
+}
+
+/** Gives a row the day its Add day opens on, the day shown, named as its button says it: 'today', 'Friday'. */
+export async function giveDayShown(page: Page, rows: Locator, title: string, day = 'today'): Promise<void> {
+  await rows.getByRole('button', { name: new RegExp(`^Add day( or time)?: ${title}$`) }).click();
+  await page.getByRole('dialog', { name: `Day for ${title}` }).getByRole('button', { name: `Add to ${day}` }).click();
 }
 
 /**

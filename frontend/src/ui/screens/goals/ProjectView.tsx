@@ -1,20 +1,25 @@
 // A project: its status with Mark done, then milestones as collapsible groups of tasks, then its pace or timeline, the
-// overdue question and the latest change with Undo. The same body opens inline on desktop and as a page on phone. Its
-// name on the page, or its pen inline, opens its popup (screens/project), where everything else about it is changed.
+// overdue question and the latest change with Undo. The same body opens in place on desktop, folded but for what's next,
+// and on a page of its own, where all of it is in sight: every milestone still to do open, the overdue question in its
+// milestone's card, and its notes beside the tasks, or under them where there's no room. Its name on the page, or its pen
+// in place, opens its popup (screens/project), where everything else about it is changed.
 
-import { useId, useRef, useState } from 'react';
-import type { PointerEvent as ReactPointerEvent, ReactNode } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
+import type { PointerEvent as ReactPointerEvent, ReactNode, Ref } from 'react';
 import { formatDate, formatMinutes, localDate } from '../../../core/dates';
 import {
   applyPlanChange,
   dueAfter,
   effectiveDue,
+  gatherPlans,
   msReached,
   originalDue,
   replannedBadge,
   sortedMilestones,
 } from '../../../core/plan';
 import type { PlanChange, PlanContext, ProjectPlan } from '../../../core/plan';
+import { tasksOfProject } from '../../../core/queries';
+import type { NoteRow } from '../../../core/queries';
 import { onceWhen } from '../../../core/schedule';
 import { status } from '../../../core/status';
 import { colourOf, hereCounts, matchesFilter, tagsOf, tagsShown } from '../../../core/tags';
@@ -22,8 +27,10 @@ import type { TagColour, TagFilter as Filter } from '../../../core/tags';
 import { closeTask, undoProjectChange } from '../../../core/tasks';
 import { recorded } from '../../../core/undo';
 import type { Milestone, Settings, Task } from '../../../core/types';
+import { plural } from '../../../core/words';
+import { useLargeText } from '../../app/largeText';
 import { useShowCompleted } from '../../app/showCompleted';
-import { useApp, useMutation } from '../../app/store';
+import { useApp, useMutation, useQuery } from '../../app/store';
 import { CloseProject, diamondFor, doneDiamond, isClosed, MilestoneEditor, OverdueFix, TaskEditor, useCloseProject, usePlanChange, useProjectChanges } from '../../components/editors';
 import { UnmarkDone } from '../../components/blocks/BlockSection';
 import { LateWarning, lateText } from '../../components/LateWarning';
@@ -39,7 +46,9 @@ import { ProjectProgress } from './ProjectTimeline';
 import { Button, Fold, nothingTagged, TagFilter, useTagFilter } from '../../components/ds';
 import { Icon } from '../../components/ds/Icon';
 import { TagPills } from '../../components/ds/TagPill';
-import { HomeNotes } from '../notes/NoteList';
+import { homeKey } from '../notes/HomePicker';
+import { HomeNotes, NoteList, useNotes } from '../notes/NoteList';
+import { NewNote } from '../notes/NotePopup';
 import { useFocusLanding } from '../../components/useFocusLanding';
 
 type Editing =
@@ -137,17 +146,18 @@ export function useHoldToMove(onDrop: (taskId: string, key: string) => void, hol
 
 /**
  * Its tasks and notes show their tags; filter, which a project's page gives, shows only those with the chosen tags.
- * onClosed runs once it's marked done or dropped from here.
+ * onClosed runs once it's marked done or dropped from here. On its own page it's given its notes' card, or Add note for
+ * where there are none.
  */
 export function ProjectBody(props: {
   plan: ProjectPlan;
   ctx: PlanContext;
-  page?: boolean;
+  page?: { notes: ReactNode; addNote: ReactNode };
   colourOf(tag: string): TagColour;
   filter?: Filter | null;
   onClosed?(): void;
 }) {
-  const { plan, ctx } = props;
+  const { plan, ctx, page } = props;
   const filter = props.filter ?? null;
   const { layout, clock } = useApp();
   const phone = layout === 'phone';
@@ -174,18 +184,23 @@ export function ProjectBody(props: {
   const badge = replannedBadge(plan);
   const log = plan.project.slip_log ?? [];
   const latest = log.at(-1);
+  // On its page, a change made to a milestone since it opened is said on that milestone's card, where it was made.
+  const [atOpen] = useState(latest?.at);
+  const changed = page && latest?.at !== atOpen ? latest?.milestone_id : undefined;
   const milestones = sortedMilestones(plan, ctx);
   const live = milestones.filter((m) => !m.dropped_at);
   const known = new Set(plan.milestones.map((m) => m.id));
   const loose = plan.tasks.filter((t) => !t.milestone_id || !known.has(t.milestone_id));
   const dropOn = (key: string) => (drag && drag.over === key ? ' dropon' : '');
-  // Decided once, so a group never folds under you as its last task is ticked.
-  // A project that opened with nothing to show decides when its first milestone or task arrives.
+  // Decided once, so a group never folds under you as its last task is ticked. On its page all that isn't done is open.
+  const [behind] = useState(() => new Set(milestones.filter((m) => m.dropped_at || msReached(plan, m)).map((m) => m.id)));
+  // In place, only what's next. A project that opened with nothing to show decides when its first milestone or task arrives.
   const firstOpen = live.find((m) => !msReached(plan, m))?.id ?? (loose.length ? LOOSE : undefined);
   const [nextOpen, setNextOpen] = useState(firstOpen);
   if (nextOpen === undefined && firstOpen !== undefined) setNextOpen(firstOpen);
   // With no milestones, Project end holds every task and Add task, so it opens even with none yet.
-  const isOpen = (key: string) => fold[key] ?? (key === nextOpen || (key === LOOSE && !live.length));
+  const startsOpen = (key: string) => (key === LOOSE && !live.length) || (page ? (key === LOOSE ? loose.length > 0 : !behind.has(key)) : key === nextOpen);
+  const isOpen = (key: string) => fold[key] ?? startsOpen(key);
   const close = () => setEditing(null);
   // The same words on phone and desktop, so a screen reader and Voice Control hear the same command on both.
   const plus = (what: string) => (
@@ -293,29 +308,20 @@ export function ProjectBody(props: {
     </button>
   );
 
-  return (
-    <div className="stack projectbody">
-      <div>
-        <div className="projstatus">
-          <div className="pillrow">
-            {props.page && <Pill tone={st.tone}>{st.pill}</Pill>}
-            <span className={props.page ? 'small' : 'small quiet'}>{st.word}</span>
-          </div>
-          <div className="row nowrap">
-            <Button ref={closing.finishRef} size="compact" type="button" onClick={() => closing.ask('finished')}>
-              <Icon name="done" size={16} />
-              Mark done
-            </Button>
-            {!props.page && <Button variant="icon" size="compact" icon="pen" label={`Edit ${plan.project.title}`} type="button" aria-haspopup="dialog" onClick={() => openProject(plan.project.id)} />}
-          </div>
-        </div>
-        {badge && (
-          <div className="badgeline">
-            <span className="badge">{badge}</span>
-          </div>
-        )}
-      </div>
-
+  const changeLine = (here: boolean) => (
+    <div className="row small changeline" role="status">
+      {here && latest?.text && (
+        <>
+          <span className="grow">{latest.text}</span>
+          <button className="link small" type="button" onClick={() => void undo.run(plan)}>
+            Undo
+          </button>
+        </>
+      )}
+    </div>
+  );
+  const work = (
+    <>
       <div className="stack8 groups">
         {milestones.map((m) => {
           const late = st.late?.id === m.id;
@@ -352,6 +358,8 @@ export function ProjectBody(props: {
               <Fold open={isOpen(m.id)} className="mstasks">
                 {taskRows(own, !!m.dropped_at, m.title, !m.dropped_at && addTaskButton(m.id, m))}
               </Fold>
+              {page && late && <OverdueFix plan={plan} ctx={ctx} within />}
+              {page && (late || m.id === changed) && changeLine(m.id === changed)}
             </div>
           );
         })}
@@ -384,38 +392,61 @@ export function ProjectBody(props: {
           </Button>
           {editing?.kind === 'addMilestone' && <MilestoneEditor plan={plan} ctx={ctx} onClose={close} />}
         </div>
+        {page?.addNote && <div className="addrow">{page.addNote}</div>}
       </div>
-
+    </>
+  );
+  const after = (
+    <>
       {/* The tasks come first; the timeline and the questions about the project follow them. */}
       <ProjectProgress plan={plan} ctx={ctx} st={st} />
 
-      <OverdueFix plan={plan} ctx={ctx} />
+      {!page && <OverdueFix plan={plan} ctx={ctx} />}
 
-      <div className="row small changeline" role="status">
-        {latest?.text && (
-          <>
-            <span className="grow">{latest.text}</span>
-            <button className="link small" type="button" onClick={() => void undo.run(plan)}>
-              Undo
-            </button>
-          </>
-        )}
-      </div>
+      {changeLine(!milestones.some((m) => m.id === changed))}
 
       {st.ended && (
         <div className="panel stack8">
           <CloseProject plan={plan} ctx={ctx} closing={closing} finish={false} />
         </div>
       )}
+    </>
+  );
 
-      <HomeNotes home={{ type: 'project', id: plan.project.id }} filter={filter} />
+  return (
+    <div className="stack projectbody">
+      <div>
+        <div className="projstatus">
+          <div className="pillrow">
+            {page && <Pill tone={st.tone}>{st.pill}</Pill>}
+            <span className={page ? 'small' : 'small quiet'}>{st.word}</span>
+          </div>
+          <div className="row nowrap">
+            <Button ref={closing.finishRef} size="compact" type="button" onClick={() => closing.ask('finished')}>
+              <Icon name="done" size={16} />
+              Mark done
+            </Button>
+            {!page && <Button variant="icon" size="compact" icon="pen" label={`Edit ${plan.project.title}`} type="button" aria-haspopup="dialog" onClick={() => openProject(plan.project.id)} />}
+          </div>
+        </div>
+        {badge && (
+          <div className="badgeline">
+            <span className="badge">{badge}</span>
+          </div>
+        )}
+      </div>
+
+      {page ? <div className="stack">{work}</div> : work}
+      {page?.notes}
+      {page ? <div className="stack">{after}</div> : after}
+      {!page && <HomeNotes home={{ type: 'project', id: plan.project.id }} />}
       {closing.dialog}
     </div>
   );
 }
 
-/** A done or dropped project's page: its state, with Unmark done or Restore in Mark done's place, and its notes. */
-function ClosedProject(props: { plan: ProjectPlan; ctx: PlanContext; filter: Filter | null; onReopen(): void }) {
+/** A done or dropped project's page: its state, with Unmark done or Restore in Mark done's place, then all it held, to read. */
+function ClosedProject(props: { plan: ProjectPlan; ctx: PlanContext; notes: ReactNode; onReopen(): void }) {
   const { project } = props.plan;
   const changes = useProjectChanges();
   const st = status(props.plan, props.ctx);
@@ -437,15 +468,87 @@ function ClosedProject(props: { plan: ProjectPlan; ctx: PlanContext; filter: Fil
           </Button>
         )}
       </div>
-      <HomeNotes home={{ type: 'project', id: project.id }} filter={props.filter} />
+      <ClosedWork plan={props.plan} ctx={props.ctx} />
+      {props.notes}
     </div>
   );
 }
 
+/** A closed project's milestones, with what was done and dropped under each. Its tasks are read here, as plans leave them out. */
+function ClosedWork({ plan, ctx }: { plan: ProjectPlan; ctx: PlanContext }) {
+  const { project } = plan;
+  const zone = useApp().clock.zone();
+  const tasks = useQuery((sql) => tasksOfProject(sql, project.id), [project.id]).data;
+  const whole = tasks && gatherPlans([project], plan.milestones, tasks)[0];
+  if (!whole) return null;
+  const day = (at: string) => formatDate(localDate(at, zone));
+  const known = new Set(whole.milestones.map((m) => m.id));
+  const loose = whole.tasks.filter((t) => !t.milestone_id || !known.has(t.milestone_id));
+  const group = (key: string, name: ReactNode, own: readonly Task[]) => (
+    <div key={key} className="msgroup">
+      <div className="mshead closedhead">
+        <h2 className="msname">{name}</h2>
+      </div>
+      {own.length > 0 && (
+        <div className="mstasks">
+          <div className="dllist">
+            {own.map((t) => {
+              const line = t.done_at ? `Done ${day(t.done_at)}` : t.cancelled_at ? 'Dropped' : '';
+              return <TaskRow key={t.id} kind="project" title={t.title} checked={!!t.done_at} locked line={line} className={t.cancelled_at ? 's-dropped' : ''} onToggle={() => {}} />;
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+  return (
+    <div className="stack8 groups">
+      {sortedMilestones(whole, ctx).map((m) =>
+        group(
+          m.id,
+          <>
+            <span className={`grow strong${m.dropped_at ? ' done' : ''}`}>
+              <MilestoneDiamond state={{ met: msReached(whole, m) }} />
+              {`Milestone: ${m.title}`}
+            </span>
+            {m.dropped_at && <span className="small quiet">{`Dropped ${day(m.dropped_at)}`}</span>}
+          </>,
+          whole.tasks.filter((t) => t.milestone_id === m.id),
+        ),
+      )}
+      {loose.length > 0 &&
+        group(
+          LOOSE,
+          <span className="grow strong">
+            <MilestoneDiamond state={{ done: true, met: project.state === 'finished' }} />
+            Project end
+          </span>,
+          loose,
+        )}
+    </div>
+  );
+}
+
+/** A project's notes on its page, in a card of their own with Add note at its head's end. */
+function NotesCard(props: { notes: readonly NoteRow[]; colourOf(tag: string): TagColour; filter: Filter | null; headRef: Ref<HTMLHeadingElement>; add: ReactNode }) {
+  return (
+    <section className="card ppnotes" aria-label="Notes">
+      <div className="ppnoteshead">
+        <h2 ref={props.headRef} tabIndex={-1}>
+          Notes <span>{props.notes.length}</span>
+        </h2>
+        {props.add}
+      </div>
+      <NoteList notes={props.notes} colourOf={props.colourOf} filter={props.filter} />
+    </section>
+  );
+}
+
 /**
- * A project on its own page, as phone opens it and as other areas link to it. Its name opens its popup. The tag
- * filter's slot after the title shows only the tasks and notes with the chosen tags, counting the tasks. Marked done or
- * dropped, the page stays, to take that back.
+ * A project on its own page, as phone opens it and as other areas link to it. Its name takes focus as the page opens,
+ * and opens its popup. The tag filter's slot after the title shows only the tasks and notes with the chosen tags,
+ * counting the tasks. How many notes there are, at the end of the goal's line, goes down to them where they aren't
+ * beside the tasks. Marked done or dropped, the page stays, to take that back, with no filter.
  */
 export function ProjectPage(props: {
   plan: ProjectPlan | undefined;
@@ -456,11 +559,21 @@ export function ProjectPage(props: {
 }) {
   const { plan, ctx, known } = props;
   const { layout } = useApp();
+  const large = useLargeText();
   const { filter, setFilter, notice } = useTagFilter(known);
   const statusId = useId();
   const openProject = useOpenProject();
+  const box = useRef<HTMLDivElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
   const name = useRef<HTMLButtonElement>(null);
+  const notesHead = useRef<HTMLHeadingElement>(null);
   const land = useFocusLanding();
+  const all = useNotes();
+  const [adding, setAdding] = useState(false);
+  useEffect(() => {
+    // A popup opened over it, as a link to one of its tasks opens, has focus already.
+    if (!document.activeElement?.closest('[role="dialog"]')) heading.current?.focus({ preventScroll: true });
+  }, []);
   if (!plan) return <p className="quiet">This project is no longer active.</p>;
   const closed = isClosed(plan.project);
   const landOnName = () => land(() => name.current);
@@ -468,8 +581,21 @@ export function ProjectPage(props: {
   const tagColour = (tag: string) => colourOf(tag, props.settings);
   const tags = plan.tasks.map((t) => tagsOf(t.tags));
   const shown = tags.filter((t) => matchesFilter(t, filter)).length;
+  const home = { type: 'project' as const, id: plan.project.id };
+  const shownFilter = closed ? null : filter;
+  const notes = all.notes.filter((n) => homeKey(n.home) === homeKey(home) && matchesFilter(n.tags, shownFilter));
+  const addNote = (variant: 'quiet' | 'secondary') => (
+    <Button className="ppadd" variant={variant} size="compact" icon="plus" type="button" onClick={() => setAdding(true)}>
+      Add note
+    </Button>
+  );
+  const notesCard = notes.length > 0 && <NotesCard notes={notes} colourOf={all.colourOf} filter={shownFilter} headRef={notesHead} add={addNote('quiet')} />;
+  const toNotes = () => {
+    notesHead.current?.closest('section')?.scrollIntoView?.({ block: 'start' });
+    notesHead.current?.focus({ preventScroll: true });
+  };
   const title = (
-    <h1 aria-describedby={!closed && (known.length > 0 || filter) ? statusId : undefined}>
+    <h1 ref={heading} tabIndex={-1} aria-label={plan.project.title} aria-describedby={!closed && (known.length > 0 || filter) ? statusId : undefined}>
       <button ref={name} className="taskpopname" type="button" aria-haspopup="dialog" aria-label={`Edit ${plan.project.title}`} onClick={() => openProject(plan.project.id)}>
         <span>{plan.project.title}</span>
         <span className="pen" aria-hidden="true">
@@ -493,7 +619,7 @@ export function ProjectPage(props: {
     />
   );
   return (
-    <div className="stack projectpage">
+    <div ref={box} className="stack projectpage wide">
       <div>
         {phone ? (
           title
@@ -503,14 +629,33 @@ export function ProjectPage(props: {
             {slot}
           </div>
         )}
-        <div className="small quiet">{props.goal ?? 'No goal'}</div>
+        <div className={`ppgoal${large ? ' big' : ''}`}>
+          <span className="small quiet">{props.goal ?? 'No goal'}</span>
+          {!closed && notes.length > 0 && (
+            <Button className="ppjump" variant="quiet" type="button" onClick={toNotes}>
+              <Icon name="note" size={16} />
+              {plural(notes.length, 'note')}
+            </Button>
+          )}
+        </div>
       </div>
       {phone && slot}
       {filter && tags.length > 0 && !shown && <p className="quiet">{nothingTagged(plan.project.title, filter)}</p>}
       {closed ? (
-        <ClosedProject plan={plan} ctx={ctx} filter={filter} onReopen={landOnName} />
+        <ClosedProject plan={plan} ctx={ctx} notes={notesCard} onReopen={landOnName} />
       ) : (
-        <ProjectBody plan={plan} ctx={ctx} page colourOf={tagColour} filter={filter} onClosed={landOnName} />
+        <ProjectBody plan={plan} ctx={ctx} page={{ notes: notesCard, addNote: !notesCard && addNote(phone ? 'quiet' : 'secondary') }} colourOf={tagColour} filter={filter} onClosed={landOnName} />
+      )}
+      {adding && (
+        <NewNote
+          home={{ key: homeKey(home), label: plan.project.title, type: props.goal ? `Project · ${props.goal}` : 'Project', home }}
+          settings={props.settings}
+          close={() => {
+            // The first note takes the button that asked for it away, to the head of the notes' card.
+            land(() => box.current?.querySelector<HTMLElement>('.ppnotes .ppadd'));
+            setAdding(false);
+          }}
+        />
       )}
     </div>
   );

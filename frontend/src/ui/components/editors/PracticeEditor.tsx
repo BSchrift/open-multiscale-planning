@@ -11,14 +11,14 @@ import { formatMinutes, instantMs, localDate, nowInstant, thisWeek, weekday, wee
 import { applyPlanChange } from '../../../core/plan';
 import type { PlanChange } from '../../../core/plan';
 import { weekPractices } from '../../../core/queries';
-import { newId, sessionDay } from '../../../core/records';
+import { getRecord, newId, sessionDay } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import { atSetTime, followMessage, followSetTimes, pausedMessage, pausePractice, placeSetTimes, resumedMessage, resumePractice } from '../../../core/setTimes';
-import { backupTimes } from '../../../core/slots';
+import { backupTimes, withWas } from '../../../core/slots';
 import { endPractice } from '../../../core/tasks';
 import { recorded } from '../../../core/undo';
 import type { Fields, LocalDate, Objective, Practice } from '../../../core/types';
-import { useApp, useMutation, useQuery } from '../../app/store';
+import { useApp, useMutation } from '../../app/store';
 import { useToast } from '../Toast';
 import { DAY_NAMES, newSchedule, practiceRule, scheduleFields, ScheduleFields, scheduleOf } from './PracticeSchedule';
 import type { ScheduleDraft } from './PracticeSchedule';
@@ -28,6 +28,7 @@ import { UNSAVED, useLeave } from './useLeave';
 import { Button } from '../ds/Button';
 import { MAX_TITLE } from '../../../core/captureTitle';
 import { useFieldError } from '../ds/Controls';
+import './editors.css';
 
 export { practiceRule };
 
@@ -59,7 +60,7 @@ export async function addPractice(w: Writer, fields: Fields<'practice'>, id: str
  * Writes a change to a practice built in its transaction, and says what it did, with Undo, under name in the undo
  * history. Resolves to whether it saved.
  */
-function useSaidChange(p: Practice) {
+export function useSaidChange(p: Practice) {
   const toast = useToast();
   const saving = useMutation(async (w, build: (w: Writer) => Promise<SaidChange>) => {
     const { said, words, writes } = await build(w);
@@ -178,6 +179,47 @@ function scheduleChanges(p: Practice, before: ScheduleDraft, after: ScheduleDraf
 }
 
 /**
+ * Writes a practice's changed fields, with what the toast says. A new schedule's sessions follow it in the same write, and
+ * the same toast says what they did.
+ */
+async function savePractice(w: Writer, p: Practice, fields: Fields<'practice'>, clock: Clock): Promise<SaidChange> {
+  const next = { ...p, ...fields } as Practice;
+  // As the record stands now, for what held until this change.
+  const stored = (await getRecord(w.sql, 'practice', p.id)) ?? p;
+  const write = () => applyPlanChange(w, { writes: [{ type: 'practice', id: p.id, fields: withWas(stored, fields, clock) }] });
+  if (!SCHEDULE_KEYS.some((k) => k in fields)) return { ...(await write()), said: `Saved ${next.title}.` };
+  const words = `Saved ${next.title}: ${practiceRule(next)}.`;
+  // This week's sessions still ahead, by the day each is for, to say which stay off the new days.
+  const zone = clock.zone();
+  const ahead = (await weekPractices(w.sql, weekRange(thisWeek(clock), zone)))
+    .filter((b) => b.practice_id === p.id && !b.cancelled && instantMs(b.start) > clock.now())
+    .map((b) => ({ day: sessionDay(b.id, p.id) ?? localDate(b.start, zone), moved: !atSetTime(p, b, zone) }));
+  const text = `${words}${staysLine(ahead, scheduleOf(next))}`;
+  const back = await write();
+  const follow = await followSetTimes(w, p, next, clock);
+  const more = followMessage(follow);
+  return { writes: [...follow.writes, ...back.writes], said: more ? `${text} ${more}` : text, words };
+}
+
+/** Saves a new schedule at once, as a suggestion's button does, with the popup's Save's toast and Undo. Resolves to whether it saved. */
+export function useScheduleSave(p: Practice) {
+  const { clock } = useApp();
+  const said = useSaidChange(p);
+  return (to: ScheduleDraft) => said('Save', (w) => savePractice(w, p, scheduleChanges(p, scheduleOf(p), to), clock));
+}
+
+/** A schedule filled in from a suggestion and not saved, for one more choice. */
+export interface Filled {
+  schedule: ScheduleDraft;
+  /** 'Choose a day instead of Thursday.', which goes above the schedule. */
+  line: string;
+  /** Where the choice is made. */
+  focus: 'days' | 'time';
+  /** Its days need changing: until they are, Save says the line rather than saving fewer. */
+  days?: true;
+}
+
+/**
  * "Thursday's placed session stays.", for sessions still ahead this week on days the new set days leave out, which were
  * moved by hand. Those at their set time come off with the days.
  */
@@ -198,6 +240,8 @@ export function usePracticeDraft(
   options: {
     /** Saves the change instead, as planning does to log it with its Undo. Resolves to whether it saved. */
     write?(build: (w: Writer) => Promise<SaidChange>): Promise<boolean>;
+    /** Opens filled in from a suggestion. */
+    filled?: Filled | undefined;
     onClose(): void;
   },
 ) {
@@ -205,7 +249,8 @@ export function usePracticeDraft(
   const said = useSaidChange(p);
   const live: Draft = { title: p.title, objective_id: p.objective_id ?? null, schedule: scheduleOf(p) };
   // Only the fields edited here are kept, so the rest show the practice as it is now, after a sync or Pause.
-  const [edits, setEdits] = useState<Partial<Draft>>({});
+  const [edits, setEdits] = useState<Partial<Draft>>(options.filled ? { schedule: options.filled.schedule } : {});
+  const [filled, setFilled] = useState(options.filled);
   const [error, setError] = useState('');
   const [daysError, setDaysError] = useState('');
   const monday = useRef<HTMLInputElement>(null);
@@ -217,7 +262,9 @@ export function usePracticeDraft(
   };
   const next: Draft = { ...form, title: form.title.trim() };
   const changed = (Object.keys(next) as (keyof Draft)[]).filter((k) => JSON.stringify(next[k]) !== JSON.stringify(live[k]));
-  const { saveRef, leave } = useLeave(changed.length > 0, () => options.onClose(), setError);
+  // What a suggestion filled in, and nobody has touched, is nothing to lose.
+  const untouched = changed.join() === 'schedule' && JSON.stringify(next.schedule) === JSON.stringify(filled?.schedule);
+  const { saveRef, leave } = useLeave(changed.length > 0 && !untouched, () => options.onClose(), setError);
   // A goal made and linked at once, beside the select, replaces one picked here.
   useEffect(
     () =>
@@ -228,21 +275,13 @@ export function usePracticeDraft(
       }),
     [p.objective_id],
   );
-  // This week's sessions still ahead, by the day each is for, so Save can say which stay off the new days.
-  const ahead =
-    useQuery(
-      async (sql, c) =>
-        (await weekPractices(sql, weekRange(thisWeek(c), c.zone())))
-          .filter((b) => b.practice_id === p.id && !b.cancelled && instantMs(b.start) > c.now())
-          .map((b) => ({ day: sessionDay(b.id, p.id) ?? localDate(b.start, c.zone()), moved: !atSetTime(p, b, c.zone()) })),
-      [p.id, p],
-    ).data ?? [];
-
   const write = options.write ?? ((build: (w: Writer) => Promise<SaidChange>) => said('Save', build));
   const save = async () => {
     if (!next.title) return setError('Give it a name.');
-    if (!next.schedule.days.length) {
-      setDaysError(NO_DAYS);
+    const { mode, days } = next.schedule;
+    const unchosen = filled?.days && mode === 'days' && days.join() === filled.schedule.days.join();
+    if (!days.length || unchosen) {
+      setDaysError(unchosen ? filled.line : NO_DAYS);
       monday.current?.focus();
       return;
     }
@@ -252,21 +291,17 @@ export function usePracticeDraft(
       ...(changed.includes('schedule') ? scheduleChanges(p, live.schedule, next.schedule) : {}),
     };
     if (!Object.keys(fields).length) return options.onClose();
-    const scheduled = SCHEDULE_KEYS.some((k) => k in fields);
-    const first = scheduled ? `Saved ${next.title}: ${practiceRule({ ...p, ...fields })}.` : `Saved ${next.title}.`;
-    const text = scheduled ? `${first}${staysLine(ahead, next.schedule)}` : first;
-    // Its sessions follow a new schedule in the same write, and the same toast says what they did.
-    const build = async (w: Writer): Promise<SaidChange> => {
-      const back = await applyPlanChange(w, { writes: [{ type: 'practice', id: p.id, fields }] });
-      if (!scheduled) return { ...back, said: text };
-      const follow = await followSetTimes(w, p, { ...p, ...fields }, clock);
-      const more = followMessage(follow);
-      return { writes: [...follow.writes, ...back.writes], said: more ? `${text} ${more}` : text, words: first };
-    };
     // A failed save keeps the fields as they were, and has said so.
-    if (await write(build)) options.onClose();
+    if (await write((w) => savePractice(w, p, fields, clock))) options.onClose();
   };
-  return { form, edit, save, leave, saveRef, error, daysError, monday };
+  /** Fills in a suggestion's schedule, for the choice it leaves. */
+  const fill = (to: Filled) => {
+    edit({ schedule: to.schedule });
+    setFilled(to);
+  };
+  /** Lets go of an edited schedule, once a suggestion's button has saved another. */
+  const unedit = () => setEdits(({ schedule: _, ...rest }) => rest);
+  return { form, edit, save, leave, saveRef, error, daysError, monday, filled, fill, unedit };
 }
 
 /**
@@ -381,6 +416,8 @@ export function PracticeFields(props: {
   );
 }
 
+const NOT_ADDED = "This practice isn't added yet. Add it, or Cancel to drop it.";
+
 /** Adds a practice, linked to a goal or to nothing, starting at every day around 7am. */
 export function PracticeAdd(props: {
   goals: readonly Objective[];
@@ -397,7 +434,8 @@ export function PracticeAdd(props: {
   const [goal, setGoal] = useState(props.objectiveId ?? '');
   const [schedule, setSchedule] = useState(newSchedule);
   const [error, setError] = useState('');
-  const tie = useFieldError(error);
+  const { saveRef, leave } = useLeave(!!title.trim(), props.onClose, setError, NOT_ADDED);
+  const tie = useFieldError(error !== NOT_ADDED && error);
   const [daysError, setDaysError] = useState('');
   const monday = useRef<HTMLInputElement>(null);
   const add = useMutation(async (w, fields: Fields<'practice'>) => {
@@ -432,9 +470,8 @@ export function PracticeAdd(props: {
   };
 
   return (
-    <SheetOnPhone label="Add practice" onClose={props.onClose}>
+    <SheetOnPhone label="Add practice" title="Add practice" onClose={leave}>
       <form className="stack8 editor" aria-label="Add practice" onSubmit={save}>
-        <h2>Add practice</h2>
         <label className="popfield">
           Name
           <input
@@ -465,7 +502,7 @@ export function PracticeAdd(props: {
           </div>
         )}
         <div className="row">
-          <Button variant="primary" size="compact" className="grow" type="submit">
+          <Button ref={saveRef} variant="primary" size="compact" className="grow" type="submit">
             Add practice
           </Button>
           <Button size="compact" type="button" onClick={props.onClose}>

@@ -1,6 +1,5 @@
-/* Analytics marks. Practices are teal and One offs purple in every chart; a part at zero draws nothing. */
+/* Analytics marks. One offs are purple in every chart; a part at zero draws nothing. */
 
-:where([data-layout='desktop']) .analytics .hbar.prac .fill{background:var(--practice)}
 :where([data-layout='desktop']) .analytics .split{border-radius:var(--radius-block);overflow:hidden}
 :where([data-layout='desktop']) .analytics .split span{border-radius:0}
 /* The lightest part needs 2:1 against the page to stay visible. */

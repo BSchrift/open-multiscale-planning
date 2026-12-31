@@ -3,7 +3,10 @@
 [data-layout] .sheet.missed { display: flex; flex-direction: column; gap: 0; overflow: visible; }
 [data-layout] .missed .misstop { position: relative; flex: none; }
 [data-layout] .missed .misshead { display: flex; align-items: center; gap: var(--space-1); min-height: 44px; }
-[data-layout] .missed .misshead h2 { margin: 0; }
+[data-layout] .missed .misshead h2 { margin: 0; color: var(--ink); font-size: var(--fs-heading); line-height: var(--lh-heading); }
+/* The × is at the end, its icon in line with the rows' edge, whatever else is on the line. */
+[data-layout] .missed .misshead > .btn { flex: none; margin-inline: auto calc((var(--icon-md) - var(--tap)) / 2); }
+[data-layout='desktop'] .missed .misshead > .btn { margin-inline-end: calc((var(--icon-md) - var(--tap-compact)) / 2); }
 [data-layout] .missed .misscount { flex: 1; text-align: center; font-weight: var(--fw-strong); }
 [data-layout] .missed svg .solid { fill: currentColor; stroke: none; }
 
@@ -47,7 +50,7 @@
   animation: missed-up var(--dur-slow) var(--ease);
 }
 [data-layout='phone'] .missed .misstop { touch-action: none; }
-[data-layout='phone'] .missed .missgrab { width: 36px; height: 5px; margin: var(--space-2) auto var(--space-1); border-radius: var(--radius-block); background: var(--line); }
+[data-layout='phone'] .missed .missgrab { width: 36px; height: 5px; margin: var(--space-1) auto 0; border-radius: var(--radius-block); background: var(--line); }
 [data-layout='phone'] .missed .missans { width: 44px; height: 44px; }
 [data-layout='phone'] .missstepper button { height: 44px; }
 /* Three answers with their words across a phone's width, each on one line. */

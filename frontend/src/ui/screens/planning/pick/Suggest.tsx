@@ -144,16 +144,7 @@ export function SuggestPreview(props: PickProps & { phone: boolean; onClose(): v
   );
 
   return (
-    <Sheet label="Add suggested" onClose={props.onClose} className="sgsheet" tall>
-      <div className="ovhead">
-        <div className="sgtitle">
-          <h2>Add suggested</h2>
-          <p className="small quiet">
-            {`${ticked.length} of ${rows.length} · ${formatMinutes(sum)}`}
-          </p>
-        </div>
-        <Button variant="icon" icon="close" label="Close" type="button" onClick={props.onClose} />
-      </div>
+    <Sheet label="Add suggested" under={<p className="small quiet">{`${ticked.length} of ${rows.length} · ${formatMinutes(sum)}`}</p>} onClose={props.onClose} className="sgsheet" tall>
       <div className="sgbody">
         {list}
         {grid}

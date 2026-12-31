@@ -1,7 +1,8 @@
-// Analytics: one week, or the current stretch (the last 8 weeks with no cadence). Every figure comes from
-// core/analytics; this file only formats and draws it.
+// Analytics: whether each practice is being kept (screens/kept), always over the last four weeks, then time and tasks, in one
+// week or the current stretch (the last 8 weeks with no cadence). Every figure comes from core/analytics; this file only
+// formats and draws it.
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { loadAnalyticsData, raisedEstimates, stretchAnalytics, toggleAvoidedSlot, weekAnalytics } from '../../../core/analytics';
 import type { Pattern, ReliabilityCount, StretchAnalytics, TrendRow, WeekAnalytics } from '../../../core/analytics';
 import { addDays, formatDate, formatMinutes as hm, nowInstant, thisWeek, today, weekStart } from '../../../core/dates';
@@ -19,6 +20,7 @@ import './analytics.css';
 import { Button } from '../../components/ds/Button';
 import { Fold } from '../../components/ds/Fold';
 import type { IconName } from '../../components/ds/Icon';
+import { KeptCard, useKept } from '../kept/Kept';
 
 type View = 'week' | 'stretch';
 
@@ -45,6 +47,14 @@ export default function Screen({ params, layout }: ScreenProps) {
     [view, picked, day],
   );
 
+  const kept = useKept();
+  const time = useRef<HTMLHeadingElement>(null);
+  const drawn = !!data && !!kept;
+  // Opened on a week, as from Week, that week is what was asked for, and it's under the practices.
+  useEffect(() => {
+    if (drawn && params.week) time.current?.scrollIntoView?.();
+  }, [drawn, params.week]);
+
   const tabs = (
     <div className="row" role="group" aria-label="Analytics time range">
       {(['week', 'stretch'] as const).map((v) => (
@@ -54,23 +64,23 @@ export default function Screen({ params, layout }: ScreenProps) {
       ))}
     </div>
   );
-  const header = phone ? (
-    <>
-      <h1>Analytics</h1>
-      {tabs}
-    </>
-  ) : (
-    <div className="between">
-      <h1>Analytics</h1>
-      {tabs}
-    </div>
+  const heading = (
+    <h2 ref={time} className="analyticstime">
+      Time and tasks
+    </h2>
   );
   const wrapClass = phone ? 'stack analytics' : 'wrap stack32 analytics';
 
-  // Same root and header while loading, so focus and the heading survive the first read.
-  useDrawn('nav.analytics', !!data);
-  useDrawnMark('analytics', !!data);
-  if (!data) return <div className={wrapClass}>{header}</div>;
+  // Same root and title while loading, so the heading survives the first read.
+  useDrawn('nav.analytics', drawn);
+  useDrawnMark('analytics', drawn);
+  if (!data || !kept) {
+    return (
+      <div className={wrapClass}>
+        <h1>Analytics</h1>
+      </div>
+    );
+  }
   // While a new view loads, data still holds the last one, so draw what it holds.
   const { figures, stretch, week, now } = data;
   const isWeek = data.view === 'week';
@@ -78,7 +88,19 @@ export default function Screen({ params, layout }: ScreenProps) {
 
   return (
     <div className={wrapClass}>
-      {header}
+      <h1>Analytics</h1>
+      <KeptCard list={kept} />
+      {phone ? (
+        <>
+          {heading}
+          {tabs}
+        </>
+      ) : (
+        <div className="between">
+          {heading}
+          {tabs}
+        </div>
+      )}
       {isWeek && (
         <WeekNav
           layout={layout}
@@ -109,23 +131,6 @@ export default function Screen({ params, layout }: ScreenProps) {
           />
         ))}
       </section>
-      {figures.practices.length > 0 && (
-        <section className="card stack8">
-          <h2>Practices</h2>
-          {figures.practices.map((r) => (
-            <Bar
-              key={r.id}
-              layout={layout}
-              kind="practice"
-              name={r.name}
-              value={`${hm(r.spent_min)} of ${hm(r.target_min)}`}
-              pct={r.pct}
-              alt={`${r.name}: ${hm(r.spent_min)} of ${hm(r.target_min)} target`}
-            />
-          ))}
-          <p className="small quiet">Time spent against your target.</p>
-        </section>
-      )}
       <section className="card stack">
         <h2>Reliability</h2>
         <p className="small quiet">Done and Partly as a share of the blocks you answered.</p>
@@ -250,11 +255,11 @@ function Patterns(props: { layout: Layout; patterns: Pattern[]; projects: { id: 
   );
 }
 
-function Bar(props: { layout: Layout; kind: 'goal' | 'oneoff' | 'practice'; name: string; value: string; pct: number; alt: string }) {
+function Bar(props: { layout: Layout; kind: 'goal' | 'oneoff'; name: string; value: string; pct: number; alt: string }) {
   const { kind, name, value, pct, alt } = props;
   if (props.layout === 'desktop') {
     return (
-      <div className={`hbar${kind === 'oneoff' ? ' mnt' : kind === 'practice' ? ' prac' : ''}`} title={alt}>
+      <div className={`hbar${kind === 'oneoff' ? ' mnt' : ''}`} title={alt}>
         <span>{name}</span>
         <span className="track">
           <span className="fill" style={{ width: `${pct}%` }} />
@@ -264,7 +269,7 @@ function Bar(props: { layout: Layout; kind: 'goal' | 'oneoff' | 'practice'; name
     );
   }
   return (
-    <div className={kind === 'oneoff' ? 'amaint atop' : kind === 'practice' ? 'apractice' : undefined} role="img" aria-label={alt}>
+    <div className={kind === 'oneoff' ? 'amaint atop' : undefined} role="img" aria-label={alt}>
       <div className="between small">
         <span className={kind === 'oneoff' ? 'mhead' : undefined}>{name}</span>
         <span className="strong">{value}</span>

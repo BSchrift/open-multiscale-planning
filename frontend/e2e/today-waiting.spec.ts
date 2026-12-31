@@ -176,7 +176,11 @@ test("on phone, the unscheduled count is the week's, on Today's strip footer as 
   await expect(sheet.getByRole('button', { name: 'Write the report, Project, 1 hour, Not done today' })).toBeVisible();
   await expect(sheet.getByRole('button', { name: 'Read the notes, Project, 1 hour' })).toBeVisible();
   // Its rows are given the day shown.
-  await expect(sheet.getByRole('button', { name: 'Wednesday, add day: Read the notes' })).toBeVisible();
+  await sheet.getByRole('button', { name: 'Add day or time: Read the notes' }).click();
+  const days = page.getByRole('dialog', { name: 'Day for Read the notes' });
+  await expect(days.getByRole('button', { name: 'Add to Wednesday' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(days).toHaveCount(0);
   await expect(sheet.getByRole('button', { name: /^(Pay the bill|Call the bank), / })).toHaveCount(0);
   for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme });

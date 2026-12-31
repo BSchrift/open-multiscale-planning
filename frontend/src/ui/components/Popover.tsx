@@ -7,7 +7,9 @@ import type { ReactNode, RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { FlowFrame } from '../app/nav';
 import { useApp } from '../app/store';
+import { asksFirst } from './editors/useLeave';
 import { Sheet } from './Sheet';
+import type { Heading } from './Sheet';
 import { useDialogFocus } from './useDialogFocus';
 
 /** The gap it keeps from the window's edge. */
@@ -31,8 +33,11 @@ function usePressAway(ref: RefObject<HTMLElement | null>, onClose: () => void, a
 }
 
 function Anchored(props: { label: string; onClose(): void; children: ReactNode }) {
-  const ref = useDialogFocus<HTMLDivElement>(props.onClose);
-  usePressAway(ref, props.onClose);
+  const leave = () => {
+    if (!asksFirst(ref.current)) props.onClose();
+  };
+  const ref = useDialogFocus<HTMLDivElement>(leave);
+  usePressAway(ref, leave);
   // The room left below it in the window, for one that must fit there, such as Pick's in the sticky This week column,
   // which the page can't scroll into view. One that doesn't fit below but fits above its anchor opens above it instead,
   // so its Save is never off the bottom of the window. Measured again as its contents grow, such as once what it edits
@@ -48,6 +53,13 @@ function Anchored(props: { label: string; onClose(): void; children: ReactNode }
       const up = el.offsetHeight > below && el.offsetHeight <= above;
       el.classList.toggle('up', up);
       el.style.setProperty('--room', `${up ? above : below}px`);
+      // Moved in from a side of the page that would cut it off: hung from the end of a row in a narrow column, it can
+      // reach under the sidebar.
+      el.style.translate = '';
+      const [box, page] = [el.getBoundingClientRect(), el.closest('.pane')?.getBoundingClientRect()];
+      const [left, right] = [Math.max(0, page?.left ?? 0) + EDGE / 2, Math.min(window.innerWidth, page?.right ?? window.innerWidth) - EDGE / 2];
+      const by = box.left < left ? left - box.left : Math.min(0, right - box.right);
+      if (box.width && by) el.style.translate = `${by}px`;
     };
     measure();
     const sized = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
@@ -67,8 +79,11 @@ const CORNER = 20;
 
 function Pointing(props: { label: string; at: HTMLElement; onClose(): void; children: ReactNode }) {
   const { at } = props;
-  const ref = useDialogFocus<HTMLDivElement>(props.onClose);
-  usePressAway(ref, props.onClose, at);
+  const leave = () => {
+    if (!asksFirst(ref.current)) props.onClose();
+  };
+  const ref = useDialogFocus<HTMLDivElement>(leave);
+  usePressAway(ref, leave, at);
   const flow = useContext(FlowFrame);
   // At the top of the flow's screen, or the layout's, as a Sheet is, so no sticky column or scrolling list holds it.
   const [root] = useState(() => (flow?.current?.firstElementChild ?? document.querySelector('[data-layout]') ?? document.body) as HTMLElement);
@@ -110,7 +125,8 @@ function Pointing(props: { label: string; at: HTMLElement; onClose(): void; chil
   );
 }
 
-export function Popover(props: {
+export function Popover(props: Partial<Heading> & {
+  /** Its name, and the phone's heading unless `title` says it another way. On desktop only a `title` is drawn. */
   label: string;
   /** The row it's about, which its arrow points at; without one it hangs below what it's in. */
   at?: HTMLElement | null;
@@ -120,10 +136,29 @@ export function Popover(props: {
   const { layout } = useApp();
   if (layout === 'phone') {
     return (
-      <Sheet label={props.label} onClose={props.onClose}>
+      <Sheet label={props.label} title={props.title} under={props.under} headRef={props.headRef} onClose={props.onClose}>
         {props.children}
       </Sheet>
     );
   }
-  return props.at ? <Pointing {...props} at={props.at} /> : <Anchored {...props} />;
+  const body = (
+    <>
+      {props.title && (
+        <div>
+          <h2>{props.title}</h2>
+          {props.under}
+        </div>
+      )}
+      {props.children}
+    </>
+  );
+  return props.at ? (
+    <Pointing label={props.label} at={props.at} onClose={props.onClose}>
+      {body}
+    </Pointing>
+  ) : (
+    <Anchored label={props.label} onClose={props.onClose}>
+      {body}
+    </Anchored>
+  );
 }

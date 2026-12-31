@@ -310,7 +310,9 @@ named in full for screen readers.
 A project's mark is the filled `--project` dot Process picks a project by: `<span className="projmark" aria-hidden="true" />`
 inline before the name, wherever a project's own row sits among tasks and milestones, as in planning. Where practices and
 One offs sit among projects, as in planning's Planned and Review's Aims, theirs is the same mark in their own colour,
-`projmark pr` and `projmark oo` (`KindMark`), and a goal's is the goal icon.
+`projmark pr` and `projmark oo` (`KindMark`), and a goal's is the goal icon. In a row of its own beside projects', on a
+goal's card, and on Analytics, a practice's is the round arrow, the `practice` icon in `--practice`, so its shape alone
+tells it from a project.
 
 ## Components
 
@@ -318,13 +320,13 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
 
 - **`Icon`**: `<Icon name="chevron-right" size={16} />`, at 16, 20 (the default) or 24. The set: the answers (`done`,
   `partly`, `not-done`, `no-answer`), `chevron-left`, `chevron-right`, `chevron-down`, `chevron-up`, `pen`, `plus`,
-  `minus`, `close`, `bin`, `link`, `photo`, `file` and its kinds (`file-text`, `file-pdf`, `file-sheet`, `file-slides`), `calendar`, `warning`, `search`, `info`, `notes`, `tag`, `zoom-in`,
+  `minus`, `close`, `bin`, `link`, `photo`, `file` and its kinds (`file-text`, `file-pdf`, `file-sheet`, `file-slides`), `calendar`, `warning`, `search`, `info`, `notes`, `practice`, `tag`, `zoom-in`,
   `zoom-out`, `star`, `clock`, `undo`, `drag`, `return`, `bold`, `italic`, `list`, the tabs (`today`, `week`, `inbox`, `goals`,
   `more`) and `live`.
   Hidden from screen readers; the control around it carries the name.
 - **`Button`**: `<Button variant="primary">Save</Button>`. Variants: `primary` (the one filled button in a view),
   `secondary` (the default, outlined at 3:1), `quiet` (text, flush with the text above it at every size, its
-  hover and focus ring reaching as far before its words as after), `destructive` (red, for Drop and Delete alone: outlined, or
+  hover and focus ring reaching as far before its words as after), `destructive` (red, for Drop, Delete and erasing a device alone: outlined, or
   `filled` when it's the confirming choice), `icon` (only an icon, named in full by `label`, with no outline) and `link` (an underlined action inside a
   line of text).
   `size="compact"` is 36px on desktop and changes nothing on phone, where every button is 44pt. `icon` and
@@ -368,7 +370,8 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   In the task popup it's on Add day's line, for a task with a home and no day, and saves with Save.
   It's the one way to choose a week: where nothing around it handles keys, as in planning, `letterKeys` lets W and N
   toggle the pills while one has focus.
-- **`Segmented`**: two or three views of one thing, such as Calendar and List, on a `--wash` track: the one shown takes the
+- **`Segmented`**: two or three views of one thing, such as Calendar and List, or a form's choice of two or three
+  short answers, such as Set days or Times a week (`wide`), on a `--wash` track: the one shown takes the
   chosen look, and the others are plain text. `wide` makes it as wide as the fields
   around it, its choices sharing the width. What the views share stays put as one changes to the other: on phone, By day
   and All on Done have the title, the views, the day or the search, then the tags, each at one height.
@@ -450,29 +453,33 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   three rows at most, the third "N more", which opens the day's whole list.
   A row can hold a control at its end (`actions.end`), in a column of its own so the meta before it lines up, and under
   the name at the accessibility text sizes. Review's Unscheduled is these rows, for work with no time.
-- **A row's day** (`GiveDay`, in `components/day`): Add day, or the day the task has, such as Thu, as a quiet button, or
-  a calendar icon with `icon`. It opens the week as a one-row calendar, a popover on desktop and a sheet on phone: each
-  day's letter over its date, today ringed, the chosen day filled, days gone by dimmed. A day is given at once, with
-  Undo, and the chosen day pressed again, or Remove from Thursday, takes it off. The calendar is `WeekCalendar`, which
-  Pick's time popover draws too, where it waits for Save and the arrows choose; here they only move, for Enter to
-  choose. Neither is on the reference page, since they read the task; their component tests hold
-  them.
+- **A row's day** (`GiveDay`, in `components/day`): the one control at a row's end, a calendar icon beside Add day, or
+  beside the day the task has, such as Thu or Today, as a quiet button: outlined there means a press does it, and quiet
+  that it opens a choice. It opens the week as a one-row calendar, a popover on desktop and a sheet on phone: each day's
+  letter over its date, today ringed, the chosen day filled, days gone by dimmed. Pressing a day, or an arrow key, only
+  chooses it. The filled button under it gives it and names it, Add to today or Move to Friday, and Enter on the day does
+  the same. It opens on the task's own day, else the day the list is for, else today, so the day shown takes two presses.
+  On its own day the button is out of use and says only Move. Under it are the quiet ones: Choose a time in a list that
+  offers times, Remove from Friday, which takes that day off, and Remove from this week, for a task added to the week. One
+  with a block still to come there asks what to do with the block (`useTakeOut`), as Pick tasks does. All have Undo. The
+  calendar is `WeekCalendar`, which Pick's time popover draws too, where it waits for Save. Neither is on the reference
+  page, since they read the task; their component tests hold them.
 - **No day yet** (`useNoDay`, in `components/day`): what ends a day's list, a `Fold` of the week's tasks with neither a
   time nor a day, closed until pressed and kept so on the device. Desktop's Today has none, since Unscheduled, above the day there, has
   the same tasks. Its button is quiet, with the count and a chevron: a line
   across the list on desktop, and on phone the end of Add task's line, with "N done" on the heading's then, so it takes no
-  row from the pinned list. Its rows are plain day rows with the meta under the name, ending in the day shown with a plus,
-  "Today", which one press gives, and the calendar (`GiveDay`) for another, both quiet since every row has them. A task that
-  can't be given a day, one that repeats or has part of its time placed, has neither. Twelve show, then Show N more.
-- **Waiting rows** (`useWaitingRows`, in `components/day`): the rows No day yet and Plan today's lists share, for a task
-  with no day, or with a day and no time. Where the list offers times, as Unscheduled and For today do in Plan today, the
-  name has the row's width but its estimate's, and what gives it a time is on the line under it, beside why it's here,
-  such as Not done Nov 17: an open time that day, the one outlined button, then the day shown with a plus, then the calendar for another day, Remove from this week
-  and Choose a time. Every row with a one-line name is one height. A repeat has no day to give, so its calendar places it
-  by hand. A practice's session (`SessionRow`) is drawn the same, with its double edge and no circle, after the tasks
-  under Practices. With no open time that day the list says so once, above it. On desktop, Unscheduled above the day and
-  the week is these rows in columns at least 320px wide (`dlcols`), the name over its line with its time and calendar at
-  the end, six before Show N more, and a mouse drags one onto the calendar. Week's times say their day, Tue 5pm.
+  row from the pinned list. Its rows are waiting rows, each ending in its day (`GiveDay`). A task with part of its time
+  placed can't be given a day, so it ends in Remove from this week. Twelve show, then Show N more.
+- **Waiting rows** (`useWaitingRows`, `.dlwaiting`, in `components/day`): the rows of No day yet, Unscheduled and Plan
+  today's For today, for a task with no day, or with a day and no time. The name has the row's width, and its day is on
+  the line under it, beside its estimate or why it's here, such as Not done Nov 17. A press anywhere on the row but its
+  circle and that line's buttons opens the task. Where the list offers times (`dltimes`), the estimate is beside the name
+  and an open time that day, the one outlined button, comes before its day; every row with a one-line name is one height.
+  What takes a time but no day, such as a repeat, a practice's session or a task with part of its time placed, ends in Add
+  time, with a clock. A practice's session (`SessionRow`) is drawn the same, with its double edge and no circle, after the
+  tasks under Practices. With no open time that day the list says so once, above it. On desktop, Unscheduled above the
+  day and the week is these rows in columns at least 320px wide (`dlcols`), six before Show N more, and a mouse drags one
+  onto the calendar. Week's times say their day, Tue 5pm. On phone, Review's Unscheduled is drawn the same.
 - **`SheetSays`** and **`Said`** (`components/SheetSays.tsx`): a phone sheet's own line for what was just done in it, with
   Undo, held at its foot until the next change, in place of the toast. iOS reads nothing outside an open sheet, so a
   toast over one goes unheard. Around the sheet and what changes things in it, or around a whole screen with `on` while
@@ -507,8 +514,16 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   - In Search they end the project's meta line; in Capture's list and the add forms', the project's heading; in a menu,
     its item (`note`). A list the system draws has them after a middle dot: Garden shed · This stretch.
   - A screen reader hears them after the name.
-- **`Pill`**, **`Sheet`** (a dialog on desktop, a bottom sheet on phone) and **`useToast`** were built before the folder
-  and are exported from it.
+- **`Sheet`** (`components/Sheet.tsx`), a dialog on desktop and a bottom sheet on phone: `<Sheet label="All picked tasks"
+  title="All tasks" under={<p className="small quiet">2 of 5 placed</p>} onClose={close}>`. It draws one heading, `title` or
+  else its `label`, with `under` in Meta below it, and an × named Close in the corner, so nothing in it only closes it: no
+  Close, no Done. Cancel stays where there's something to save, and in a question. The heading stays at the top as the
+  sheet scrolls, with a hairline under it then, but for the accessibility text sizes. On phone the grabber and the heading
+  drag it down. A sheet that draws its own top, as a task's popup does, draws the × there, in **`SheetHead`** where it can.
+  - Changes not saved keep it open on the ×, Esc, a press outside and a drag: it says so by the field, with focus on
+    Save. An editor inside says when it has any with `useLeave`, and the sheet asks it by itself.
+  - Capture keeps what's typed instead, for the next time it opens; its Cancel clears it.
+- **`Pill`** and **`useToast`** were built before the folder and are exported from it.
 - **`EstimateSlider`** (`components/EstimateSlider.tsx`), also built before the folder: every time estimate and aim, in
   5-minute steps from none, all the way left, to 16h. The track's stops are 5 minutes apart to 2h and further apart past
   it, so a short time is easy to hit. Past 2h a quick drag goes stop to stop with the thumb under the finger, and a slow
@@ -534,7 +549,7 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   section is shut or open. `notice` is for one with no button of its own, such as Today's scheduling conflict on phone:
   focus in it as it closes isn't moved to another section's button. It draws nothing of its own, so the reference page doesn't hold it; its component test does.
 - **`Popover`** (`components/Popover.tsx`), also built before the folder: a small editor in place, below what it's in on
-  desktop and a sheet on phone. Given the row it's about, `<Popover label="Kitchen renovation" at={row}>`, it's beside
+  desktop, with a heading only when it's given a `title`, and a sheet on phone. Given the row it's about, `<Popover label="Kitchen renovation" at={row}>`, it's beside
   that row with an arrow at it, so the list's other rows stay in sight, and one press on another row goes on to that
   one's. It's on the row's left, or its right with no room there, or in a window with room for neither, under or over it;
   it keeps 16px from the window's edges and scrolls inside when it's taller. It's 360px wide, `--raised` edged in
@@ -553,12 +568,19 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   dialog its button is in. Esc, a press outside, which reaches nothing under it, or the button closes it and gives focus
   back; Tab closes it and goes on from the button. A key to signs goes in `className="infokey"`, a line each. It's drawn
   over the page, so the reference page doesn't hold it; `e2e/info-tips.spec.ts` does.
+- **How practices are going** (`screens/kept`): Analytics' first card, the line under Plan's current plan, the rows on
+  goals' cards and the top of a practice's popup, all from one read (`core/kept.ts`). A verdict is a word in a pill, and
+  quiet words for Kept on a goal's card, so what needs a look stands out. A week's bar is filled in `--practice` for done,
+  striped in ink for not answered, an outline for this week, which isn't counted, and has its count under it. The bars go
+  at the accessibility text sizes and on a phone 350px wide or less. In the popup the same weeks are a table of the
+  calendar's answer badges, with a dash for no time, and a list at the accessibility text sizes. A suggestion's button that
+  says exactly what it does acts at once, with Undo; one that ends in … opens the popup with the change filled in.
 - **Plan's cards** (`screens/plan/cards`): one for the current plan, a button over the whole card that opens it in full,
   and one a goal, its name a button that opens the goal in full, with its open projects by name under it, each a button to
-  its page. A project's row is the project mark, its name and, at the line's end, its state's pill where something's wrong
+  its page, then its practices, each a button to its popup with its verdict at the line's end. A project's row is the project mark, its name and, at the line's end, its state's pill where something's wrong
   or it's paused, or the day it starts; one that's on track says so to a screen reader alone. Late ones come first, then
   by their end, then the ones after the stretch by their start. What holds a goal with nothing in the stretch, such as Not
-  now or its practices, is one quiet line under its name. On phone a goal takes the width and a row is 44px; on desktop
+  now, is one quiet line under its name. On phone a goal takes the width and a row is 44px; on desktop
   the cards are 320px or wider, as many across as fit, each as tall as its list. At the accessibility text sizes the mark
   and the chevrons go, and a row's state is under its name. The current plan's **`NamedBars`** are a project a row in the order they start, its name in Meta from where its bar starts and on past the end, since nothing
   else is on its row. One that would pass the card's edge goes before its bar, or slides back until it's whole; only one
@@ -571,6 +593,15 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   its name, and the rest are slim bars under how many they are. At the accessibility text sizes every bar is slim and
   what's wrong is named under them. Not on the reference page, since where names go needs a plan: `e2e/plan-cards.spec.ts`
   measures them, their contrast and what they open.
+- **A project's page** (`screens/goals/ProjectView.tsx`) has all of it in sight: every milestone still to do starts open
+  and only what's done or dropped is folded, decided as the page opens. A late milestone's question is at the foot of its
+  own card, without the name and the counts the card has said, and what its answer did, with Undo, takes its place there.
+  Its notes are a card of their own headed Notes and how many, with Add note at the head's end. From 1200px wide the card
+  is beside the tasks, 340px wide, and in a narrower window and on phone it's under them, before the timeline, with "3
+  notes" at the end of the goal's line to go down to it. With no notes there's no heading, and Add note is beside Add
+  milestone. Done or dropped, the page keeps the milestones, the tasks and the notes, to read. The page takes focus on
+  the project's name as it opens. In place, in the current plan or a goal on desktop, a project is still folded but for
+  what's next, its question and its notes at its foot. `e2e/project-page.spec.ts` measures where it all sits.
 - **A count's badge**, such as the Inbox's in the tab bar and the sidebar or a planning step's: `--radius-pill`, as wide
   as it's tall with one digit, so a circle, and a pill with more, its number in the middle. `e2e/inbox.spec.ts` measures
   each.
@@ -613,7 +644,7 @@ and screen-reader names. A state word is what a thing is called once the verb ha
 | Yes, still wanted | **Keep** | | Kept {name}. | an untouched task with no project |
 | Put it in this week | **Add to this week** | | Added {name} to this week, {time}. | a task |
 | Leave without saving | **Cancel** | | | forms and questions |
-| Leave a view | **Close** | | | popups, sheets and editors |
+| Leave a view | **Close**, an × in its corner | | | popups, sheets and editors |
 | End a planning flow | **Finish** | | | the last step of planning a week or a stretch, only |
 
 - **A question's Cancel, or Back, comes first and its Yes last,** as Delete's do.
@@ -626,8 +657,9 @@ and screen-reader names. A state word is what a thing is called once the verb ha
   tasks. Its toast says what each went to, verbs first: Marked Kitchen renovation done. Moved 2 tasks, marked 1 done,
   deleted 1.
 - **Done is the only word for finished.** Finished, Completed and Met never appear. A project's last checkpoint is
-  Project end. Done is never a button that only closes. Mark done is a plain button; only Drop and Delete are drawn as
-  destructive, in red. Reset, Disconnect and Remove aren't: their question's Yes is the primary button.
+  Project end. Done is never a button that only closes. Mark done is a plain button; only Drop, Delete and what erases
+  the plan from a device, as signing out can, are drawn as destructive, in red. Reset, Disconnect and Remove aren't: their
+  question's Yes is the primary button.
 - **Unscheduled is what this week has with no time:** picked for it, missed since it was planned, or until it's planned,
   left from the last. Work passed over when the week was planned isn't in it: Pick tasks' Needs a new time, One offs or
   its project has it.
@@ -680,10 +712,11 @@ and screen-reader names. A state word is what a thing is called once the verb ha
   no tag colour read outside `components/ds/tags.css`; the accent's tint only on a value picked, and no fill under the
   pointer in a list of places (States);
   no text glyph used as an icon; no button built by hand from the `btn` class outside `components/ds`; no delete in a file
-  that doesn't ask with `DeleteQuestion`; no red button or menu choice but Drop and Delete; no plain
+  that doesn't ask with `DeleteQuestion`; no red button or menu choice but Drop, Delete and erasing a device; no plain
   `type="checkbox"` outside the parts that draw a tick (a switch is drawn as one); no `--dur-*`
   token read in code outside `app/motion.ts`; no `:has()` that reads how a page is shown, `aria-hidden` or `data-leave`,
-  which slows every change of screen. A failure names
+  which slows every change of screen, nor one that ends in `*` or `:first-child` further down, which works out the whole
+  page's styles again whenever anything is added. A failure names
   the file, the line and the declaration. What it allows, and why:
   - a 1px nudge in spacing, which overlaps a neighbour's border rather than spacing anything;
   - a step within a layer, `calc(var(--z-raised) + 1)`, to lift one thing over its neighbour;

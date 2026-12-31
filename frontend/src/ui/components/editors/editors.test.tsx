@@ -211,7 +211,7 @@ describe.each(['desktop', 'phone'] as const)('Edit milestone on %s', (layout) =>
     await userEvent.keyboard('{Escape}');
     expect(within(editor()).getByRole('alert')).toHaveTextContent(unsaved);
     expect(within(editor()).getByRole('button', { name: 'Save' })).toHaveFocus();
-    if (layout === 'phone') await userEvent.click(screen.getByRole('button', { name: 'Close' }));
+    if (layout === 'phone') await userEvent.click(within(editor()).getByRole('button', { name: 'Close' }));
     else fireEvent.pointerDown(document.body);
     expect(within(editor()).getByLabelText('Name')).toHaveValue('Buy the paint and brushes');
     await userEvent.click(within(editor()).getByRole('button', { name: 'Cancel' }));
@@ -223,6 +223,17 @@ describe.each(['desktop', 'phone'] as const)('Edit milestone on %s', (layout) =>
     await userEvent.keyboard('{Escape}');
     expect(screen.queryByRole('dialog', { name: 'Edit milestone' })).toBeNull();
     await waitFor(() => expect(opener).toHaveFocus());
+  });
+
+  it('Drop milestone asks in place of the fields, under the sheet\'s heading on phone', async () => {
+    const { editor } = await open();
+    expect(within(editor()).getByRole('heading')).toHaveTextContent('Edit milestone');
+    // Red, as every Drop is: outlined where it asks, and filled as the answer.
+    expect(within(editor()).getByRole('button', { name: 'Drop milestone' })).toHaveClass('danger');
+    await userEvent.click(within(editor()).getByRole('button', { name: 'Drop milestone' }));
+    expect(within(editor()).getByText('Drop Buy the paint?')).toBeVisible();
+    expect(within(editor()).getByRole('button', { name: 'Drop milestone' })).toHaveClass('pri', 'danger');
+    expect(within(editor()).queryAllByRole('heading').map((h) => h.textContent)).toEqual(layout === 'phone' ? ['Edit milestone'] : []);
   });
 
   it('Save says what it saved, with Undo', async () => {

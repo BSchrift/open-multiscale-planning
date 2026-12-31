@@ -1,0 +1,409 @@
+/* How practices are going: Analytics' first card, their rows on goals' cards and their line on Plan, and the top of a
+   practice's popup. */
+
+/* As wide as a project's dot, so names line up, with the arrow over its edges. */
+[data-layout] .prmark {
+  display: inline-flex;
+  flex: none;
+  justify-content: center;
+  width: 10px;
+  color: var(--practice);
+}
+
+[data-layout] .prmark .ico {
+  flex: none;
+  color: inherit;
+}
+
+[data-layout] .pcbig .pcproject > .prmark {
+  display: none;
+}
+
+/* On a goal's card: a verdict with no room beside the name goes under it. */
+[data-layout] .kpractice {
+  flex-wrap: wrap;
+}
+
+/* Over .planpage .grow (plan.css), whose basis is the whole name, which would put a long one on a line of its own. */
+[data-layout] .pcproject.kpractice > .grow {
+  flex-basis: 50%;
+}
+
+[data-layout] .kpractice > :last-child:not(.grow) {
+  margin-left: auto;
+}
+
+/* At the accessibility text sizes a verdict is wider than the screen, so it wraps in its pill. */
+[data-layout] :is(.pcbig .kpractice, .kcard.big, .krecord.big) .pill {
+  max-width: 100%;
+  border-radius: var(--radius-card);
+  white-space: normal;
+}
+
+/* The short form wraps under Practices where it has to, a long name included. */
+[data-layout] .kline .pcwhen {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+[data-layout] .kline .pcopen {
+  justify-content: center;
+}
+
+[data-layout] .kcard {
+  --kmark: 10px;
+  --kweek: 48px;
+  --ksum: 136px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+[data-layout] .kcard h2,
+[data-layout] .kcard p {
+  margin: 0;
+}
+
+[data-layout] .kcard .ksaid {
+  overflow-wrap: break-word;
+  font-size: var(--fs-heading);
+  line-height: var(--lh-heading);
+}
+
+[data-layout] .kcard ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+[data-layout] .kadd {
+  align-self: flex-start;
+  margin-top: var(--space-2);
+}
+
+[data-layout] .krow {
+  padding-block: var(--space-1);
+  border-top: var(--border-hairline) solid var(--hairline);
+}
+
+/* A row, with its button over all of it. */
+[data-layout] .kdrawn {
+  position: relative;
+  display: grid;
+  align-items: center;
+  min-height: var(--tap);
+  padding-block: var(--space-2);
+}
+
+[data-layout] .kopen {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  font: inherit;
+}
+
+[data-layout] .kopen::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-block);
+}
+
+[data-layout] .kopen:focus-visible {
+  outline: none;
+}
+
+[data-layout] .kopen:focus-visible::after {
+  outline: var(--border-emphasis) solid var(--focus);
+  outline-offset: -2px;
+}
+
+[data-layout='desktop'] .kdrawn:hover {
+  background: var(--wash);
+}
+
+[data-layout] .kdrawn > .ico {
+  color: var(--ink-3);
+}
+
+[data-layout] :is(.kname, .ksum, .kcell) {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+[data-layout] .kname {
+  overflow-wrap: break-word;
+}
+
+[data-layout] :is(.kpill, .ksum) {
+  align-items: flex-end;
+  justify-self: end;
+  text-align: right;
+}
+
+/* The four weeks and this one, under their dates. */
+[data-layout] :is(.kweeks, .khead) {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+[data-layout] .khead {
+  align-items: end;
+  margin-top: var(--space-2);
+}
+
+[data-layout] .kcell {
+  gap: var(--border-emphasis);
+}
+
+[data-layout] .kbar {
+  display: flex;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--wash);
+  overflow: hidden;
+}
+
+[data-layout] .kbar i {
+  background: var(--practice);
+}
+
+/* Not answered: striped, so it's neither done nor missed. */
+[data-layout] .kbar b {
+  background: repeating-linear-gradient(135deg, var(--ink-3) 0 2px, transparent 2px 5px);
+}
+
+/* This week isn't counted: an outline, not a track. */
+[data-layout] .know .kbar {
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+[data-layout] .kadvice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin: 0 0 var(--space-2) calc(var(--kmark) + var(--space-3));
+}
+
+[data-layout] .kadvice p {
+  flex: 1 1 260px;
+  margin: 0;
+}
+
+[data-layout='desktop'] .kdrawn {
+  grid-template-columns: var(--kmark) minmax(0, 1fr) calc(5 * var(--kweek) + 4 * var(--space-2)) var(--ksum) var(--icon-sm);
+  gap: var(--border-emphasis) var(--space-3);
+}
+
+[data-layout='desktop'] .kdrawn > :is(.prmark, .kname, .kweeks, .ico) {
+  grid-row: 1 / 3;
+}
+
+[data-layout='desktop'] .kname {
+  grid-column: 2;
+}
+
+[data-layout='desktop'] .kweeks {
+  grid-column: 3;
+}
+
+[data-layout='desktop'] :is(.kpill, .ksum) {
+  grid-column: 4;
+}
+
+[data-layout='desktop'] .kdrawn > .ico {
+  grid-column: 5;
+}
+
+[data-layout='desktop'] .khead {
+  width: calc(5 * var(--kweek) + 4 * var(--space-2));
+  margin-right: calc(var(--ksum) + var(--icon-sm) + 2 * var(--space-3));
+  margin-left: auto;
+}
+
+[data-layout='phone'] .kdrawn {
+  grid-template-rows: auto 1fr auto;
+  grid-template-columns: var(--kmark) minmax(0, 1fr) auto var(--icon-sm);
+  gap: var(--border-emphasis) var(--space-2);
+}
+
+[data-layout='phone'] .kdrawn > .prmark {
+  grid-area: 1 / 1;
+  align-items: center;
+  align-self: start;
+  height: var(--lh-body);
+}
+
+[data-layout='phone'] .kname {
+  grid-area: 1 / 2 / 3 / 3;
+  align-self: start;
+}
+
+[data-layout='phone'] .kpill {
+  grid-area: 1 / 3;
+  align-self: start;
+}
+
+[data-layout='phone'] .ksum {
+  grid-area: 2 / 3;
+  align-self: start;
+}
+
+[data-layout='phone'] .kdrawn > .ico {
+  grid-area: 1 / 4 / 3 / 5;
+}
+
+[data-layout='phone'] .kweeks {
+  grid-area: 3 / 2 / 4 / 5;
+  margin-top: var(--space-1);
+}
+
+[data-layout='phone'] :is(.khead, .kadvice) {
+  margin-left: calc(var(--kmark) + var(--space-2));
+}
+
+/* A phone 350 wide or less has no room for five counts, which the popup has. */
+@media (max-width: 350px) {
+  [data-layout] :is(.kweeks, .khead) {
+    display: none;
+  }
+}
+
+/* The accessibility text sizes: one thing under another. */
+[data-layout] .kcard.big .kdrawn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+[data-layout] .kcard.big .kdrawn > :is(.ico, .prmark) {
+  display: none;
+}
+
+[data-layout] .kcard.big .ksum {
+  align-items: flex-start;
+  align-self: flex-start;
+  text-align: left;
+}
+
+[data-layout] .kcard.big :is(.kname, .kpill) {
+  align-self: flex-start;
+  max-width: 100%;
+  text-align: left;
+}
+
+[data-layout] .kcard.big .kadvice {
+  margin-left: 0;
+}
+
+/* The popup's record. */
+[data-layout] .krecord {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+[data-layout] .krecord.big .ktop {
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+[data-layout] .krecord > .btn {
+  align-self: flex-start;
+}
+
+[data-layout] .krecord :is(h3, p) {
+  margin: 0;
+}
+
+[data-layout] .krecord h3 {
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+}
+
+[data-layout] .kgrid {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: var(--fs-meta);
+  line-height: var(--lh-meta);
+}
+
+[data-layout] .kgrid :is(th, td) {
+  padding: var(--space-1) 0;
+  text-align: center;
+  font-weight: inherit;
+}
+
+/* The week's name and its count, either side of its days. */
+[data-layout] .kgrid tr > :is(:first-child, :last-child) {
+  width: 80px;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+
+[data-layout] .kgrid tr > :first-child {
+  text-align: left;
+}
+
+[data-layout] .kgrid tr > :last-child {
+  text-align: right;
+}
+
+[data-layout] :is(.kgrid, .kkey) .ansbadge {
+  margin: 0;
+}
+
+[data-layout] :is(.kgrid, .kkey) .ansbadge .ico {
+  color: inherit;
+}
+
+[data-layout] .kuntimed {
+  display: inline-block;
+  width: 10px;
+  height: 2px;
+  background: var(--ink-3);
+  vertical-align: middle;
+}
+
+[data-layout] .kkey {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+}
+
+[data-layout] .kkey > span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+[data-layout] .kadvice.inpop {
+  margin: 0;
+  padding: var(--space-3);
+  border-radius: var(--radius-block);
+  background: var(--wash);
+}
+
+[data-layout] .klist {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+[data-layout] .klist span {
+  display: block;
+}
+
+[data-layout] .kfilled {
+  margin: 0;
+}

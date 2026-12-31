@@ -63,7 +63,7 @@ async function showOnly(page: Page, phone: boolean, label: string, option: strin
   await slot(page, label).getByRole('button', { name: /^Filter by tag, showing/ }).click();
   const picker = page.getByRole('dialog', { name: phone ? 'Tags' : 'Show only a tag' });
   await picker.getByRole('option', { name: option }).click();
-  if (phone) await picker.getByRole('button', { name: 'Done' }).click();
+  if (phone) await picker.getByRole('button', { name: 'Close' }).click();
   else await page.keyboard.press('Escape');
   await expect(picker).toHaveCount(0);
 }

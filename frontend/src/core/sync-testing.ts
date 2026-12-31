@@ -2,8 +2,10 @@
 
 import { clockWins, parseClock } from './clock';
 import { DAY_MS } from './dates';
+import { getMeta, META } from './db';
 import { OpenError } from './files';
 import type { Files } from './files';
+import type { SigningOut } from './signOut';
 import { SyncError } from './sync';
 import type { SyncRequest, SyncResponse } from './sync';
 import type { FieldChange, RecordChange } from './types';
@@ -112,15 +114,31 @@ export function fakeSyncServer(options: { pageSize?: number; now?: () => number 
   return server;
 }
 
+/** Signing out of a browser, for a stub AppSync: nothing hasn't synced, and only what the database notes is under way. */
+export function noSigningOut(): SigningOut {
+  return {
+    state: async (sql) => (await getMeta(sql, META.signingOut)) as 'pressed' | 'done' | null,
+    unsynced: async () => [],
+    start: async () => ({ left: [], error: null }),
+    cancel: async () => undefined,
+    confirm: async () => undefined,
+    finish: async () => true,
+    signedIn: async () => undefined,
+    mark: async () => undefined,
+  };
+}
+
 /** Attachments' files for a stub AppSync, where the server has none: no usage, so only links are offered. */
 export function noFiles(): Files {
   return {
     run: async () => undefined,
+    settled: async () => undefined,
     state: () => null,
     subscribe: () => () => undefined,
     retry: async () => undefined,
     usage: async () => null,
     open: async () => Promise.reject(new OpenError('offline')),
     sweep: async () => 0,
+    erasing: () => undefined,
   };
 }

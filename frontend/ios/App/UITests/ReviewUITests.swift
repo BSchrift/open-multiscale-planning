@@ -135,6 +135,47 @@ final class AnalyticsUITests: ShellTestCase {
         gone(avoided)
         exists(app.labeled("Stop suggesting them"))
     }
+
+    /// A practice's last weeks at the top of its popup, from its row on Analytics: a table VoiceOver reads by week and day,
+    /// and a suggestion that acts at once, with Undo.
+    func testAPracticesPopupHasItsWeeksByDayAndASuggestionThatActsWithUndo() {
+        let app = launchApp(seed: "Seed practices", toastsStay: true)
+        openStrength(in: app)
+        exists(app.labeled("Last four weeks"))
+        exists(app.labeled("This week"))
+        exists(app.webText("2 of 3"))
+        let twice = app.labeled(startingWith: "Make it twice a week, Strength")
+        XCTAssertGreaterThanOrEqual(twice.frame.height, 44, "Make it twice a week is \(twice.frame.height)pt high")
+        app.tap(twice, until: app.labeled(startingWith: "Saved Strength: 2 times a week, 45m each, any time."))
+        gone(twice)
+        app.tapLabeled("Undo", until: twice)
+    }
+
+    /// At the largest text the weeks are a list, with every button whole on the screen.
+    func testAPracticesWeeksAreAListAtTheLargestText() {
+        let app = launchApp(seed: "Seed practices", arguments: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        openStrength(in: app)
+        exists(app.labeled("Did it Mon, Tue"))
+        let width = app.frame.width
+        for name in ["Set days…, Strength", "Make it twice a week, Strength", "Keep it as it is, Strength"] {
+            let button = app.labeled(startingWith: name)
+            exists(button)
+            XCTAssertGreaterThanOrEqual(button.frame.minX, 0, "\(name) starts off the screen")
+            XCTAssertLessThanOrEqual(button.frame.maxX, width, "\(name) runs off the screen")
+        }
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "A practice's weeks, largest text"
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
+    private func openStrength(in app: XCUIApplication) {
+        let row = app.labeled(containing: "Strength partly kept")
+        onTab("More", row, in: app)
+        let strength = app.labeled(startingWith: "Strength, Partly kept, 8 of 12")
+        app.tap(row, until: strength)
+        app.tap(strength, until: app.labeled(startingWith: "Rename Strength"))
+    }
 }
 
 /// The Monday of a date's week, where the app's weeks start.

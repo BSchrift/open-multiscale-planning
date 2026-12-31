@@ -8,7 +8,7 @@ import { sharedSql, tagsVersion } from './db';
 import type { Sql } from './db';
 import { tagsOf } from './tags';
 import type { TagFilter } from './tags';
-import type { Attachment, BlockOutcome, BlockResult, Instant, LocalDate, Memo, MemoHome, Milestone, Minutes, Task, TaskCompletion, TaskKind, TaskSchedule, TimeBlock, TimeOfDay, WeekPick, WeekPlan } from './types';
+import type { Attachment, BlockOutcome, BlockResult, Instant, LocalDate, Memo, MemoHome, Milestone, Minutes, Practice, Task, TaskCompletion, TaskKind, TaskSchedule, TimeBlock, TimeOfDay, WeekPick, WeekPlan } from './types';
 import type { UtcRange } from './dates';
 import { isDay } from './dates';
 import { betweenOf } from './dayList';
@@ -406,6 +406,17 @@ export const SQL = {
       AND id IN (SELECT 'outcome:' || id FROM time_block WHERE start >= :from_utc AND start < :to_utc)
     ORDER BY id`,
 
+  // The practices kept.ts judges, with their clocks and the start of each one's first session. A session's id starts with
+  // its practice's and ends in its day (practiceSessionId), so the first is found by id, however long the history.
+  keptPractices: `
+    SELECT p.id, p.data, p.clocks, (
+      SELECT json_extract(s.data, '$.start') FROM records s
+      WHERE s.id >= 'session:' || p.id || ':' AND s.id < 'session:' || p.id || ';' AND json_extract(s.data, '$.deleted_at') IS NULL
+      ORDER BY s.id LIMIT 1) AS first
+    FROM records p
+    WHERE p.type = 'practice' AND json_extract(p.data, '$.deleted_at') IS NULL AND json_extract(p.data, '$.state') IS NOT 'ended'
+    ORDER BY p.id`,
+
   futureBlocks: `
     SELECT id, task_id, practice_id, start, end, tz, started_at, ended_at, cancelled, deleted_at
     FROM time_block
@@ -536,6 +547,7 @@ export const QUERY_INDEX = {
   pushbackOutcomes: ['block_start'],
   rangeBlocks: ['block_start'],
   rangeOutcomes: ['block_start'],
+  keptPractices: ['records_by_type'],
   futureBlocks: ['block_task'],
   taskBlocks: ['block_task'],
   futurePicks: ['pick_week'],
@@ -992,6 +1004,19 @@ export async function rangeBlocks(sql: Sql, range: UtcRange): Promise<TimeBlock[
 /** The answers to the blocks starting in a range, as whole records for analytics. */
 export async function rangeOutcomes(sql: Sql, range: UtcRange): Promise<BlockOutcome[]> {
   return wholeRecords<BlockOutcome>(await sql.all(SQL.rangeOutcomes, { from_utc: range.from_utc, to_utc: range.to_utc }));
+}
+
+/** A practice with what its record alone doesn't say: each field's clock, and when its first session starts. */
+export interface PracticeHistory {
+  practice: Practice;
+  clocks: Record<string, string>;
+  first: Instant | null;
+}
+
+/** Every practice that isn't deleted or dropped, oldest first, for kept.ts. */
+export async function keptPractices(sql: Sql): Promise<PracticeHistory[]> {
+  const rows = await sql.all<{ id: string; data: string; clocks: string; first: Instant | null }>(SQL.keptPractices);
+  return rows.map(({ id, data, clocks, first }) => ({ practice: { ...(JSON.parse(data) as Practice), id }, clocks: JSON.parse(clocks) as Record<string, string>, first }));
 }
 
 /** A task's blocks not yet started. A closed task gives these up. */

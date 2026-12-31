@@ -181,11 +181,6 @@
   white-space: nowrap;
 }
 
-/* At the largest text Close goes under the heading, which has no space to break at. */
-[data-layout='phone'] .attachhead {
-  flex-wrap: wrap;
-}
-
 [data-layout] .sheet.attachview img {
   display: block;
   max-width: 100%;

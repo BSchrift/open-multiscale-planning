@@ -231,14 +231,6 @@ function MilestoneList(props: Parameters<typeof Milestones>[0] & { onClose(): vo
 
   return (
     <Popover label={`Milestone in ${props.project}`} onClose={props.onClose}>
-      {props.phone && (
-        <div className="between">
-          <h2>{`Milestone in ${props.project}`}</h2>
-          <Button type="button" onClick={props.onClose}>
-            Close
-          </Button>
-        </div>
-      )}
       <div className="pkfield pxmsfield">
         <Icon name="search" />
         <input

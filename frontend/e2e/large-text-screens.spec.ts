@@ -4,9 +4,10 @@
 // large-text.spec.ts has what one screen does in particular.
 
 import { expect, test } from './platform';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { addTo, openCurrentPlan, openGoal, openInGoal, openSeeded, pane, planStretch, settled, startPlanningOnToday, textSize } from './seed';
 import type { Seed } from './seed';
+import { keptSample } from './kept-sample';
 import { NOW, SAMPLE, WEEK } from './pick-sample';
 import { openStrip, pressDay } from './today';
 
@@ -206,12 +207,26 @@ async function opens(page: Page, what: string, seen: Set<string>, also: (string 
     const menu = (await opened.getAttribute('role')) === 'menu';
     await fits(page, `${what}, ${said}`);
     await expect(opened, `${said} still open, and so what was checked`).toHaveCount(1);
+    // Not an ⓘ's words, which are over what they explain and go with a press away.
+    if (await opened.evaluate((e) => e.matches('.sheet'))) await expectOneTop(opened, `${what}, ${said}`);
     if (depth === 0 && !menu) await opens(page, `${what}, ${said}`, seen, [], 1);
     // A popup that made way for a question about its project went with it, so there's nothing left to close.
     if (await over.first().isVisible()) await page.keyboard.press('Escape');
     await expect(over, `${said} closed`).toHaveCount(0);
     if (depth && !(await scope.isVisible())) return;
   }
+}
+
+/** Every sheet has one heading at its top, an × named Close in its corner, and no other button that only closes it. */
+async function expectOneTop(sheet: Locator, what: string) {
+  const close = sheet.getByRole('button', { name: 'Close', exact: true });
+  await expect.soft(close, `${what} has one Close`).toHaveCount(1);
+  if ((await close.count()) !== 1) return;
+  const [s, x, head] = [await sheet.boundingBox(), await close.boundingBox(), await sheet.getByRole('heading').or(sheet.locator('.capgrab label, .taskpopname')).first().boundingBox()];
+  expect.soft(x!.x + x!.width, `${what}: the × is at the end`).toBeGreaterThan(s!.x + s!.width - 24);
+  expect.soft(x!.y - s!.y, `${what}: the × is at the top`).toBeLessThan(48);
+  expect.soft(Math.min(x!.width, x!.height), `${what}: the × is big enough to press`).toBeGreaterThanOrEqual(44);
+  expect.soft(head!.y - s!.y, `${what}: its heading is at the top`).toBeLessThan(64);
 }
 
 async function atLargest(page: Page) {
@@ -275,6 +290,12 @@ const walks: [name: string, records: Seed[], stops: Stop[]][] = [
     ['Settings', (page) => more(page, 'Settings')],
     ['the planning cadence', (page) => press(page, 'Change planning cadence')],
     ['Search', async (page) => (await press(page, 'Search'), await page.getByRole('combobox', { name: 'Search' }).fill('the'))],
+  ]],
+  ['practices with weeks behind them', [...planned, ...keptSample('2026-11-09')], [
+    ['Plan', (page) => tab(page, 'Plan')],
+    ['More', (page) => tab(page, 'More')],
+    ['Analytics', (page) => more(page, 'Analytics')],
+    ["a practice's popup", (page) => press(page, /^Strength, Partly kept/)],
   ]],
   ['planning a week', unplanned, [
     ['Today, the week not planned', async () => {}],

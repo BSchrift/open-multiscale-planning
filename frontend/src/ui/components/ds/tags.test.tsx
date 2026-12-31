@@ -316,7 +316,7 @@ describe('TagField on phone', () => {
     await userEvent.type(search, 'cabin');
     await userEvent.click(within(sheet).getByRole('option', { name: 'New tag #cabin' }));
     expect(onChange).toHaveBeenLastCalledWith(['home', 'cabin']);
-    await userEvent.click(within(sheet).getByRole('button', { name: 'Done' }));
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Close' }));
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 

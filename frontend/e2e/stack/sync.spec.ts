@@ -2,7 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import { formatDate } from '../../src/core/dates';
 import { account, go, oneOffRow, pane, readRecord, seed, setDate, syncNow } from '../seed';
-import { capture, closeDevices, daysAhead, deleteFromInbox, device, NETWORK, oneOff, signIn, startSignIn } from './devices';
+import { loseSignIn } from '../api';
+import { capture, closeDevices, daysAhead, deleteFromInbox, device, NETWORK, oneOff, signBackIn, signedOut, signIn, signOut, startSignIn } from './devices';
 import { target } from './target';
 
 // Two browser contexts are two devices of one user, each with its own database and sign-in, syncing through the
@@ -99,11 +100,15 @@ test('two devices sign in, sync, merge edits made offline, and sync deletes', as
   await go(b.page, 'One offs');
   for (const title of [stamps, bank]) await expect(pane(b.page, 'One offs').getByRole('checkbox', { name: `${title} done` })).toBeVisible();
 
-  // Signing out keeps this device's data and offers sign-in again.
-  await go(b.page, 'Settings');
-  await account(b.page).getByRole('button', { name: 'Sign out' }).click();
-  await expect(account(b.page).getByText('Signed out', { exact: true })).toBeVisible();
-  await expect(account(b.page).getByRole('button', { name: 'Sign in' })).toBeVisible();
+  // Signing out clears the browser, by way of the sign-in service, and shows it to whoever opens the app there next.
+  // Signing in again brings the plan back.
+  await signOut(b.page);
+  expect(new URL(b.page.url()).pathname).toBe('/');
+  await b.page.reload();
+  await expect(signedOut(b.page)).toBeVisible();
+  await expect(b.page.getByRole('navigation', { name: 'Main' })).toHaveCount(0);
+  expect(await readRecord(b.page, 'task', ids[0]!)).toBeUndefined();
+  await signBackIn(b.page);
   await go(b.page, 'One offs');
   await expect(oneOffRow(b.page, paint).getByText(formatDate(later), { exact: true })).toBeVisible();
 
@@ -271,11 +276,13 @@ test("signing in as another account asks first: Cancel keeps this device's data,
   await capture(theirs.page, fence);
   await signIn(theirs.page);
 
-  // This device's data is the first account's, with one change made after signing out.
+  // This device's data is the first account's, with one change made after its sign-in ran out.
   const d = await device(browser, first);
   await capture(d.page, report);
   await signIn(d.page);
-  await account(d.page).getByRole('button', { name: 'Sign out' }).click();
+  await loseSignIn(d.page);
+  await d.context.clearCookies();
+  await syncNow(d.page);
   await expect(account(d.page).getByText('Signed out', { exact: true })).toBeVisible();
   await capture(d.page, bread);
 
@@ -316,5 +323,40 @@ test("signing in as another account asks first: Cancel keeps this device's data,
   await expect(pane(theirs.page, 'Inbox').getByText(report)).toHaveCount(0);
   await expect(pane(theirs.page, 'Inbox').getByText(bread)).toHaveCount(0);
 
+  for (const x of [theirs, d, again]) expect(x.errors).toEqual([]);
+});
+
+test('after a browser is signed out offline, someone else signs in there as themselves, and finds only their own', async ({ browser }) => {
+  test.skip(!t.localApi, 'needs: a second user');
+  const run = randomUUID().slice(0, 8);
+  const first = `e2e-${run}-a@example.com`;
+  const second = `e2e-${run}-b@example.com`;
+  const report = `Write the report ${run}`;
+  const fence = `Paint the fence ${run}`;
+  const theirs = await device(browser, second);
+  await capture(theirs.page, fence);
+  await signIn(theirs.page);
+
+  const d = await device(browser, first);
+  await capture(d.page, report);
+  await signIn(d.page);
+  await d.page.waitForFunction(() => 'multiscaleLoadScreens' in window);
+  await d.context.setOffline(true);
+  // Nothing hasn't synced, so it doesn't ask. The sign-in service can't be told, and still knows the first person.
+  await signOut(d.page);
+  await d.context.setOffline(false);
+
+  d.user = second;
+  await signBackIn(d.page);
+  await expect(d.page.getByRole('dialog', { name: 'Switch accounts' })).toHaveCount(0);
+  await go(d.page, 'Inbox');
+  await expect(pane(d.page, 'Inbox').getByText(fence)).toBeVisible(NETWORK);
+  await expect(pane(d.page, 'Inbox').getByText(report)).toHaveCount(0);
+
+  // The first account still has all it had.
+  const again = await device(browser, first);
+  await signIn(again.page);
+  await go(again.page, 'Inbox');
+  await expect(pane(again.page, 'Inbox').getByText(report)).toBeVisible();
   for (const x of [theirs, d, again]) expect(x.errors).toEqual([]);
 });

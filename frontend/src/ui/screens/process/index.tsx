@@ -1264,23 +1264,13 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
             {latering && <LaterSheet settings={data.settings} today={today} dateOff={dateOff} onLater={toLater} onClose={closeLater} />}
             {noting && attachList && (
               <Sheet label="Attach note to" tall className="pksheet" onClose={closeNoting}>
-                <div className="between">
-                  <h2>Attach note to</h2>
-                  <Button type="button" onClick={closeNoting}>
-                    Close
-                  </Button>
-                </div>
                 {attachList}
               </Sheet>
             )}
             {more && (
-              <Sheet label={`More for ${name}`} onClose={() => setMore(false)}>
-                <h2>More</h2>
+              <Sheet label={`More for ${name}`} title="More" onClose={() => setMore(false)}>
                 <Button variant="destructive" icon="bin" type="button" onClick={() => askDelete()}>
                   Delete…
-                </Button>
-                <Button type="button" onClick={() => setMore(false)}>
-                  Cancel
                 </Button>
               </Sheet>
             )}

@@ -508,28 +508,6 @@
   padding-inline: var(--space-4);
 }
 
-/* On phone the Tags field's sheet sits above the popup it opened from, as a note's or a task's. */
-[data-layout='phone'] .sheet.tagsheet {
-  z-index: calc(var(--z-overlay) + 5);
-}
-
-[data-layout='phone'] .scrim:has(+ .sheet.tagsheet) {
-  z-index: calc(var(--z-overlay) + 4);
-}
-
-.tagsheethead {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
-
-.tagsheethead > h2 {
-  margin: 0;
-  font-size: var(--fs-heading);
-  line-height: var(--lh-heading);
-}
-
 /* One line, a long name cut inside its pill, until the text is large for the list's width, as at the accessibility
    sizes: then the count wraps under the name. The list measures itself in its own text's size. */
 .tagrows {

@@ -10,10 +10,9 @@ export interface AddItem {
   onPick(): void;
 }
 
-export function AddMenu(props: { items: readonly AddItem[]; phone: boolean; onClose(): void }) {
+export function AddMenu(props: { items: readonly AddItem[]; onClose(): void }) {
   return (
     <Popover label="Add" onClose={props.onClose}>
-      {props.phone && <h2>Add</h2>}
       <div className="stack8 addmenu">
         {props.items.map((item) => (
           <Button key={item.label} size="compact" type="button" onClick={item.onPick}>
@@ -21,11 +20,6 @@ export function AddMenu(props: { items: readonly AddItem[]; phone: boolean; onCl
           </Button>
         ))}
       </div>
-      {props.phone && (
-        <Button type="button" onClick={props.onClose}>
-          Cancel
-        </Button>
-      )}
     </Popover>
   );
 }

@@ -59,7 +59,7 @@ test("the task popup's tags: one added from the list or the Tags sheet, one remo
     await expect(sheet.getByRole('option', { name: '#errands, 2 items' })).toHaveAttribute('aria-selected', 'true');
     await home.click();
     await expect(home).toHaveAttribute('aria-selected', 'true');
-    await sheet.getByRole('button', { name: 'Done' }).click();
+    await sheet.getByRole('button', { name: 'Close' }).click();
     await expect(sheet).toHaveCount(0);
   } else {
     await popup.getByRole('combobox', { name: 'Tags' }).click();
@@ -93,7 +93,7 @@ test("the task popup's tags: one added from the list or the Tags sheet, one remo
 });
 
 // A calendar draws a block's popup in its page, where the Tags sheet is drawn at the layout's root rather than inside it.
-test("on phone the Tags sheet sits above the popup a Today block opened, so a row at the sheet's foot takes the tap", async ({ page }, info) => {
+test("on phone the Tags and Belongs to sheets sit above the popup a Today block opened, so a row at a sheet's foot takes the tap", async ({ page }, info) => {
   test.skip(info.project.name !== 'phone', "the phone's sheet");
   await page.clock.install({ time: NOW });
   await openSeeded(page, [
@@ -111,10 +111,18 @@ test("on phone the Tags sheet sits above the popup a Today block opened, so a ro
   await sheet.getByRole('combobox', { name: 'Search tags' }).fill('hom');
   const home = sheet.getByRole('option', { name: '#home, 2 items' });
   await expectOnTop(home);
-  await expectOnTop(sheet.getByRole('button', { name: 'Done' }));
+  await expectOnTop(sheet.getByRole('button', { name: 'Close' }));
   await home.click();
   await expect(home).toHaveAttribute('aria-selected', 'true');
-  await sheet.getByRole('button', { name: 'Done' }).click();
+  await sheet.getByRole('button', { name: 'Close' }).click();
   await expect(sheet).toHaveCount(0);
   await expect(pills(popup)).toHaveText(['#errands', '#calls', '#home']);
+
+  await popup.getByRole('button', { name: /^Belongs to: / }).click();
+  const places = page.getByRole('dialog', { name: 'Belongs to' });
+  await expectOnTop(places.getByRole('option').last());
+  await expectOnTop(places.getByRole('button', { name: 'Close' }));
+  await places.getByRole('button', { name: 'Close' }).click();
+  await expect(places).toHaveCount(0);
+  await expect(popup).toBeVisible();
 });

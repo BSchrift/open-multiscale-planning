@@ -238,9 +238,9 @@ describe('the colour tokens', () => {
   });
 
   it('set the matching color-scheme, so scrollbars and form controls follow', () => {
-    expect(css).toMatch(/:root,\n\[data-colors='brown'\] \{\s*color-scheme: light;/);
-    expect(css).toMatch(/:root:not\(\[data-theme='light'\]\) \[data-colors='brown'\] \{\s*color-scheme: dark;/);
-    expect(css).toMatch(/:root\[data-theme='dark'\] \[data-colors='brown'\] \{\s*color-scheme: dark;/);
+    expect(css).toMatch(/:root,\n\[data-colors\] \{\s*color-scheme: light;/);
+    expect(css).toMatch(/:root:not\(\[data-theme='light'\]\) \[data-colors\] \{\s*color-scheme: dark;/);
+    expect(css).toMatch(/:root\[data-theme='dark'\] \[data-colors\] \{\s*color-scheme: dark;/);
   });
 
   describe.each(

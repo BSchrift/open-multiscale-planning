@@ -6,7 +6,7 @@
    of the page. */
 
 :root,
-[data-colors='brown'] {
+[data-colors] {
   color-scheme: light;
 
   /* Colour roles: 29, the same names in light and dark. docs/design.md says what each is for. */
@@ -177,7 +177,8 @@
 }
 
 /* The other sets of colours Settings offers, Orange and Blue: what differs from Brown, the default, above. Each names the
-   same roles in light and in dark. A swatch in Settings wears a set of its own, inside one that wears Brown. */
+   same roles in light and in dark. A swatch in Settings wears a set of its own, so it starts from Brown whichever set the
+   page wears, by the rules' [data-colors]. */
 [data-colors='orange'] {
   --project: #1a4e75;
   --project-tint: #dce9f3;
@@ -225,7 +226,7 @@
    from the ground to cards to raised sheets, so each reads as above the last. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']),
-  :root:not([data-theme='light']) [data-colors='brown'] {
+  :root:not([data-theme='light']) [data-colors] {
     color-scheme: dark;
 
     /* Colour roles: 29, the same names in light and dark. docs/design.md says what each is for. */
@@ -355,7 +356,7 @@
 }
 
 :root[data-theme='dark'],
-:root[data-theme='dark'] [data-colors='brown'] {
+:root[data-theme='dark'] [data-colors] {
   color-scheme: dark;
 
   /* Colour roles: 29, the same names in light and dark. docs/design.md says what each is for. */

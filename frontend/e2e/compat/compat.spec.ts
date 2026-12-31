@@ -634,6 +634,13 @@ test.describe('one device', () => {
     await openSeeded(page, [...week, { type: 'practice', id: 'pr4', fields: { title: 'Evening stretch', target_min: 30, per: 'day', days: [0, 2], state: 'active', ...kept } }]);
     const stored = () => readRecord(page, 'practice', 'pr4');
     expect(await stored()).toMatchObject(kept);
+    // The bundle before may add what today's change ended to the front of `was`, once it knows the field. It never touches
+    // what was there.
+    const expectKept = async () => {
+      const now = await stored();
+      expect(now?.kept_as_is_at).toBe(kept.kept_as_is_at);
+      expect([kept.was, [{ until: '2026-11-04', days: [0, 2] }, ...kept.was]]).toContainEqual(now?.was);
+    };
 
     page = await relaunch(page, 'old', errors);
     await openLoosePractice(page, 'Evening stretch');
@@ -641,16 +648,17 @@ test.describe('one device', () => {
     const save = page.getByRole('button', { name: 'Save', exact: true });
     if (await save.isVisible()) await save.click();
     await expect.poll(async () => (await stored())?.days).toEqual([0, 1, 2, 3, 4]);
-    expect(await stored()).toMatchObject(kept);
+    await expectKept();
     await openLoosePractice(page, 'Evening stretch');
     await page.getByRole('button', { name: /^Pause( practice)?$/ }).click();
     await expect.poll(async () => (await stored())?.state).toBe('paused');
     await page.keyboard.press('Escape');
-    expect(await stored()).toMatchObject(kept);
+    await expectKept();
     await everyScreen(page);
 
     page = await relaunch(page, 'new', errors);
-    expect(await stored()).toMatchObject({ days: [0, 1, 2, 3, 4], state: 'paused', ...kept });
+    expect(await stored()).toMatchObject({ days: [0, 1, 2, 3, 4], state: 'paused' });
+    await expectKept();
     await everyScreen(page);
     expect(errors).toEqual([]);
   });

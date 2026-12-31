@@ -4,6 +4,7 @@
 
 import { useEffect, useSyncExternalStore } from 'react';
 import type { Appearance } from '../../platform/types';
+import { useColors } from './colors';
 import { useApp } from './store';
 
 export const APPEARANCE_KEY = 'multiscale.appearance';
@@ -51,9 +52,10 @@ export function useAppearance(): Appearance {
   return useSyncExternalStore(subscribe, read);
 }
 
-/** Passes the choice to the native window or status bar, where there is one, at launch and on each change. */
+/** Passes the choice, and Colors', to the native window or status bar, where there is one, at launch and on each change. */
 export function useNativeAppearance(): void {
   const { platform } = useApp();
   const appearance = useAppearance();
-  useEffect(() => void platform.setAppearance?.(appearance), [platform, appearance]);
+  const colors = useColors();
+  useEffect(() => void platform.setAppearance?.(appearance, colors), [platform, appearance, colors]);
 }

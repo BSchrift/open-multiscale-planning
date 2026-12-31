@@ -7,6 +7,7 @@ struct DayEntry: TimelineEntry {
     let date: Date
     let state: WidgetState
     let relevance: TimelineEntryRelevance?
+    var colors = Snapshot.Colors.brown
 }
 
 /// The timeline every widget shares: entries only where what's drawn changes, at block starts and ends, midnight and
@@ -33,7 +34,7 @@ struct DayProvider: TimelineProvider {
         return WidgetTimeline.entryDates(loaded, from: now, minutes: minutes).map { date in
             let state = WidgetState(loaded, shares: shares, at: date)
             let relevance = WidgetTimeline.relevance(state)
-            return DayEntry(date: date, state: state, relevance: TimelineEntryRelevance(score: relevance.score, duration: relevance.duration))
+            return DayEntry(date: date, state: state, relevance: TimelineEntryRelevance(score: relevance.score, duration: relevance.duration), colors: loaded.colors)
         }
     }
 }

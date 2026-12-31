@@ -1,8 +1,8 @@
 // Keeps the iPhone's widgets in step with the plan, applies what their buttons queued, and opens the screens their links
 // name. Mounted once, in the Shell, beside the reminders, so the two never disagree: the snapshot is rewritten a second
-// after any change to the records (a sync's included), when the app comes to the front or goes to the background, at
-// midnight while it's open, and when iOS wakes it to refresh the widgets. Queued actions apply when the app opens or
-// comes back, after a sync, so each is checked against the newest plan (core/widgetActions.ts).
+// after any change to the records (a sync's included) or to Settings' Colors, when the app comes to the front or goes to
+// the background, at midnight while it's open, and when iOS wakes it to refresh the widgets. Queued actions apply when the
+// app opens or comes back, after a sync, so each is checked against the newest plan (core/widgetActions.ts).
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AppLink } from '../../core/appLinks';
@@ -13,6 +13,7 @@ import type { AppliedWidgetAction, WidgetAction, WidgetActionKind, WidgetActionO
 import { buildWidgetSnapshot, loadWidgetData } from '../../core/widgetSnapshot';
 import type { WidgetData } from '../../core/widgetSnapshot';
 import { useToast } from '../components/Toast';
+import { useColors } from './colors';
 import { useNav } from './nav';
 import { requestShowBlock } from './showBlock';
 import { useApp, useMutation, useQuery } from './store';
@@ -72,6 +73,7 @@ export default function WidgetSync(): null {
   const widgets = platform.widgets;
   const nav = useNav();
   const toast = useToast();
+  const colors = useColors();
   const [wake, setWake] = useState(0);
   useEffect(() => platform.lifecycle.onForeground(() => setWake((n) => n + 1)), [platform]);
 
@@ -96,13 +98,13 @@ export default function WidgetSync(): null {
           const source = fresh ?? (await loadWidgetData(db, clock));
           // Gone from the screen, as on signing out, which may be erasing it.
           if (gone.current) return;
-          const snapshot = buildWidgetSnapshot(source, { clock, fromWidget: recentStarts(readWidgetHistory(), clock.now()) });
+          const snapshot = buildWidgetSnapshot(source, { clock, fromWidget: recentStarts(readWidgetHistory(), clock.now()), colors });
           await widgets.write(JSON.stringify(snapshot));
         })
         .catch((error: unknown) => console.error('Writing the widget snapshot failed', error));
       return chain.current;
     },
-    [widgets, db, clock],
+    [widgets, db, clock, colors],
   );
 
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);

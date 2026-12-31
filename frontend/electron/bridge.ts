@@ -5,7 +5,7 @@ import type { Row, SqlValue } from '../src/core/db';
 import type { Energy } from '../src/core/telemetry';
 import type { Reminder } from '../src/core/types';
 import type { NativeUpdates } from '../src/core/updates';
-import type { Appearance, CaptureShortcut, NativeMenuItem, ReminderResponse, UndoItem } from '../src/platform/types';
+import type { Appearance, CaptureShortcut, Colors, NativeMenuItem, ReminderResponse, UndoItem } from '../src/platform/types';
 
 export interface ElectronBridge {
   signInRedirectUri: string;
@@ -43,7 +43,8 @@ export interface ElectronBridge {
   captureDone(id: string, error?: string): void;
   /** The page can now take captures and deep links. */
   ready(): void;
-  setAppearance(appearance: Appearance): Promise<void>;
+  /** Apps from before Colors take only the first. */
+  setAppearance(appearance: Appearance, colors: Colors): Promise<void>;
   /** A menu macOS draws at the pointer: the chosen item's id, or null. Apps from before it lack it. */
   showMenu?(items: readonly NativeMenuItem[]): Promise<string | null>;
   /** Edit › Undo; the listener returns false to leave it to a text field. Apps from before it lack it. */

@@ -683,7 +683,8 @@ class ChecksPlugin: CAPPlugin, CAPBridgedPlugin {
 #endif
 
 /// Settings > Appearance. Light or Dark overrides the phone's setting for the whole window, so the status bar, the
-/// keyboard and the web view's background match the page; System goes back to following the phone.
+/// keyboard and the web view's background match the page; System goes back to following the phone. Colors is for the
+/// duration wheel, the one thing here drawn in the accent.
 @objc(MultiscaleAppearancePlugin)
 class AppearancePlugin: CAPPlugin, CAPBridgedPlugin {
     let identifier = "MultiscaleAppearancePlugin"
@@ -695,7 +696,9 @@ class AppearancePlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func set(_ call: CAPPluginCall) {
         let styles: [String: UIUserInterfaceStyle] = ["light": .light, "dark": .dark]
         let style = styles[call.getString("appearance") ?? ""] ?? .unspecified
+        let colors = call.getString("colors") ?? "brown"
         DispatchQueue.main.async {
+            PickerToken.colors = colors
             let controller = self.bridge?.viewController
             controller?.view.window?.overrideUserInterfaceStyle = style
             controller?.setNeedsStatusBarAppearanceUpdate()

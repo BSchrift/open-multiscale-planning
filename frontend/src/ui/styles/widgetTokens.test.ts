@@ -23,29 +23,38 @@ function rgba(hex: string): string {
   return `0x${(full.length === 6 ? `${full}ff` : full).toUpperCase()}`;
 }
 
+/** What each set draws with in tokens.css, light and dark: Brown's, with what the set changes over it. */
+const sets = (['brown', 'orange', 'blue'] as const).flatMap((colors) => {
+  const [light, dark] = [theme(':root,\n'), theme(":root:not([data-theme='light']),\n")];
+  const own = (start: string) => (colors === 'brown' ? [] : [...theme(start)]);
+  return [
+    { colors, name: 'light' as const, values: new Map([...light, ...own(`\n[data-colors='${colors}'] {`)]) },
+    { colors, name: 'dark' as const, values: new Map([...light, ...dark, ...own(`:root[data-theme='dark'][data-colors='${colors}'],\n`)]) },
+  ];
+});
+
+/** A set's roles in one theme as a Swift file has them: `light` or `dark`, with the set's own, such as `blueLight`, over it. */
+function swiftSet(colors: 'brown' | 'orange' | 'blue', name: 'light' | 'dark', source = swift): Map<string, string> {
+  const own = `${colors}${name === 'light' ? 'Light' : 'Dark'}`;
+  return new Map([...swiftTheme(name, source), ...(source.includes(`static let ${own}:`) ? swiftTheme(own, source) : [])]);
+}
+
 /** The Swift dictionary literal after `name:`. */
-function swiftTheme(name: 'light' | 'dark', source = swift): Map<string, string> {
+function swiftTheme(name: string, source = swift): Map<string, string> {
   const from = source.indexOf('= [', source.indexOf(`static let ${name}:`));
   const body = source.slice(from, source.indexOf(']', from));
   return new Map([...body.matchAll(/"([\w-]+)": (0x[0-9A-F]{8})/g)].map((m) => [m[1]!, m[2]!]));
 }
 
 describe('the widgets’ copy of the design tokens', () => {
-  const light = theme(':root,\n');
-  const dark = theme(":root:not([data-theme='light']),\n");
-
-  it('has each role the widgets draw with, in both themes, with tokens.css’s values', () => {
-    for (const [name, values] of [
-      ['light', light],
-      ['dark', dark],
-    ] as const) {
-      const copy = swiftTheme(name);
-      expect(copy.size, name).toBeGreaterThan(15);
-      for (const [role, value] of copy) {
-        const original = values.get(role) ?? light.get(role);
-        expect(original, `${name} --${role} isn't in tokens.css`).toBeDefined();
-        expect(value, `${name} --${role}`).toBe(rgba(original!));
-      }
+  it.each(sets)('has each role the widgets draw with, in $colors, $name, with tokens.css’s values', ({ colors, name, values }) => {
+    const copy = swiftSet(colors, name);
+    expect(copy.size).toBe(swiftTheme('light').size);
+    expect(copy.size).toBeGreaterThan(15);
+    for (const [role, value] of copy) {
+      const original = values.get(role);
+      expect(original, `--${role} isn't in tokens.css`).toBeDefined();
+      expect(value, `--${role}`).toBe(rgba(original!));
     }
   });
 });
@@ -63,29 +72,26 @@ describe('the widgets’ colours', () => {
     return (hi! + 0.05) / (lo! + 0.05);
   };
 
-  it('draw This week’s bars for the other days at 3:1 on the card, in both themes, since their heights are the chart (WCAG 1.4.11)', () => {
+  it('draw This week’s bars for the other days at 3:1 on the card, in each set and theme, since their heights are the chart (WCAG 1.4.11)', () => {
     const week = readFileSync(join(widgets, 'Week.swift'), 'utf8');
     const role = /\.fill\(day\.isToday \? palette\.\w+ : palette\.(\w+)\)/.exec(week)?.[1];
     expect(role).toBeDefined();
     const token = role!.replace(/([A-Z0-9])/g, '-$1').toLowerCase().replace(/(\D)(\d)/, '$1-$2');
-    for (const name of ['light', 'dark'] as const) {
-      const copy = swiftTheme(name);
+    for (const { colors, name } of sets) {
+      const copy = swiftSet(colors, name);
       const card = parse(copy.get('card')!);
-      expect(contrast(over(parse(copy.get(token)!), card), card), `${name} --${token}`).toBeGreaterThanOrEqual(3);
+      expect(contrast(over(parse(copy.get(token)!), card), card), `${colors} ${name} --${token}`).toBeGreaterThanOrEqual(3);
     }
   });
 });
 
 describe('the iPhone app’s duration wheel', () => {
-  it('draws its popover, and what’s past the page’s foot over the keyboard, with tokens.css’s values, in both themes', () => {
+  it('draws its popover, and what’s past the page’s foot over the keyboard, with tokens.css’s values, in each set and theme', () => {
     const plugin = readFileSync(join(import.meta.dirname, '../../../ios/App/App/DurationPickerPlugin.swift'), 'utf8');
-    for (const [name, values] of [
-      ['light', theme(':root,\n')],
-      ['dark', theme(":root:not([data-theme='light']),\n")],
-    ] as const) {
-      const copy = swiftTheme(name, plugin);
+    for (const { colors, name, values } of sets) {
+      const copy = swiftSet(colors, name, plugin);
       expect([...copy.keys()], name).toEqual(['raised', 'ground', 'ink', 'accent']);
-      for (const [role, value] of copy) expect(value, `${name} --${role}`).toBe(rgba(values.get(role)!));
+      for (const [role, value] of copy) expect(value, `${colors} ${name} --${role}`).toBe(rgba(values.get(role)!));
     }
   });
 });

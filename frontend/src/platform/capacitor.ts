@@ -19,7 +19,7 @@ import { perf } from '../core/perf';
 import type { DiagnosticsSnapshot, Power } from '../core/telemetry';
 import type { Minutes, Reminder, ReminderAction } from '../core/types';
 import { indexedDbFiles } from './attachment-files';
-import type { Appearance, Notifications, Platform, ReminderResponse, SecureTokens, Widgets } from './types';
+import type { Appearance, Colors, Notifications, Platform, ReminderResponse, SecureTokens, Widgets } from './types';
 
 /** The Control Center button's time to Capture is only worth timing from a press just made, whatever a link says. */
 const JUST_PRESSED_MS = 60_000;
@@ -46,7 +46,7 @@ const NativeWidgets = registerPlugin<{
 }>('MultiscaleWidgets');
 
 /** Implemented in the app target. Sets the window's light or dark, which the status bar and keyboard follow. */
-const NativeAppearance = registerPlugin<{ set(options: { appearance: Appearance }): Promise<void> }>('MultiscaleAppearance');
+const NativeAppearance = registerPlugin<{ set(options: { appearance: Appearance; colors: Colors }): Promise<void> }>('MultiscaleAppearance');
 /** Implemented in the app target. Measures the app for telemetry, and shares the diagnostic log. */
 const NativeDiagnostics = registerPlugin<{
   snapshot(): Promise<DiagnosticsSnapshot>;
@@ -305,7 +305,7 @@ export async function createCapacitorPlatform(env: AppEnv = 'prod'): Promise<Pla
     signInRedirectUri: 'multiscale://auth/callback',
     onDeepLink: links.on,
     onAppLink: appLinks.on,
-    setAppearance: (appearance) => NativeAppearance.set({ appearance }),
+    setAppearance: (appearance, colors) => NativeAppearance.set({ appearance, colors }),
     // iPhones ignore the browser's vibrate, so this is the only way the phone taps back.
     haptic: () => Haptics.impact({ style: ImpactStyle.Light }).catch(() => undefined),
     // An app installed before the wheel has no plugin for it, though its page may be newer, sent over the air.

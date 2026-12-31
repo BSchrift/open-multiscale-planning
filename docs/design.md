@@ -71,9 +71,10 @@ light, then dark:
 | `--warn` | as Brown | `#775801` `#d7bc66` |
 
 `tokens.css` holds what differs under `[data-colors]`, tints and inks too, so a set never has a role of its own, and
-`tokens.test.ts` holds each to every rule here. What's drawn outside the stylesheet, before the choice is known or where
-it can't reach, takes the grounds all three share, or Brown: the Mac's window and quick capture, the iPhone's launch
-screen, duration wheel and widgets, and the bars of a phone's browser.
+`tokens.test.ts` holds each to every rule here. What's drawn outside the stylesheet follows the choice too, in copies the
+tests keep the same: the Mac's quick capture and the iPhone's duration wheel are told it with Light or Dark, at launch
+and on each change, and the iPhone's widgets find it in the snapshot the app writes them. The Mac's window, the iPhone's
+launch screen and the bars of a phone's browser take the ground, which all three share. The site is Brown.
 
 **Tag colours** are eight more pairs of roles, an ink and the fill under it, for TagPill and nothing else: a tag's
 colour is only ever inside its pill, so it never stands in for a kind or a state. A tag takes one from its name

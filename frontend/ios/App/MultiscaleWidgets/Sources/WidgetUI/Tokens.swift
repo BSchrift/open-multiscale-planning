@@ -3,7 +3,8 @@ import WidgetKit
 import WidgetCore
 
 @available(iOS 17.0, macOS 14.0, *)
-/// The app's design tokens the widgets use, light and dark, with the same names and values as tokens.css. A test in the
+/// The app's design tokens the widgets use, light and dark, with the same names and values as tokens.css, in each set of
+/// colours Settings › Appearance offers: Brown, the default, then what Orange and Blue change. A test in the
 /// app (frontend/src/ui/styles/widgetTokens.test.ts) reads this file and tokens.css and fails on any difference, so the
 /// widgets never drift from the app. Only the roles a widget draws with are here.
 enum Token {
@@ -25,6 +26,41 @@ enum Token {
         "hairline": 0xF1E9DC1C, "wash": 0xF1E9DC12, "pressed": 0xF1E9DC21,
         "ok": 0x82C795FF, "ok-tint": 0x82C79524, "warn": 0xD5C66FFF, "warn-tint": 0xD5C66F24, "danger": 0xF8959DFF, "danger-tint": 0xF8959D24,
     ]
+
+    // What Orange and Blue draw differently: every role above that tokens.css gives them.
+    static let orangeLight: [String: UInt32] = [
+        "project": 0x1A4E75FF, "project-tint": 0xDCE9F3FF, "project-ink": 0x144062FF, "practice": 0x607B4AFF,
+        "practice-tint": 0xE2EAD5FF, "practice-ink": 0x304517FF, "oneoff": 0x79547BFF, "oneoff-tint": 0xF3E3EDFF,
+        "oneoff-ink": 0x512E53FF,
+    ]
+    static let orangeDark: [String: UInt32] = [
+        "project": 0x6498C3FF, "project-tint": 0x273C4DFF, "project-ink": 0xC1DDF6FF, "practice": 0x95B37EFF,
+        "practice-tint": 0x313E28FF, "practice-ink": 0xCFE0C1FF, "oneoff": 0xB78FB8FF, "oneoff-tint": 0x443245FF,
+        "oneoff-ink": 0xE9CFEAFF,
+    ]
+    static let blueLight: [String: UInt32] = [
+        "accent": 0x2A597FFF, "project": 0x2A597FFF, "project-tint": 0xD8E8F4FF, "project-ink": 0x144062FF,
+        "practice": 0xC26F37FF, "practice-tint": 0xFAE6D4FF, "practice-ink": 0x5B3111FF, "oneoff": 0x90607EFF,
+        "oneoff-tint": 0xF4DFE9FF, "oneoff-ink": 0x572C49FF, "warn": 0x775801FF, "warn-tint": 0x77580124,
+        "danger": 0xB51E23FF, "danger-tint": 0xB51E2324,
+    ]
+    static let blueDark: [String: UInt32] = [
+        "accent": 0x679BC6FF, "project": 0x679BC6FF, "project-tint": 0x263C4EFF, "project-ink": 0xC1DDF6FF,
+        "practice": 0xC26F37FF, "practice-tint": 0x4D3424FF, "practice-ink": 0xF2D2BEFF, "oneoff": 0xB688A4FF,
+        "oneoff-tint": 0x49303FFF, "oneoff-ink": 0xEFCEE3FF, "warn": 0xD7BC66FF, "warn-tint": 0xD7BC6624,
+        "danger": 0xF99690FF, "danger-tint": 0xF9969024,
+    ]
+
+    /// Every role in a set of colours, in one theme.
+    static func roles(_ colors: Snapshot.Colors, dark isDark: Bool) -> [String: UInt32] {
+        let own: [String: UInt32]
+        switch colors {
+        case .brown: own = [:]
+        case .orange: own = isDark ? orangeDark : orangeLight
+        case .blue: own = isDark ? blueDark : blueLight
+        }
+        return (isDark ? dark : light).merging(own) { $1 }
+    }
 }
 
 @available(iOS 17.0, macOS 14.0, *)
@@ -50,11 +86,11 @@ struct Palette {
     private let kinds: [Snapshot.Kind: (edge: Color, tint: Color, ink: Color)]
     private let tones: [Snapshot.Aim.Status.Tone: (ink: Color, tint: Color)]
 
-    init(_ look: WidgetLook) {
+    init(_ look: WidgetLook, _ colors: Snapshot.Colors = .brown) {
         self.look = look
         switch look {
         case .light, .dark:
-            let t = look == .light ? Token.light : Token.dark
+            let t = Token.roles(colors, dark: look == .dark)
             func c(_ name: String) -> Color { Color(rgba: t[name]!) }
             card = c("card"); ink = c("ink"); ink2 = c("ink-2"); ink3 = c("ink-3"); line = c("line")
             accent = c("accent"); onAccent = c("on-accent"); hairline = c("hairline"); wash = c("wash"); pressed = c("pressed")

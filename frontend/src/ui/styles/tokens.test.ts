@@ -233,7 +233,12 @@ describe('the colour tokens', () => {
     const [light, dark] = readFileSync(join(import.meta.dirname, '../../../electron/capture.css'), 'utf8').split('@media (prefers-color-scheme: dark)');
     for (const [theme, rules] of [['light', light], ['dark', dark]] as const) {
       const used = [...rules!.matchAll(/(background|color): (#[0-9a-f]+)/g)].map((m) => `${m[1]} ${m[2]}`);
-      expect(used, theme).toEqual([['background', 'raised'], ['color', 'ink'], ['color', 'ink-3'], ['color', 'danger']].map(([prop, role]) => `${prop} ${themes[theme].get(`--${role}`)}`));
+      const roles = [['background', 'raised'], ['color', 'ink'], ['color', 'ink-3'], ['color', 'danger']] as const;
+      const drawn = (set: Map<string, string>) => roles.map(([prop, role]) => `${prop} ${set.get(`--${role}`)}`);
+      // Brown's, then the one Blue changes. Orange changes none.
+      expect(used, theme).toEqual([...drawn(themes[theme]), ...drawn(sets.blue[theme]).filter((c) => !drawn(themes[theme]).includes(c))]);
+      expect(rules, theme).toContain(`[data-colors='blue'] [data-problem] {`);
+      expect(drawn(sets.orange[theme]), theme).toEqual(drawn(themes[theme]));
     }
   });
 

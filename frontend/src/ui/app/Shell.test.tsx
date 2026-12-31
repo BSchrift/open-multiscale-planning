@@ -5,6 +5,7 @@ import { answerBlock } from '../../core/blocks';
 import { listRecords, outcomeId, updateSettings, weekPlanId } from '../../core/records';
 import type { Writer } from '../../core/records';
 import { setAppearance } from './appearance';
+import { setColors } from './colors';
 import { AREAS, DESKTOP_TABS, PHONE_TABS, tabForArea } from './registry';
 import type { AreaId } from './registry';
 import { fakeUpdater, renderApp, renderScreen } from './testing';
@@ -529,6 +530,16 @@ describe('appearance', () => {
     await waitFor(() => expect(t.platform.appearances).toEqual(['dark', 'light']));
     act(() => setAppearance('system'));
     await waitFor(() => expect(t.platform.appearances).toEqual(['dark', 'light', 'system']));
+  });
+
+  it('tells them the colours too, at launch and on each change', async () => {
+    localStorage.setItem('multiscale.colors', 'blue');
+    const t = await renderApp({ firstRun: true });
+    await waitFor(() => expect(t.platform.nativeColors).toEqual(['blue']));
+    act(() => setColors('orange'));
+    await waitFor(() => expect(t.platform.nativeColors).toEqual(['blue', 'orange']));
+    act(() => setColors('brown'));
+    await waitFor(() => expect(t.platform.nativeColors).toEqual(['blue', 'orange', 'brown']));
   });
 });
 

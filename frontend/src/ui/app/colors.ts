@@ -1,10 +1,11 @@
 // The app's colours, from Settings, kept on this device only: Brown, the default, Orange or Blue, each in light and dark.
 // Orange and Blue mark the root with data-colors, which tokens.css reads. public/appearance.js marks it before the first
-// paint from the same key, and this keeps it in step after that.
+// paint from the same key, and this keeps it in step after that. What's drawn outside the page is told by
+// useNativeAppearance (appearance.ts) and, for the iPhone's widgets, in their snapshot (widgets.ts).
 
 import { useSyncExternalStore } from 'react';
+import type { Colors } from '../../platform/types';
 
-export type Colors = 'brown' | 'orange' | 'blue';
 export const COLORS_KEY = 'multiscale.colors';
 const listeners = new Set<() => void>();
 let current: Colors = 'brown';

@@ -5,7 +5,7 @@ import { appLinks, deepLinks, memoryFiles, memoryLifecycle, memoryNotifications,
 import type { MemoryLifecycle, MemoryNotifications } from './memory';
 import { openTestDb } from './node-sqlite';
 import type { AppLink } from '../core/appLinks';
-import type { Appearance, Platform } from './types';
+import type { Appearance, Colors, Platform } from './types';
 
 export interface TestPlatform extends Platform {
   readonly notifications: MemoryNotifications;
@@ -19,8 +19,9 @@ export interface TestPlatform extends Platform {
   wake(): void;
   /** Every URL passed to openExternal or openDownload. */
   readonly opened: string[];
-  /** Every appearance passed to setAppearance. */
+  /** Every appearance passed to setAppearance, and the colours with each. */
   readonly appearances: Appearance[];
+  readonly nativeColors: Colors[];
   /** Every haptic tap the screens asked for, by its strength, which is always light. */
   readonly haptics: 'light'[];
   /** Every file passed to saveFile. */
@@ -32,6 +33,7 @@ export async function createTestPlatform(db?: Db): Promise<TestPlatform> {
   const ownLinks = appLinks();
   const opened: string[] = [];
   const appearances: Appearance[] = [];
+  const nativeColors: Colors[] = [];
   const haptics: 'light'[] = [];
   const wakes = new Set<() => void>();
   const saved: { name: string; text: string }[] = [];
@@ -55,8 +57,12 @@ export async function createTestPlatform(db?: Db): Promise<TestPlatform> {
     },
     wake: () => wakes.forEach((listener) => listener()),
     opened,
-    setAppearance: async (appearance) => void appearances.push(appearance),
+    setAppearance: async (appearance, colors) => {
+      appearances.push(appearance);
+      nativeColors.push(colors);
+    },
     appearances,
+    nativeColors,
     haptic: async () => void haptics.push('light'),
     haptics,
     saveFile: async (name, text) => void saved.push({ name, text }),

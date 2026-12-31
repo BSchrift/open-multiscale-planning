@@ -49,7 +49,10 @@ final class PerfUITests: XCTestCase {
             for screen in ["Done", "Analytics"] {
                 app.tapWeb("More")
                 let back = app.webButton("Back to More")
-                if back.exists { back.tap() }
+                if back.exists {
+                    app.nothingSliding()
+                    back.tap()
+                }
                 app.tapWeb(anyStartingWith: screen)
                 exists(back)
             }

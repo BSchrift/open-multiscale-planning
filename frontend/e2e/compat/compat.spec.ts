@@ -145,6 +145,22 @@ async function expectTicked(page: Page, title: string) {
 const taskOpener = (scope: Page | Locator, title: string) => scope.getByRole('button', { name: new RegExp(`^(Edit task ${title}, |${title}(, has details)?$)`) });
 const dated = (page: Page, title: string, date: string) => oneOffRow(page, title).getByText(new RegExp(`(^|[Dd]ue )${formatDate(date)}(,|$)`));
 
+/**
+ * Changes a one off's own date in its popup, from its row on One offs. For one with a deadline that's its Deadline, a
+ * date of its own beside Day once a day and a deadline are two things; in a bundle from before that, Deadline is a
+ * switch and its date is in Day.
+ */
+async function changeDate(page: Page, title: string, date: string) {
+  await oneOffRow(page, title).getByRole('button', { name: title }).first().click();
+  const popup = page.getByRole('dialog', { name: title, exact: true });
+  const save = popup.getByRole('button', { name: 'Save' });
+  await expect(save).toBeVisible();
+  const dateField = (label: string) => popup.locator('input[type="date"]').and(popup.getByLabel(label, { exact: true }));
+  await dateField((await dateField('Deadline').count()) > 0 ? 'Deadline' : 'Day').fill(date);
+  await save.click();
+  await expect(popup).toHaveCount(0);
+}
+
 /** A goal with a project to finish, which has an open task, and one to pause. */
 function house(run: string, dates: { start: string; end: string; due: string }) {
   const titles = { goal: `Fix up the house${run}`, fence: `Paint the fence${run}`, shed: `Clear out the shed${run}`, task: `Sand the boards${run}` };
@@ -1004,7 +1020,7 @@ test.describe('one device', () => {
     page = await relaunch(page, 'old', errors);
     await everyScreen(page);
     await go(page, 'One offs');
-    await changeDay(page, 'Pay the gas bill', '2026-11-13');
+    await changeDate(page, 'Pay the gas bill', '2026-11-13');
     await expect.poll(async () => ((await readRecord(page, 'task', 'gas'))?.schedule as { from?: string })?.from).toBe('2026-11-13');
     await go(page, 'Inbox');
     await pane(page, 'Inbox').getByRole('button', { name: /^(Assign|Process) Pick up the parcel$/ }).click();
@@ -1397,7 +1413,7 @@ test('an old device changing a task keeps the deadline and time range a new devi
   const later = daysAhead(10);
   await go(oldDevice.page, 'One offs');
   for (const { title } of tasks) {
-    await changeDay(oldDevice.page, title, later);
+    await changeDate(oldDevice.page, title, later);
     await expect(dated(oldDevice.page, title, later)).toBeVisible();
   }
   await syncNow(oldDevice.page);

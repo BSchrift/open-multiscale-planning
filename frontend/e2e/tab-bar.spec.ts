@@ -80,15 +80,15 @@ test('the page shows round and under the bar as it scrolls, too blurred to read,
   }
 });
 
-test('with less transparency asked for, the ground is solid beside and under the bar', async ({ page }) => {
-  await openInbox(page);
-  const cdp = await page.context().newCDPSession(page);
-  const solid = async (features: { name: string; value: string }[], marked: boolean) => {
-    await cdp.send('Emulation.setEmulatedMedia', { features });
-    await page.evaluate((on) => document.documentElement.toggleAttribute('data-solid', on), marked);
-  };
-  // As the browser says it, and as the iPhone app does. At the usual and the largest text.
-  for (const [how, less, marked] of [['the browser', 'reduce', false], ['the iPhone app', 'no-preference', true]] as const) {
+// As the browser says it, and as the iPhone app does. At the usual and the largest text.
+for (const [how, less, marked] of [['the browser', 'reduce', false], ['the iPhone app', 'no-preference', true]] as const) {
+  test(`with less transparency asked for, as ${how} says it, the ground is solid beside and under the bar`, async ({ page }) => {
+    await openInbox(page);
+    const cdp = await page.context().newCDPSession(page);
+    const solid = async (features: { name: string; value: string }[], marked: boolean) => {
+      await cdp.send('Emulation.setEmulatedMedia', { features });
+      await page.evaluate((on) => document.documentElement.toggleAttribute('data-solid', on), marked);
+    };
     for (const scheme of ['light', 'dark']) {
       await solid([{ name: 'prefers-reduced-transparency', value: less }, { name: 'prefers-color-scheme', value: scheme }], marked);
       for (const [body, foot] of [[17, 8], [17, 34], [53, 34], [53, 8]] as const) {
@@ -105,8 +105,8 @@ test('with less transparency asked for, the ground is solid beside and under the
         }
       }
     }
-  }
-});
+  });
+}
 
 test("the blur takes no press meant for the page, and the last row scrolls clear of it", async ({ page }) => {
   await openInbox(page);

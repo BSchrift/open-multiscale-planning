@@ -66,7 +66,7 @@ test('first run: skips sign-in, sets unavailable hours, starts with a goal', asy
   expect(errors).toEqual([]);
 });
 
-test('edits settings in place', async ({ page }, info) => {
+test('edits unavailable hours in place, with Undo', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
@@ -98,8 +98,18 @@ test('edits settings in place', async ({ page }, info) => {
   await expect(lunch.getByRole('checkbox', { name: 'Saturday' })).not.toBeChecked();
   await lunch.getByRole('button', { name: 'Remove 12pm to 1pm' }).click();
   await expect(hours.getByRole('group', { name: /^Unavailable, / })).toHaveCount(1);
+  expect(errors).toEqual([]);
+});
 
-  // Calendars by name, with their modes.
+test('edits calendars, away dates and reminders in place, and keeps them after a reload', async ({ page }, info) => {
+  const phone = info.project.name === 'phone';
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await openSettings(page, phone);
+  const p = pane(page, 'Settings');
+
+  // Calendars by name, with their modes, and the hours they leave.
+  const hours = p.getByRole('region', { name: 'Unavailable hours' });
   const cal = p.getByRole('region', { name: 'Google Calendar' });
   await expect(cal.getByText('Connected. Blocks go to your Time blocks calendar.')).toBeVisible();
   await expect(cal.getByText('Last pushed 1:58pm')).toBeVisible();
@@ -130,15 +140,6 @@ test('edits settings in place', async ({ page }, info) => {
   if (phone) await expectTargets(p.locator('button, select, input:not([type=checkbox]), label.taskrow'));
   await page.screenshot({ path: info.outputPath('settings.png'), fullPage: true });
 
-  // The cadence changes on the Plan page, and back returns here. On phone, Plan is a tab of its own, so back returns to
-  // More, which shows Settings as it was left.
-  const cadence = p.getByRole('region', { name: 'Planning cadence' });
-  await expect(cadence.getByText('Calendar quarters')).toBeVisible();
-  await cadence.getByRole('button', { name: 'Change planning cadence' }).click();
-  await expect(pane(page, 'Plan')).toBeVisible();
-  await page.getByRole('button', { name: phone ? 'Back to More' : 'Back to Settings' }).click();
-  await expect(pane(page, 'Settings')).toBeVisible();
-
   // Everything above was saved.
   await page.waitForTimeout(500);
   await page.reload();
@@ -150,6 +151,22 @@ test('edits settings in place', async ({ page }, info) => {
   }
   await expect(pane(page, 'Settings').getByRole('region', { name: 'Google Calendar' }).getByRole('group', { name: 'Work' }).getByRole('button', { name: 'Information only' })).toHaveAttribute('aria-pressed', 'true');
   await expect(pane(page, 'Settings').getByRole('region', { name: 'Reminders' }).getByRole('switch', { name: "Ask if I've started, unless I already tapped Start" })).not.toBeChecked();
+  expect(errors).toEqual([]);
+});
+
+test('changes the planning cadence on the Plan page, and Back returns to Settings', async ({ page }, info) => {
+  const phone = info.project.name === 'phone';
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await openSettings(page, phone);
+  const p = pane(page, 'Settings');
+  // On phone, Plan is a tab of its own, so back returns to More, which shows Settings as it was left.
+  const cadence = p.getByRole('region', { name: 'Planning cadence' });
+  await expect(cadence.getByText('Calendar quarters')).toBeVisible();
+  await cadence.getByRole('button', { name: 'Change planning cadence' }).click();
+  await expect(pane(page, 'Plan')).toBeVisible();
+  await page.getByRole('button', { name: phone ? 'Back to More' : 'Back to Settings' }).click();
+  await expect(pane(page, 'Settings')).toBeVisible();
   expect(errors).toEqual([]);
 });
 

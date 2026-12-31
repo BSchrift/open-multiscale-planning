@@ -49,7 +49,7 @@ const wordsLeft = async (context: BrowserContext, baseURL: string) => {
   return WORDS.filter((word) => all.includes(word));
 };
 
-test('everything synced: it signs out without asking, and nothing of the plan is left in the browser, nor comes back', async ({ page, context, baseURL }) => {
+test('everything synced: it signs out without asking, and nothing of the plan is left in the browser', async ({ page, context, baseURL }) => {
   const api = await start(page, context, baseURL!);
   // The search below does find what the browser keeps.
   expect(await wordsLeft(context, baseURL!)).toEqual(WORDS);
@@ -65,7 +65,21 @@ test('everything synced: it signs out without asking, and nothing of the plan is
   expect(new URL(page.url()).pathname).toBe('/');
   await expect(page.getByRole('button')).toHaveText(['Sign in']);
   await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.close();
+  expect(await wordsLeft(context, baseURL!)).toEqual([]);
 
+  // Whoever opens the app there next finds the same.
+  await watchFor(context, WORDS);
+  const next = await context.newPage();
+  await next.goto('/');
+  await expect(signedOut(next)).toBeVisible();
+  expect(await shown(next)).toBeNull();
+});
+
+test("signed out, nothing of the plan comes back on a reload, on Back or at the app's own address", async ({ page, context, baseURL }) => {
+  await start(page, context, baseURL!);
+  await signOut(page);
+  await expect(signedOut(page)).toBeVisible();
   await watchFor(context, WORDS);
   await page.reload();
   await expect(signedOut(page)).toBeVisible();
@@ -76,12 +90,6 @@ test('everything synced: it signs out without asking, and nothing of the plan is
   expect(await shown(page)).toBeNull();
   await page.close();
   expect(await wordsLeft(context, baseURL!)).toEqual([]);
-
-  // Whoever opens the app there next finds the same.
-  const next = await context.newPage();
-  await next.goto('/');
-  await expect(signedOut(next)).toBeVisible();
-  expect(await shown(next)).toBeNull();
 });
 
 test('offline with changes that have not synced: it asks, Cancel loses nothing, and going ahead erases without loading a page', async ({ page, context, baseURL }) => {

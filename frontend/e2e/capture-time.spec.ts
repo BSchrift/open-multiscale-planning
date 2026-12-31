@@ -100,7 +100,7 @@ async function shoot(page: Page, info: TestInfo, state: string) {
   await page.emulateMedia({ colorScheme: 'light' });
 }
 
-test('opens with no day and no time: Add day shows Day, Add time Starts at, a clash warns with Next free time, and Save places the block with Undo', async ({ page }, info) => {
+test('opens with no day and no time: Add day shows Day, and Add time Starts at and Ends at, which set the estimate', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   await open(page, phone);
   await capture(page, phone);
@@ -155,9 +155,14 @@ test('opens with no day and no time: Add day shows Day, Add time Starts at, a cl
   await expect(sheet(page).getByText('Tomorrow, 9am to 10am', { exact: true })).toBeVisible();
   await set(ends(page), '09:30');
   await expect(slider).toHaveAttribute('aria-valuetext', '30m');
+});
 
-  await set(day(page), '2026-12-01');
-  await set(starts(page), '14:00');
+test('a clash warns with Next free time, and Save places the block over it with Undo', async ({ page }, info) => {
+  const phone = info.project.name === 'phone';
+  await open(page, phone);
+  await capture(page, phone);
+  await name(page).fill('Call the bank');
+  await dayAndTime(page, '2026-12-01', '14:00');
   await expect(sheet(page).getByText('Overlaps Team sync by 30m.', { exact: true })).toBeVisible();
   const nextFree = sheet(page).getByRole('button', { name: 'Next free time, 3pm' });
   await expect(nextFree).toBeVisible();

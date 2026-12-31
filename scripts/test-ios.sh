@@ -96,6 +96,18 @@ port="$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0))
 python3 -m http.server "$port" --bind 127.0.0.1 --directory "$work" >/dev/null 2>&1 &
 server=$!
 
+# What the Simulator, then the Mac, said of starting processes in the last minutes given, for a page that never came. The
+# Simulator now and then holds every process it starts, the app's or WebKit's, and what it waits for isn't known: of 150
+# runs in December, 4 held the app's first launch past 120 s and one a test's. Only the systems' own words, and nothing of
+# the app's or the page's, since a run against a deployment has a public log.
+held() {
+  local said='process IN {"launchd_sim", "xpcproxy_sim", "xpcproxy", "runningboardd", "syspolicyd"} AND (process == "syspolicyd" OR eventMessage CONTAINS "WebKit" OR eventMessage CONTAINS "multiscale")'
+  echo "What the Simulator said of starting processes:"
+  xcrun simctl spawn "$device" log show --last "$1m" --style compact --predicate "$said" 2>&1 | cut -c1-240 | tail -n 100 || true
+  echo "What the Mac said of starting processes:"
+  /usr/bin/log show --last "$1m" --style compact --predicate "$said" 2>&1 | cut -c1-240 | tail -n 100 || true
+}
+
 # From a result bundle, the tests that failed and why: in the log, and in CI's job summary.
 report() {
   # The tests pass or fail by xcodebuild's result, so a bundle that can't be read only says so.
@@ -184,9 +196,9 @@ for extensions in $runs; do
   if grep -q 'native-checks ready' "$work/warmup.log"; then
     echo "The app's test page was ready $((SECONDS - started)) s after its first launch"
   else
-    # About one CI run in six, for a reason not yet known: the end of what the app logged is the place to look.
     echo "The app's test page wasn't ready 120 s after its first launch. The end of its log:"
     tail -n 40 "$work/warmup.log"
+    held 4
   fi
   xcrun simctl terminate "$device" "$bundle" 2>/dev/null || true
   kill "$warmup" 2>/dev/null || true
@@ -210,6 +222,8 @@ for extensions in $runs; do
     if [ "$status" = 0 ] || [ "$attempt" = 2 ] || ! grep -q 'never finished bootstrapping' "$work/test.log"; then break; fi
     echo "The test runner never started, so the run goes again"
   done
+  # With no bundle kept, this is all a failed launch leaves. A bundle has a recording and the Simulator's log.
+  [ -n "$bundle" ] || ! grep -q 'never loaded its page' "$work/test.log" || held 10
   [ -z "$bundle" ] || report "$bundle" "$extensions"
   [ "$status" = 0 ] || exit "$status"
 

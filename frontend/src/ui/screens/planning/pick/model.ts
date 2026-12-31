@@ -411,7 +411,7 @@ export function pickModel(d: PlanningData, m: WeekModel, clock: Clock, tags: Tag
   const laterOneOffs = inPlace(oneOffShown.filter((c) => parked(c.task)).map((c) => task(c, null)), m.oneOffs);
   const oneOffGroups: OneOffGroup[] = [
     { key: 'week', head: 'This week', rows: oneOffParts[0]! },
-    { key: 'later', head: later ? 'Not picked' : 'Later or no date', rows: notPicked },
+    { key: 'later', head: later ? 'Not due this week' : 'Later or no date', rows: notPicked },
     { key: LATER_GROUP, head: 'Later', rows: laterOneOffs, later: true, ...counted(laterOneOffs) },
   ].filter((g) => g.rows.length);
   const oneOffRows = oneOffGroups.flatMap((g) => g.rows);

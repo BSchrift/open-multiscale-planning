@@ -64,10 +64,14 @@
   padding: var(--space-2) 0;
 }
 
+/* A little wider than what it holds, each side, which its mark reaches into, and the wash under the pointer. */
 [data-layout] .lktoggle {
-  width: 100%;
+  width: calc(100% + 2 * var(--space-2));
   min-height: var(--tap);
+  margin-inline: calc(-1 * var(--space-2));
+  padding-inline: var(--space-2);
   border: 0;
+  border-radius: var(--radius-block);
   background: transparent;
   color: inherit;
   text-align: left;

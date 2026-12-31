@@ -106,14 +106,14 @@ export const misfits = (page: Page) =>
       if (room < parseFloat(style(e).fontSize)) found.add(`the bullet of “${e.textContent!.trim().slice(0, 30)}” has ${Math.round(room)}px`);
     }
     // A short word, such as Filter or Until, split over two lines: what it's in is squeezed. A word longer than half the
-    // screen may have no line it fits.
+    // screen may have no line it fits, but in a sheet's heading, whose words shrink to fit.
     for (const w of words) {
       for (const m of w.node.textContent!.matchAll(/\S+/g)) {
         const range = document.createRange();
         range.setStart(w.node, m.index);
         range.setEnd(w.node, m.index + m[0].length);
         const parts = [...range.getClientRects()].filter((r) => r.width > 1);
-        if (new Set(parts.map((r) => Math.round(r.top))).size > 1 && parts.reduce((sum, r) => sum + r.width, 0) < innerWidth / 2) found.add(`“${m[0]}” is split in ${name(w.of)}`);
+        if (new Set(parts.map((r) => Math.round(r.top))).size > 1 && (parts.reduce((sum, r) => sum + r.width, 0) < innerWidth / 2 || (top !== document.body && w.of.closest('h1, h2, h3, h4')))) found.add(`“${m[0]}” is split in ${name(w.of)}`);
       }
     }
     const past = (r: DOMRect) => r.left < -1 || r.right > innerWidth + 1;

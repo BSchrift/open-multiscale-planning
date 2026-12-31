@@ -37,7 +37,8 @@ export function useLargeText(): boolean {
 const watchers = new Set<() => void>();
 let probe: { el: HTMLElement; sized: ResizeObserver | null } | null = null;
 
-function watchTextSize(check: () => void): () => void {
+/** Calls it as the text changes size. Returns what stops it. */
+export function watchTextSize(check: () => void): () => void {
   watchers.add(check);
   if (!probe) {
     const el = document.createElement('i');

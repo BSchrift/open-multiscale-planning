@@ -1224,6 +1224,18 @@ input[type='range']:not(.hourtrack input)::-moz-range-track {
   hyphens: auto;
 }
 
+/* A heading in a sheet is drawn small enough for its longest word instead (wholeWords.ts), and breaks one only when that
+   would be too small to read. */
+[data-text='large']:where([data-layout='phone']) .sheet :is(h2, h3, h4) {
+  hyphens: auto;
+}
+
+[data-whole],
+[data-whole] * {
+  overflow-wrap: normal !important;
+  hyphens: none !important;
+}
+
 [data-text='large']:where([data-layout='phone']) .between:not(:has(> :nth-child(3))) {
   flex-wrap: wrap;
 }

@@ -879,6 +879,46 @@ describe('Sheet', () => {
     );
   }
 
+  it("at the phone's largest text draws a heading just small enough for its longest word, and one too long for that at half its size, broken", async () => {
+    const style = document.head.appendChild(document.createElement('style'));
+    style.textContent = '[data-layout] { font-size: 53px; } h2 { font-size: 53px; line-height: 75px; }';
+    // A letter is half as wide as it's tall, in the 248px beside the ×.
+    const longest = (el: Element) => Math.max(...el.textContent!.split(' ').map((word) => word.length));
+    vi.spyOn(Element.prototype, 'clientWidth', 'get').mockImplementation(function (this: Element) {
+      return this.matches('h2') ? 248 : 0;
+    });
+    vi.spyOn(Element.prototype, 'scrollWidth', 'get').mockImplementation(function (this: Element) {
+      return this.matches('h2') ? Math.max(248, (longest(this) * parseFloat(getComputedStyle(this).fontSize)) / 2) : 0;
+    });
+    let rename: (label: string) => void = () => undefined;
+    function Named() {
+      const [label, setLabel] = useState('Plan today');
+      rename = setLabel;
+      return (
+        <Sheet label={label} onClose={() => undefined}>
+          {null}
+        </Sheet>
+      );
+    }
+    const root = document.body.appendChild(document.createElement('div'));
+    root.dataset.layout = 'phone';
+    await inApp(<Named />, 'phone');
+    const heading = () => screen.getByRole('heading', { level: 2 });
+    expect(heading().style.fontSize).toBe('');
+    act(() => rename('Unscheduled'));
+    await waitFor(() => expect(parseFloat(heading().style.fontSize)).toBeCloseTo(248 / 5.5, 0));
+    expect(parseFloat(heading().style.fontSize)).toBeLessThanOrEqual(248 / 5.5);
+    expect(heading()).toHaveAttribute('data-whole');
+    act(() => rename('Donaudampfschifffahrtsgesellschaft'));
+    await waitFor(() => expect(heading().style.fontSize).toBe('26.5px'));
+    expect(heading()).not.toHaveAttribute('data-whole');
+    act(() => rename('Plan today'));
+    await waitFor(() => expect(heading().style.fontSize).toBe(''));
+    style.remove();
+    root.remove();
+    vi.restoreAllMocks();
+  });
+
   it.each(['desktop', 'phone'] as const)('is a labelled modal that traps focus and closes on Esc, on %s', async (layout) => {
     await inApp(<Host layout={layout} />, layout);
     const opener = screen.getByText('open');

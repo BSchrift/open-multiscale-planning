@@ -132,6 +132,8 @@ a word wider than its line breaks, a page's title with a hyphen, once it's a fif
 with its words, in a sheet too.
 `e2e/large-text-screens.spec.ts` looks at every page at the largest and at the usual size, on a 390pt and a 320pt phone,
 and at every sheet and popup on the narrower.
+A heading in a sheet never breaks inside a word there: one whose longest word doesn't fit beside the × is drawn just
+small enough that it does (`wholeWords.ts`), down to half its size.
 
 A computer has a **Text size** of its own in Settings: Default, Large (Body 19) and Larger (Body 23), kept on the device
 and marked on the root as `data-textsize` before the first paint. `--text` is how many times the usual size words then

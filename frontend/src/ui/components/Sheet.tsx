@@ -11,6 +11,7 @@ import { dragToClose } from './dragToClose';
 import { Button } from './ds/Button';
 import { asksFirst } from './editors/useLeave';
 import { useDialogFocus } from './useDialogFocus';
+import { useWholeWords } from './wholeWords';
 
 export interface Heading {
   title: ReactNode;
@@ -62,6 +63,7 @@ export function Sheet(props: Partial<Heading> & {
     if (!asksFirst(ref.current)) props.onClose();
   };
   const ref = useDialogFocus<HTMLDivElement>(props.onEscape ?? leave);
+  useWholeWords(ref, phone);
   const shown = useContext(PaneShown);
   const flow = useContext(FlowFrame);
   const inPopup = useContext(InPopup);

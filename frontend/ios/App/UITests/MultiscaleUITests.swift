@@ -228,6 +228,14 @@ extension XCUIApplication {
         element.tap()
     }
 
+    /// Goes to the Home Screen, and waits for the app to have left. Brought back within that half second it may never have
+    /// left, and then nothing runs that the app runs as it comes back.
+    func leaveForHome(file: StaticString = #filePath, line: UInt = #line) {
+        XCUIDevice.shared.press(.home)
+        let left = NSPredicate { _, _ in self.state != .runningForeground }
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: left, object: nil)], timeout: patience), .completed, "the app never left the screen", file: file, line: line)
+    }
+
     /// Launches, then waits for the web view to load its page before anything reads the page. Reading a web view whose
     /// WebKit processes the Simulator is still holding fails the test at once ("Timed out while evaluating UI query"),
     /// however long the wait around it allows, so the wait is for the app's own word instead.

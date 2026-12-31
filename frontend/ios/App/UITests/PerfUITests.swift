@@ -81,7 +81,7 @@ final class PerfUITests: XCTestCase {
         }
         app.tapWeb("Exit")
         for _ in 0..<5 {
-            XCUIDevice.shared.press(.home)
+            app.leaveForHome()
             app.activate()
             exists(app.webButton("Today"))
         }
@@ -105,7 +105,7 @@ final class PerfUITests: XCTestCase {
         for _ in 0..<slower {
             control.tapWeb("Cancel")
             XCTAssertTrue(control.captureField.waitForNonExistence(timeout: patience), "Capture is still open")
-            XCUIDevice.shared.press(.home)
+            control.leaveForHome()
             timed("capture.control") { control.activate() }
             exists(control.captureField)
         }
@@ -124,7 +124,7 @@ final class PerfUITests: XCTestCase {
     private func timed(_ kpi: String, file: StaticString = #filePath, line: UInt = #line, by action: () -> Void) {
         let measure = XCTDarwinNotificationExpectation(notificationName: measured + kpi)
         action()
-        XCTAssertEqual(XCTWaiter.wait(for: [measure], timeout: patience), .completed, "\(kpi) was never measured", file: file, line: line)
+        XCTAssertEqual(XCTWaiter.wait(for: [measure], timeout: patience), .completed, "\(kpi) was never measured; the app's state is \(XCUIApplication().state.rawValue) (4 is in front)", file: file, line: line)
     }
 
     /// Launches the test page, which hands back what the app has kept since it was last told to keep measures.
@@ -176,7 +176,7 @@ final class PerfUITests: XCTestCase {
         exists(app.webButton("Sync now"))
         app.show(tab: "Today")
         // Away and back, so the busy minute starts from the app's mark for coming back.
-        XCUIDevice.shared.press(.home)
+        app.leaveForHome()
         app.activate()
         exists(app.webButton("Today"))
 

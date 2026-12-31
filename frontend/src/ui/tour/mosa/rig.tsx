@@ -34,19 +34,42 @@ const joined = (parts: readonly string[], colour = 'fur') => (
   </>
 );
 
-/** A paw, along the sole from the wrist and up out of it: hanging from the leg or held in line with it, and flat on the ground under it. */
-const HELD: readonly Point[] = [[2.4, 4.7], [5.6, 5.6], [9, 4.2], [10.8, 0.2], [9.4, -4], [5.4, -5.8], [1.6, -5.2]];
-const FLAT: readonly Point[] = [[4.6, 2.6], [6.4, 0.6], [9, -0.8], [10.4, -3.4], [9, -5.6], [3, -5.7], [-3, -5.5]];
-const TOES: readonly (readonly [Point, Point, Point, Point])[] = [
-  [[6.6, 1.8], [10, 1.6, 0.6], [7.6, -1.6], [7.9, -5, 0.6]],
-  [[6.4, -1.8], [9.6, -2, 0.6], [4.4, -1.6], [4.4, -5, 0.6]],
-];
+/**
+ * A paw, along the sole from the wrist and up out of it: hanging from the leg or held in line with it, and flat on the
+ * ground under it. Then the lines between its toes, in both.
+ */
+interface Paw {
+  held: readonly Point[];
+  flat: readonly Point[];
+  toes: readonly (readonly [Point, Point, Point, Point])[];
+}
+/**
+ * Hers in front are mittens: she has a toe more than most, a round one on the inside with a deep cleft by it, and room for
+ * it. It's all on that side, so her palm is where any cat's is, and is on what she puts it on, not in it.
+ */
+const MITTEN: Paw = {
+  held: [[2.4, 5.8], [4, 8], [6.4, 8.7], [8.8, 7.6], [9, 5.4], [11.6, 4.4], [13, 0.6], [11.4, -4], [6.4, -6], [2, -5.6]],
+  flat: [[5.4, 4.4], [8.4, 3.6], [11.4, 1.2], [12.8, -2.4], [11.8, -5.5], [9.4, -4.9], [7.4, -5.8], [2.4, -5.8], [-1.4, -5.8], [-4.6, -5]],
+  toes: [
+    [[5.4, 4.3], [8.9, 5.4, 0.8], [8.5, -0.2], [9.4, -5, 0.8]],
+    [[8.4, 1.8], [12, 1.7, 0.6], [5.6, -1.2], [5.8, -5.1, 0.6]],
+    [[8.2, -1.7], [11.6, -1.9, 0.6], [2.2, -1.4], [2.2, -5.1, 0.6]],
+  ],
+};
+const BEHIND: Paw = {
+  held: [[2.4, 4.9], [5.8, 6.6], [9.6, 5], [11.6, 0.4], [10, -4.1], [5.6, -5.8], [1.6, -5.2]],
+  flat: [[4.7, 3.1], [7, 1.3], [9.8, -0.4], [11.3, -3.2], [9.8, -5.6], [3, -5.8], [-3.2, -5.5]],
+  toes: [
+    [[6.9, 1.9], [10.6, 1.8, 0.6], [8.2, -1.5], [8.5, -5, 0.6]],
+    [[6.7, -2], [10.2, -2.2, 0.6], [4.8, -1.5], [4.8, -5, 0.6]],
+  ],
+};
 /** How flat a paw is, from how far it's bent back from the leg: 0 to 1. */
 const flat = (bend: number) => Math.min(Math.max(bend / 72, 0), 1);
 const blend = (a: Point, b: Point, u: number): Point => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, b[2]];
 
 /** A leg's outline: down the front of it, round the paw, and up the back. The radius of each bone's middle is between those of its joints. */
-function outline({ joints, ways }: Limb, radii: readonly number[], mids: readonly number[]): { points: Point[]; /** Where the points at its elbow or its knee are, in front and behind. */ bend: V } {
+function outline({ joints, ways }: Limb, paw: Paw, radii: readonly number[], mids: readonly number[]): { points: Point[]; /** Where the points at its elbow or its knee are, in front and behind. */ bend: V } {
   const last = joints.length - 1;
   const bends: number[] = [];
   const side = (s: 1 | -1): Point[] => {
@@ -73,18 +96,21 @@ function outline({ joints, ways }: Limb, radii: readonly number[], mids: readonl
     }
     return points;
   };
-  const points = [...side(1), ...pawOf({ joints, ways }), ...side(-1).reverse()];
+  const points = [...side(1), ...pawOf({ joints, ways }, paw), ...side(-1).reverse()];
   return { points, bend: [bends[0]!, points.length - 1 - bends[1]!] };
 }
-const pawOf = ({ joints, ways }: Pick<Limb, 'joints' | 'ways'>): Point[] => {
+const pawOf = ({ joints, ways }: Pick<Limb, 'joints' | 'ways'>, paw: Paw): Point[] => {
   const u = flat(ways.at(-1)! - ways.at(-2)!);
-  return placed(HELD.map((p, i) => blend(p, FLAT[i]!, u)), joints.at(-1)!, ways.at(-1)!);
+  return placed(paw.held.map((p, i) => blend(p, paw.flat[i]!, u)), joints.at(-1)!, ways.at(-1)!);
 };
-/** Round a paw and the line round it. */
+/** Just a front paw and the line round it, and nothing of her arm, which can be folded back behind it. */
 const about = (limb: Limb) => {
-  const paw = pawOf(limb);
-  const [cx, cy] = [0, 1].map((k) => paw.reduce((sum, p) => sum + p[k as 0 | 1], 0) / paw.length) as [number, number];
-  return shape(paw.map(([x, y]): Point => [cx + (x - cx) * 1.5, cy + (y - cy) * 1.5]));
+  const paw = pawOf(limb, MITTEN);
+  return shape(paw.map(([x, y], i): Point => {
+    const [[ax, ay], [bx, by]] = [paw[Math.max(i - 1, 0)]!, paw[Math.min(i + 1, paw.length - 1)]!];
+    const long = Math.hypot(bx - ax, by - ay);
+    return [x + ((ay - by) / long) * OUT * 1.1, y + ((bx - ax) / long) * OUT * 1.1];
+  }));
 };
 
 const FRONT = [[8.6, 6.2, 4.7], [7.8, 5.4]] as const;
@@ -95,7 +121,8 @@ function Leg({ limb, hind, far, body, id }: { limb: Limb; hind?: boolean; far?: 
   const { joints, ways } = limb;
   const last = joints.length - 1;
   const [radii, mids] = hind ? HIND : FRONT;
-  const { points, bend } = outline(limb, radii, mids);
+  const paw = hind ? BEHIND : MITTEN;
+  const { points, bend } = outline(limb, paw, radii, mids);
   const all = far || body ? shape([...points, plus(joints[0]!, to(ways[0]!, hind ? -9 : -6.5)) as Point]) : `${along(points, ...bend)}Z`;
   const u = flat(ways[last]! - ways[last - 1]!);
   const ankle = joints[last]!;
@@ -120,7 +147,7 @@ function Leg({ limb, hind, far, body, id }: { limb: Limb; hind?: boolean; far?: 
       )}
       {!far && patch && fill(shape(patch), 'ginger')}
       {!far && hind && fill(shape(placed([blend([-1, -4.6], [-1, -4.4], u), blend([4.4, -4.8], [-2.6, 0], u), blend([4, -2.4], [1.2, -0.4], u), blend([0, -2], [1.4, -4.4], u)], ankle, ways[last]!)), 'ink')}
-      {TOES.map(([a, b, c, d], i) => line(placed([blend(a, c, u), blend(b, d, u)], ankle, ways[last]!), 1.3, `${i}`))}
+      {paw.toes.map(([a, b, c, d], i) => line(placed([blend(a, c, u), blend(b, d, u)], ankle, ways[last]!), 1.3, `${i}`))}
     </g>
   );
 }

@@ -89,7 +89,7 @@ function her(t: number, start: All, beats: readonly Beat[], blinks: readonly num
 const LOOKS_UP: All = { ...SIT, neck: 96, reach: BONE.neck, look: [-0.3, -1], pupil: 1.2, ears: [-4, -4] };
 const REARED: Partial<All> = { x: 16, y: -26.4, hips: 73, chest: 63 };
 const TUCKED = { near: [6, 104, 78], far: [36, 84, 44] } as const;
-const HITS: Partial<All> = { nearFront: [120, 168, 180], farFront: [46, 100, 62] };
+const HITS: Partial<All> = { nearFront: [117, 161, 176], farFront: [46, 100, 62] };
 const bat: readonly Beat[] = [
   [0.45, 0.6, { y: -16.4, hips: 41, pupil: 1.35 }],
   [0.62, 0.8, { nearFront: TUCKED.near, farFront: TUCKED.far }, 'in'],
@@ -211,8 +211,6 @@ const hook: readonly Beat[] = [
 ];
 
 // 6. Up over the side of the box in one spring, and down in it. Then she digs, and what's in it comes out behind her.
-/** The last sheet: she watches it down to the card, or it lands on her head. */
-export const LAST: { on: 'card' | 'head' } = { on: 'head' };
 export const IN = 5.85;
 const ROUND = 4.15;
 const NEAR_BOX = moved(LOW, 53);
@@ -279,17 +277,7 @@ const digs: readonly Beat[] = [
   [3.9, 4.8, { tail: IN_BOX.tail }],
   [3.58, 3.59, { nearHind: IN_BOX.nearHind, farHind: IN_BOX.farHind }],
   [3.42, 3.5, { nearFront: IN_BOX.nearFront, farFront: IN_BOX.farFront, lift: 1 }],
-];
-const watches: readonly Beat[] = [
-  ...digs,
-  [3.6, 3.74, { look: [0.6, -0.8], pupil: 1.35, ears: [-4, -8] }],
-  [3.8, 4.7, { look: [1, 0.2], tilt: 5 }],
-  [4.7, 5.2, { look: [1, 0.9], tilt: 8 }],
-  [5.4, 5.58, { look: IN_BOX.look, pupil: IN_BOX.pupil, ears: IN_BOX.ears, tilt: 0 }],
-];
-const wears: readonly Beat[] = [
-  ...digs,
-  // Quite still, but for her eyes.
+  // The last sheet has landed on her head. Quite still, but for her eyes.
   [3.66, 3.78, { look: [0, -1], pupil: 1.3 }],
   [4.3, 4.37, { ears: [-4, 30] }, 'out'],
   [4.37, 4.47, { ears: [-4, -4] }],
@@ -335,7 +323,7 @@ const knead: readonly Beat[] = [
 ];
 
 // 8. A wash. The paw's held still, and her head goes to it.
-const HOLDS: Partial<All> = { nearFront: [-14, 112, 108] };
+const HOLDS: Partial<All> = { nearFront: [-14, 102, 100] };
 const licks = (at: number, n: number): Beat[] =>
   Array.from({ length: n }, (_, i): Beat[] => [
     [at + i * 0.54, at + i * 0.54 + 0.2, { neck: 28, tilt: 6, tongue: 1 }],
@@ -388,7 +376,7 @@ const stretches: readonly Beat[] = [
 
 // 11. On her back, a block of time held to her chest, and her back feet at it.
 const CEILING = 37;
-const ROLLED: All = { x: 26, y: -19, hips: -2, chest: 2, neck: -10, tilt: -56, nearFront: [-34, 22, 70], farFront: [-16, 26, 70], nearHind: [62, -30, 40, 70], farHind: [54, -36, 34, 66], tail: [2, -1, -2], look: [0.5, -0.5], pupil: 1.35 };
+const ROLLED: All = { x: 26, y: -19, hips: -2, chest: 2, neck: -10, tilt: -56, nearFront: [-36, 14, 66], farFront: [-18, 19, 66], nearHind: [62, -30, 40, 70], farHind: [54, -36, 34, 66], tail: [2, -1, -2], look: [0.5, -0.5], pupil: 1.35 };
 const kicks = (n: number): Beat[] => [
   [0.6 + n * 0.24, 0.7 + n * 0.24, { nearHind: [50, -14, 44, 72], farHind: [42, -20, 38, 68] }, 'out'],
   [0.72 + n * 0.24, 0.84 + n * 0.24, { nearHind: ROLLED.nearHind, farHind: ROLLED.farHind }],
@@ -506,7 +494,7 @@ export const MOVES = {
     high: 107,
     base: [-90, 78],
     points: -44,
-    her: (t) => (t < IN ? her(t, NEAR_BOX, LAST.on === 'head' ? wears : watches) : her((t - IN) % ROUND, IN_BOX, inBox, [1.1])),
+    her: (t) => (t < IN ? her(t, NEAR_BOX, digs) : her((t - IN) % ROUND, IN_BOX, inBox, [1.1])),
     among: (cat, t, id) => <InBox t={t} id={id} cat={cat} />,
   },
   knead: { name: 'Kneads, then lies down', job: 'Nothing to do here', where: 'on', seconds: SLOW, begin: 1.88, done: 6.3, still: 7, all: [-58, 90], base: [-46, 43], her: (t) => her(t, KNEADS, knead) },
@@ -548,7 +536,8 @@ const SHEETS: readonly Sheet[] = [
   { at: 2.11, top: [34, -70], lands: 58, falls: 0.62, turns: 220, slips: 5 },
   { at: 2.68, top: [46, -84], lands: 84, falls: 0.9, turns: 330, slips: 8 },
 ];
-const LASTS: Record<typeof LAST.on, Sheet> = { card: { at: 3.1, top: [42, -88], lands: 58, falls: 1.86, turns: -260, slips: 12 }, head: { at: 4.74, top: [14, -91], lands: 48, falls: 0.56, turns: 200, slips: 6 } };
+/** The one on her head, as she shakes it off. */
+const SHAKEN: Sheet = { at: 4.74, top: [14, -91], lands: 48, falls: 0.56, turns: 200, slips: 6 };
 
 /** One sheet, face on or edge on, with a line or two on it. */
 const Paper = ({ x, y, turn, face, ticked }: { x: number; y: number; turn: number; face: number; ticked?: boolean | undefined }) => (
@@ -579,8 +568,8 @@ function Flying({ t, at, top, lands, falls, turns, slips, ticked, from = [-28, -
 }
 /** On her head as she comes up, till she shakes it off. */
 function Worn({ t }: { t: number }) {
-  if (t < 3.28 || t >= LASTS.head.at) return null;
-  const now = her(t, NEAR_BOX, wears);
+  if (t < 3.28 || t >= SHAKEN.at) return null;
+  const now = her(t, NEAR_BOX, digs);
   const [x, y] = bones(now).head;
   const [dx, dy] = to(180 + now.tilt, 19);
   // Her ear nudges it.
@@ -603,7 +592,6 @@ function InBox({ t, id, cat }: { t: number; id: string; cat: ReactNode }) {
   const jolt = shakes + swing(t, 0.97, 2.2, 3.2, 6) + (t > IN ? swing(round, 2.24, 0.8, 3.2, 6) + swing(round, 3.5, 0.6, 3.2, 6) : 0);
   const flap = swing(t, 0.97, 17, 4.4, 8);
   const line = { stroke: 'var(--m-line)', strokeWidth: 2.2, strokeLinejoin: 'round' } as const;
-  const last = LASTS[LAST.on];
   return (
     <g>
       <g transform={`rotate(${jolt} -44 0)`} {...line}>
@@ -614,7 +602,7 @@ function InBox({ t, id, cat }: { t: number; id: string; cat: ReactNode }) {
         <path d={`M-2 ${RIM}L-5 ${RIM - 4}L14 ${RIM - 13}L22 ${RIM - 4}Z`} fill="var(--p-box-in)" transform={`rotate(${-flap} -3 ${RIM - 2})`} />
       </g>
       {/* Out from behind her, over the back flap, and down behind the box. */}
-      {[...SHEETS, ...(LAST.on === 'card' ? [last] : [])].map((sheet) => (
+      {SHEETS.map((sheet) => (
         <Flying key={sheet.at} t={t} {...sheet} />
       ))}
       {/* Once she's over its side, what's below its edge is between its walls. */}
@@ -624,7 +612,7 @@ function InBox({ t, id, cat }: { t: number; id: string; cat: ReactNode }) {
       {inside && (
         <g clipPath={`url(#${id}-in)`}>
           {cat}
-          {LAST.on === 'head' && <Worn t={t} />}
+          <Worn t={t} />
         </g>
       )}
       <g transform={`rotate(${jolt} -44 0)`}>
@@ -642,7 +630,7 @@ function InBox({ t, id, cat }: { t: number; id: string; cat: ReactNode }) {
         </g>
       </g>
       {!inside && cat}
-      {LAST.on === 'head' && <Flying t={t} {...last} from={[-46, -94]} />}
+      <Flying t={t} {...SHAKEN} from={[-46, -94]} />
     </g>
   );
 }

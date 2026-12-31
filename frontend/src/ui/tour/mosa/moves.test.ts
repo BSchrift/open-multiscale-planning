@@ -1,8 +1,9 @@
 // Every frame of every move, at 60 a second: she's bones, and they behave as a cat's do.
-import { Children, isValidElement } from 'react';
+import { Children, createElement, isValidElement } from 'react';
 import type { ReactElement, ReactNode } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { LAST, MOVES, scene } from './moves';
+import { MOVES, scene } from './moves';
 import type { Move } from './moves';
 import { Cat, skeleton } from './rig';
 import type { CatProps } from './rig';
@@ -27,13 +28,14 @@ const LEGS = ['nearFront', 'farFront', 'nearHind', 'farHind'] as const;
 const FOLDS = { elbow: [6, 140], wrist: [-122, 98], knee: [-141, -3], hock: [3, 162] } as const;
 const folds = (leg: string, { ways }: Limb) => (leg.endsWith('Front') ? { elbow: ways[1]! - ways[0]!, wrist: ways[2]! - ways[1]! } : { knee: ways[1]! - ways[0]!, hock: ways[2]! - ways[1]! });
 const FPS = 60;
+/** The points each of her legs is drawn through. */
+const outlines = (her: CatProps): Partial<Record<(typeof LEGS)[number], V[]>> =>
+  Object.fromEntries([...renderToStaticMarkup(createElement('svg', null, createElement(Cat, her))).matchAll(/data-limb="(\w+)"><path d="([^"]+)"/g)].map(([, leg, d]) => [leg, d!.split('C').map((s) => s.trim().split(' ').slice(-2).map((v) => parseFloat(v.replace(/[MZ]/g, ''))) as unknown as V)]));
 
-const BOTH: [string, Move, typeof LAST.on][] = [...Object.entries<Move>(MOVES).map(([name, move]): [string, Move, typeof LAST.on] => [name, move, 'card']), ['box, with the last sheet on her head', MOVES.box, 'head']];
-describe.each(BOTH)('%s', (_, move, on) => {
-  LAST.on = on;
+describe.each(Object.entries<Move>(MOVES))('%s', (_, move) => {
   const frames = Array.from({ length: Math.round(move.seconds * FPS) }, (_, i) => {
     const her = herIn(scene(move, i / FPS, 'x'))!;
-    return { t: i / FPS, behind: her.behind, onBack: her.onBack, ...skeleton(her) };
+    return { t: i / FPS, behind: her.behind, onBack: her.onBack, drawn: outlines(her), ...skeleton(her) };
   });
   const each = (f: (leg: (typeof LEGS)[number], now: (typeof frames)[number], before: (typeof frames)[number] | undefined) => string | false) =>
     frames.flatMap((now, i) => LEGS.flatMap((leg) => f(leg, now, frames[i - 1]) || [])).slice(0, 5);
@@ -48,6 +50,18 @@ describe.each(BOTH)('%s', (_, move, on) => {
   it('puts a paw only where its leg reaches, and keeps it there while it is down', () => {
     expect(each((leg, now) => now[leg].down && now[leg].short > 0.3 && `${now.t} ${leg} ${now[leg].short}`)).toEqual([]);
     expect(each((leg, now, before) => !!before && now[leg].down && before[leg].down && far(toes(now[leg]), toes(before[leg])) > 0.05 && `${now.t} ${leg}`)).toEqual([]);
+  });
+  it('puts a paw on what it is on, and not in it', () => {
+    // The lowest of its outline, under where its toes meet the ground: half the line round it, or a little more in the box, out of sight.
+    const most = move === MOVES.box ? 1.7 : 1.1;
+    const sinks = frames.flatMap((now) =>
+      LEGS.flatMap((leg) => {
+        if (!now[leg].down || now.behind || now.onBack) return [];
+        const deep = Math.max(...(now.drawn[leg] ?? []).map(([, y]) => y)) - toes(now[leg])[1];
+        return deep > most ? `${now.t} ${leg} ${deep.toFixed(2)}` : [];
+      }),
+    );
+    expect(sinks.slice(0, 5)).toEqual([]);
   });
   it('keeps her legs above the ground', () => {
     expect(each((leg, now) => !now.behind && !now.onBack && now[leg].joints.some(([, y]) => y > -3) && `${now.t} ${leg}`)).toEqual([]);

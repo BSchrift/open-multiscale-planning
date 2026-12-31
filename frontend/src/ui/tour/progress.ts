@@ -1,9 +1,8 @@
-// What this device remembers of each tutorial, on its own, so skipping one never skips another. It's in the first load, to
-// say whether the tour is needed at all, so it knows the tutorials only by name.
+// What this device remembers of each tutorial, on its own, so skipping one never skips another.
 // shortcut: on this device only, so one begun here doesn't go on on another; keep it in the settings record, which syncs, if
 // somebody misses the rest there.
 
-import { useEffect, useSyncExternalStore } from 'react';
+import { tourIs } from './needed';
 
 const IDS = ['first-week', 'around', 'first-stretch'] as const;
 type Id = (typeof IDS)[number];
@@ -19,8 +18,6 @@ export interface Progress {
 }
 
 const KEY = 'multiscale.tour.';
-const listeners = new Set<() => void>();
-const tell = () => listeners.forEach((listener) => listener());
 /** What storage wouldn't take, as with none left or in a private window: kept for the session, or each step would come again. */
 const unsaved = new Map<string, string>();
 
@@ -85,28 +82,16 @@ export function showAgain(tour: { id: Id; pages: readonly { id: string; setup?: 
   write(tour.id, { pages: tour.pages.filter((p) => p.setup).map((p) => p.id), asked: true });
 }
 
-/** A step is over the page now. */
-let over = false;
-
 /** Any of them has something to show yet, once setup has begun the first, or one is asked for. */
 const wanted = () => IDS.some((id) => progressOf(id).asked && !progressOf(id).over) || (begun('first-week') && IDS.some((id) => !progressOf(id).over));
 
-const subscribe = (listener: () => void) => {
-  listeners.add(listener);
-  return () => void listeners.delete(listener);
-};
-
-/** Whether the tour is needed, `setup` being where the first one begins. Its last step is still needed till it has gone. */
-export function useTourWanted(setup: boolean): boolean {
-  useEffect(() => {
-    if (!setup) setupPassed();
-  }, [setup]);
-  return useSyncExternalStore(subscribe, () => over || wanted()) || setup;
-}
-
-/** Whether a step is over the page, with everything under it out of sight and out of reach. */
-export const useTourOver = () => useSyncExternalStore(subscribe, () => over);
-export function setTourOver(on: boolean) {
-  over = on;
-  tell();
+/** Told to the app, which loads the tour by it (needed.ts). */
+function tell() {
+  try {
+    if (wanted()) localStorage.removeItem(`${KEY}over`);
+    else localStorage.setItem(`${KEY}over`, 'yes');
+  } catch {
+    unsaved.set('over', '');
+  }
+  tourIs({ needed: unsaved.size ? wanted() : undefined });
 }

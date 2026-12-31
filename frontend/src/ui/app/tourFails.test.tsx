@@ -22,7 +22,8 @@ afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
 });
-const kept = () => Object.entries(localStorage).filter(([key]) => key.startsWith('multiscale.tour.'));
+const kept = () => ['first-week', 'around', 'first-stretch'].map((id) => localStorage.getItem(`multiscale.tour.${id}`));
+const nothing = [null, null, null];
 
 // First, before the tour's code is here.
 it('offline, Settings says a tutorial can\'t be shown, and stays where it is with nothing changed', async () => {
@@ -33,7 +34,7 @@ it('offline, Settings says a tutorial can\'t be shown, and stays where it is wit
   await userEvent.click(again);
   expect(await screen.findByText("Couldn't show the tutorial. Check your connection.")).toBeVisible();
   expect(screen.getByRole('region', { name: 'Tutorials' })).toBeVisible();
-  expect(kept()).toEqual([]);
+  expect(kept()).toEqual(nothing);
 });
 
 it.each(['load', 'draw'])("setup is there when the tour can't %s, and so is the app after it", async (fails) => {
@@ -41,7 +42,7 @@ it.each(['load', 'draw'])("setup is there when the tour can't %s, and so is the 
   await renderApp({ firstRun: true });
   await waitFor(() => expect(logged).toHaveBeenCalledWith('Screen failed', expect.anything()));
   expect(screen.getByRole('heading', { name: 'Welcome' })).toBeVisible();
-  expect(kept()).toEqual([]);
+  expect(kept()).toEqual(nothing);
   for (const name of ['Next', 'Continue', 'Skip']) await userEvent.click(await screen.findByRole('button', { name }));
   expect(await screen.findByRole('navigation', { name: 'Main' })).toBeVisible();
 });

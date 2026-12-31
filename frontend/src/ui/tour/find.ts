@@ -3,7 +3,9 @@
 import type { Box } from './types';
 import type { View } from './place';
 
-const named = (name: string) => [...document.querySelectorAll<HTMLElement>(`[data-tour="${name}"]`)];
+/** The shell's own buttons, found by what they are: it's in the app's first load, which carries no names for the tour. */
+export const SHELL: Record<string, string> = { capture: '.fab, .side .capture:first-child', 'more-search': '.tabs > :last-child, .tabsearch, .side .capture + .capture' };
+const named = (name: string) => [...document.querySelectorAll<HTMLElement>(SHELL[name] ?? `[data-tour="${name}"]`)];
 
 /** Laid out and on a page that's showing: not in a hidden tab, nor a page on its way out. */
 function drawn(el: HTMLElement): boolean {

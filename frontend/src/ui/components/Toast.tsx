@@ -15,7 +15,7 @@ import { fadeAway } from '../app/motion';
 import { TOAST_UNDO_MS, undoMessage, useUndoHistory } from '../app/undoHistory';
 import type { UndoStep } from '../app/undoHistory';
 import { escFree, onLastEsc } from '../app/lastEsc';
-import { useTourOver } from '../tour/progress';
+import { useTour } from '../tour/needed';
 import { DoneCheck } from './ds/DoneCheck';
 
 const PLAIN_MS = 3500;
@@ -183,7 +183,7 @@ export function ToastProvider(props: { children: ReactNode }) {
   // Focus or the mouse on the toast holds it open, so Undo can't vanish while someone is reaching for it.
   const [held, setHeld] = useState({ focus: false, hover: false });
   // So does a tutorial's step, which is over it: it can't be read or reached till that's gone, so no press there is for it.
-  const hidden = useTourOver();
+  const hidden = useTour() === 'over';
   const counter = useRef(0);
   const cameFrom = useRef<HTMLElement | null>(null);
   const toastEl = useRef<HTMLDivElement>(null);

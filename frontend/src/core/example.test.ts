@@ -1,11 +1,11 @@
 import { expect, it } from 'vitest';
 import { fixedClock } from './clock';
 import type { Db } from './db';
-import { exampleProject, isExample, makeExample } from './example';
+import { exampleProject, isExample, makeExample, sparingExample, unmakeExample } from './example';
 import { applyPlanChange } from './plan';
-import type { PlanChange } from './plan';
 import { getRecord, listRecords, transact } from './records';
-import { checkUndo, recorded, sparingExample } from './undo';
+import type { Writer } from './records';
+import { checkUndo, recorded } from './undo';
 import type { Recorded } from './undo';
 import { openTestDb } from '../platform/node-sqlite';
 import { loadProcess } from '../ui/screens/process/data';
@@ -22,18 +22,17 @@ async function choose(db: Db, title: string): Promise<Recorded & { task: string;
     const example = await makeExample(w, plan);
     project = example.id;
     const { writes } = await applyPlanChange(w, { writes: [{ type: 'task', id: task, fields: { kind: 'project', project_id: project } }] });
-    return recorded(w.sql, { writes: [...writes, ...(example.made ? [{ type: 'project' as const, id: project, fields: { deleted_at: '2026-11-02T15:00:00Z' } }] : [])] });
+    return recorded(w.sql, { writes: [...writes, ...(example.made ? [unmakeExample(project, '2026-11-02T15:00:00Z')] : [])] });
   });
   return { ...change, task, project };
 }
-/** Undone on the card, and from the undo history once Process has closed. */
-const undone: Record<string, (db: Db, change: Recorded) => Promise<unknown>> = {
-  'on the card': (db, { reverse }) => transact(db, clock, async (w) => void (await applyPlanChange(w, await sparingExample(w.sql, reverse)))),
+/** Undone on the card, and from the undo history once Process has closed, which refuses a change it can't undo whole. */
+const undone: Record<string, (db: Db, change: Recorded) => Promise<boolean>> = {
+  'on the card': (db, { reverse }) => transact(db, clock, async (w) => !!(await applyPlanChange(w, await sparingExample(w.sql, reverse)))),
   'from the undo history': (db, { reverse, wrote }) =>
     transact(db, clock, async (w) => {
       const checked = await checkUndo(w, reverse, wrote, clock, clock.now());
-      expect(checked).toHaveProperty('writes');
-      await applyPlanChange(w, checked as PlanChange);
+      return typeof checked !== 'string' && !!(await applyPlanChange(w, checked));
     }),
 };
 const live = async (db: Db) => (await listRecords(db, 'project')).map((p) => p.title);
@@ -65,7 +64,7 @@ it.each(Object.keys(undone))('is made with what goes in it, and one Undo %s take
   // Nothing in it that nobody put there.
   for (const type of ['milestone', 'time_block', 'week_pick', 'objective'] as const) expect(await listRecords(db, type)).toEqual([]);
   expect(await offered(db)).toEqual([{ title: 'Example project', unmade: false }]);
-  await undone[how]!(db, first);
+  expect(await undone[how]!(db, first)).toBe(true);
   expect(await offered(db)).toEqual([{ title: 'Example project', unmade: true }]);
   expect(await getRecord(db, 'task', first.task)).toMatchObject({ kind: 'inbox' });
   await choose(db, 'Call the plumber');
@@ -82,23 +81,25 @@ it.each(Object.keys(undone))('uses one another device made, as it is by now, and
   const change = await choose(db, 'Choose a paint color');
   expect(change.project).toBe('example-from-the-phone');
   expect(await listRecords(db, 'project')).toMatchObject([{ title: 'Repaint the hall', start: '2026-10-01', end: '2027-01-31' }]);
-  await undone[how]!(db, change);
+  expect(await undone[how]!(db, change)).toBe(true);
   expect(await live(db)).toEqual(['Repaint the hall']);
   expect((await listRecords(db, 'task')).map((t) => [t.title, t.kind])).toEqual([['Buy brushes', 'project'], ['Choose a paint color', 'inbox']]);
 });
 
 it.each(Object.keys(undone))('is left by Undo %s where it holds anything else, or has been renamed', async (how) => {
-  const renamed = await openTestDb();
-  const first = await choose(renamed, 'Choose a paint color');
-  await transact(renamed, clock, async (w) => void (await w.set('project', first.project, { title: 'Paint the hall' })));
-  await undone[how]!(renamed, first);
-  expect(await live(renamed)).toEqual(['Paint the hall']);
-  for (const type of ['task', 'milestone'] as const) {
+  const after: Record<string, (w: Writer, id: string) => Promise<unknown>> = {
+    'Paint the hall': (w, id) => w.set('project', id, { title: 'Paint the hall' }),
+    'Example project': (w, project_id) => w.create('task', { kind: 'project', project_id, title: 'Buy brushes' }),
+    'Example project, with a milestone': (w, project_id) => w.create('milestone', { project_id, title: 'Hall done' }),
+  };
+  for (const [name, change] of Object.entries(after)) {
     const db = await openTestDb();
-    const change = await choose(db, 'Choose a paint color');
-    await transact(db, clock, async (w) => void (type === 'task' ? await w.create('task', { kind: 'project', project_id: change.project, title: 'Buy brushes' }) : await w.create('milestone', { project_id: change.project, title: 'Hall done' })));
-    await undone[how]!(db, change);
-    expect(await live(db)).toEqual(['Example project']);
-    expect(await getRecord(db, 'task', change.task)).toMatchObject({ kind: 'inbox' });
+    const made = await choose(db, 'Choose a paint color');
+    await transact(db, clock, async (w) => void (await change(w, made.project)));
+    const whole = await undone[how]!(db, made);
+    expect(await live(db)).toEqual([name.split(',')[0]]);
+    // On the card the task still goes back. Later it stays where it is, and the toast says why.
+    expect(whole).toBe(how === 'on the card');
+    expect((await getRecord(db, 'task', made.task))!.kind).toBe(whole ? 'inbox' : 'project');
   }
 });

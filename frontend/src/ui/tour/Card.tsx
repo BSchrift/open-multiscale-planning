@@ -1,6 +1,8 @@
 // What the tour says of a step, and its buttons. TourHost.tsx places it, names it, and gives it the keyboard and focus.
 
 import { useLayoutEffect, useRef } from 'react';
+import { useApp } from '../app/store';
+import { useWholeWords } from '../components/wholeWords';
 import { Button } from '../components/ds/Button';
 
 export interface CardProps {
@@ -19,6 +21,7 @@ export interface CardProps {
 
 export function Card({ title, body, titleId, bodyId, at, main, other }: CardProps) {
   const words = useRef<HTMLDivElement>(null);
+  useWholeWords(words, useApp().layout === 'phone');
   // A line over the buttons while there's more to scroll to, which nothing else would say where it's cut between lines.
   useLayoutEffect(() => {
     const el = words.current!;

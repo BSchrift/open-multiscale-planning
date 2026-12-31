@@ -656,10 +656,12 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
     if (!lift.click(e)) tap(i);
   };
 
+  // The tour comes to a day that's planned, not one whose week is being planned now.
+  const toured = cur?.task_kind === 'planning' ? undefined : 'today-day';
   const calendar = (
     <div
       className="daywrap"
-      data-tour="today-day"
+      data-tour={toured}
       {...(pd?.pinch ?? {
         onTouchStart: (e: TouchEvent) => {
           if (e.touches.length === 2) pinch.current = { gap: touchGap(e), ph: zoom };
@@ -986,7 +988,7 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
       </span>
     );
     return (
-      <div className={`tdlist${pd.big ? ' big' : ''}`} data-tour="today-day">
+      <div className={`tdlist${pd.big ? ' big' : ''}`} data-tour={toured}>
         <span id={`${helpId}-list`} hidden>
           {tapWords}
         </span>

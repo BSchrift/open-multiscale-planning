@@ -32,7 +32,7 @@ import { applyPlanChange, dueAfter, effectiveDue, msReached, sortedMilestones } 
 import type { PlanChange, RecordWrite, Stretch } from '../../../core/plan';
 import { inputNow, perf } from '../../../core/perf';
 import type { InboxRow } from '../../../core/queries';
-import { makeExample } from '../../../core/example';
+import { makeExample, sparingExample, unmakeExample } from '../../../core/example';
 import { reached } from '../../../core/reached';
 import { getRecord, setWeekPick, weekPickId } from '../../../core/records';
 import type { Writer } from '../../../core/records';
@@ -45,7 +45,7 @@ import type { MemoHome } from '../../../core/types';
 import { closeTask, makeHome, saveTask, undoHome } from '../../../core/tasks';
 import type { Home, Made } from '../../../core/tasks';
 import type { Fields, LocalDate, Minutes, Task } from '../../../core/types';
-import { recorded, sparingExample } from '../../../core/undo';
+import { recorded } from '../../../core/undo';
 import { useLargeText } from '../../app/largeText';
 import { useLater } from '../../app/laterSetting';
 import { useProcessKeys } from '../../app/processKeys';
@@ -694,7 +694,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
         ? { kind: 'project', project_id: home.id, milestone_id, ...projectDates(latest ?? {}), estimate_min: est || null }
         : oneOffFields({ ...emptyDraft(today), ...dayDraft(latest ?? {}), title: latest?.title ?? name, estimate: est }, today, latest ?? null);
       const filed = await applyPlanChange(w, { writes: [{ type: 'task', id: item.id, fields }] });
-      const reverse: PlanChange = { writes: [...filed.writes, ...(madeMs ? [{ type: 'milestone' as const, id: madeMs, fields: { deleted_at: nowInstant(clock) } }] : []), ...(example?.made ? [{ type: 'project' as const, id: example.id, fields: { deleted_at: nowInstant(clock) } }] : [])] };
+      const reverse: PlanChange = { writes: [...filed.writes, ...(madeMs ? [{ type: 'milestone' as const, id: madeMs, fields: { deleted_at: nowInstant(clock) } }] : []), ...(example?.made ? [unmakeExample(example.id, nowInstant(clock))] : [])] };
       if (latest && onDayList(latest, clock)) into = null;
       return into ? addToWeek(w, minutes, reverse) : reverse;
     };

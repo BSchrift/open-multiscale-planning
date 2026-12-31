@@ -6,6 +6,7 @@ import type { Locator, Page } from '@playwright/test';
 import { readRecord, seed } from '../seed';
 import type { Seed } from '../seed';
 import { signedIn } from '../signedIn';
+import { SHELL } from '../../src/ui/tour/find';
 import { voice } from '../../src/ui/tour/words';
 import type { Words } from '../../src/ui/tour/words';
 import type { StepId } from '../../src/ui/tour/tours';
@@ -45,7 +46,7 @@ async function covered(page: Page) {
   await shown(true);
   const whole = await shot();
   await held(false);
-  const found = await page.evaluate(async (pair) => {
+  const found = await page.evaluate(async ([pair, shell]) => {
     const pixels = async (png: string) => {
       const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${png}`)).blob());
       const canvas = new OffscreenCanvas(image.width, image.height).getContext('2d')!;
@@ -57,7 +58,8 @@ async function covered(page: Page) {
     const light = document.querySelector('.tour-light')!.getBoundingClientRect();
     const keep: Record<string, DOMRect> = {};
     // Where the light is on its way, only what it's going to counts.
-    const part = [...document.querySelectorAll(`[data-tour="${document.querySelector<HTMLElement>('.tour-tip')!.dataset.step}"]`)].map((e) => e.getBoundingClientRect()).find((r) => r.width);
+    const { step } = document.querySelector<HTMLElement>('.tour-tip')!.dataset as { step: string };
+    const part = [...document.querySelectorAll(shell[step] ?? `[data-tour="${step}"]`)].map((e) => e.getBoundingClientRect()).find((r) => r.width);
     const there = !part || (light.left <= part.left && light.right >= part.right);
     const [left, top] = there ? [light.x + 6, light.y + 6] : [Math.max(light.x, part.x), Math.max(light.y, part.y)];
     const [right, bottom] = there ? [light.right - 6, light.bottom - 6] : [Math.min(light.right, part.right), Math.min(light.bottom, part.bottom)];
@@ -82,7 +84,7 @@ async function covered(page: Page) {
       for (const [name, r] of Object.entries(keep)) if (x >= r.left && x < r.right && y >= r.top && y < r.bottom) over[name] = (over[name] ?? 0) + 1;
     }
     return { drawn, over };
-  }, [whole, without]);
+  }, [[whole, without], SHELL] as const);
   return found;
 }
 
@@ -121,6 +123,15 @@ async function sized(page: Page, info: { phone: boolean; width: number; height: 
     if (largest && drawn) found.push(`${step}: she's there`);
     const cut = await tip(page).locator('.tour-words').evaluate((e) => e.scrollWidth - e.clientWidth);
     if (cut > 0) found.push(`${step}: words ${cut}px too wide`);
+    const split = await tip(page).getByRole('heading').evaluate((h) => {
+      const [text, range] = [h.firstChild!, document.createRange()];
+      return [...text.textContent!.matchAll(/[^\s-]+/g)].flatMap((word) => {
+        range.setStart(text, word.index);
+        range.setEnd(text, word.index + word[0].length);
+        return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size > 1 ? word[0] : [];
+      });
+    });
+    if (split.length) found.push(`${step}: its heading breaks ${split.join(', ')}`);
     const next = (await tip(page).locator('.tour-main').boundingBox())!;
     if (next.y + next.height > height || next.x < 0 || next.x + next.width > width) found.push(`${step}: its button is off the screen`);
     await whole(step);
@@ -201,12 +212,8 @@ async function opened(page: Page, records: Seed[], stored: Record<string, unknow
   }, stored);
   await page.waitForTimeout(600);
   if (!planning) return void (await page.goto('/'));
-  // Read once as the app opens, so it's gone if the dev server loads the page a second time.
-  await expect(async () => {
-    await page.evaluate(() => sessionStorage.setItem('setup.then', 'planning'));
-    await page.goto('/');
-    await expect(page.getByRole('heading', { name: 'Plan the week' }).first()).toBeAttached({ timeout: 4000 });
-  }).toPass();
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Start planning' }).first().click();
 }
 const SET_UP: Seed = { type: 'settings', id: 'settings', fields: { setup_done_at: '2026-01-01T00:00:00.000Z' } };
 const press = (l: Locator) => l.click();
@@ -255,9 +262,12 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
       await steps('schedule-block', 'schedule-other', 'schedule-remove', 'schedule-place');
       await press(page.getByRole('button', info.project.name === 'phone' ? { name: 'Continue to review' } : { name: 'Next step', exact: true }).last());
       await steps('review-unscheduled', 'review-week');
-      await opened(page, [{ type: 'task', id: 'much', fields: { kind: 'one_off', title: 'Clear the garage', estimate_min: 7200 } }, { type: 'week_pick', id: `pick:${WEEK}:much`, fields: { week_start: WEEK, task_id: 'much', minutes: 7200 } }], { 'multiscale.tour.first-week': { here: true, pages: ['hours', 'mind', 'inbox', 'process', 'kinds', 'soon', 'pick'] }, [`multiscale.planning.step.${WEEK}`]: '1' }, true);
+      // Back at Pick with more than there are hours for, that's said instead of what fits.
+      await page.evaluate(() => localStorage.setItem('multiscale.tour.first-week', JSON.stringify({ here: true, pages: ['hours', 'mind', 'inbox', 'process', 'kinds', 'soon', 'pick'] })));
+      await seed(page, [{ type: 'task', id: 'much', fields: { kind: 'one_off', title: 'Clear the garage', estimate_min: 7200 } }, { type: 'week_pick', id: `pick:${WEEK}:much`, fields: { week_start: WEEK, task_id: 'much', minutes: 7200 } }]);
+      await press(page.getByRole('navigation', { name: 'Planning steps' }).getByRole('button', { name: /Pick/ }));
       await steps('week-fit');
-      // Over from the start, that's said instead, and not both.
+      // And not both.
       await page.waitForTimeout(700);
       await gone(page);
       done();

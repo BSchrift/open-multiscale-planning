@@ -110,7 +110,6 @@ test('lights the time with the button that takes it, covers neither, and that bu
   await page.evaluate(() => {
     localStorage.setItem('multiscale.tour.first-week', JSON.stringify({ here: true, pages: ['hours', 'mind', 'inbox', 'process', 'kinds', 'soon', 'pick', 'room'] }));
     localStorage.setItem('multiscale.planning.step.2026-11-02', '2');
-    sessionStorage.setItem('setup.then', 'planning');
   });
   await seed(page, [
     { type: 'task', id: 'left', fields: { kind: 'one_off', title: 'Fix the bathroom light', estimate_min: 45 } },
@@ -118,6 +117,7 @@ test('lights the time with the button that takes it, covers neither, and that bu
   ]);
   await page.waitForTimeout(600);
   await page.goto('/');
+  await page.getByRole('button', { name: 'Start planning' }).first().click();
   await at(page, 'schedule-block');
   await main(page).click();
   // Without a time first, by its one button.
@@ -183,6 +183,24 @@ test('takes the person round the app by itself once a week is planned, and ends 
   await page.keyboard.press('Escape');
   await gone(page);
   await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Today' })).toHaveAttribute('aria-current', 'page');
+});
+
+test("doesn't take the person round the app while their first week is still being planned", async ({ page }) => {
+  await planning(page);
+  for (let i = 0; i < 2; i++) {
+    await main(page).click();
+    await page.waitForTimeout(400);
+  }
+  await gone(page);
+  await page.getByRole('button', { name: 'Save and exit' }).click();
+  // Started from Today and left with the app closed, it has a time that's under way, and no card that asks to start.
+  await page.getByRole('button', { name: 'Start planning' }).first().click();
+  await expect(page.getByRole('button', { name: 'Process 1 item' })).toBeVisible();
+  await page.waitForTimeout(600);
+  await page.goto('/');
+  await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
+  await page.waitForTimeout(1200);
+  await gone(page);
 });
 
 test('hands over to what it lit last, and one press of Enter is one step however long it is held', async ({ page }) => {
@@ -423,13 +441,13 @@ test("in setup, the browser's Back asks while a step is up, then goes back a pag
 });
 
 /** Process open on two things, with the tutorial at where the first goes. */
-async function processing(page: Page, others = false) {
+async function processing(page: Page, others = false, first: Record<string, unknown> = {}) {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.clock.setFixedTime(NOW);
   await page.goto('/');
   await seed(page, [
     { type: 'settings', id: 'settings', fields: { setup_done_at: '2026-01-01T00:00:00.000Z' } },
-    { type: 'task', id: 't1', fields: { kind: 'inbox', title: 'Choose a paint color' } },
+    { type: 'task', id: 't1', fields: { kind: 'inbox', title: 'Choose a paint color', ...first } },
     { type: 'task', id: 't2', fields: { kind: 'inbox', title: 'Call the plumber' } },
   ]);
   await page.evaluate((skipped) => {
@@ -479,6 +497,20 @@ test('comes back once to a menu closed with nothing chosen, then leaves that ite
   await where.click();
   await at(page, 'process-kinds');
   await page.getByRole('option', { name: /^One offs/ }).click();
+  await at(page, 'process-week');
+});
+
+test("doesn't wait for the week's buttons on something that has a day, and points them out on the next that has none", async ({ page }) => {
+  await processing(page, false, { schedule: { type: 'once', from: '2026-11-03', to: '2026-11-03' }, next_due: '2026-11-03' });
+  await expect(page.locator('[data-tour="process-week"]')).toHaveCount(0);
+  await main(page).click();
+  await at(page, 'process-kinds');
+  await page.getByRole('option', { name: /^One offs/ }).click();
+  await gone(page);
+  await page.waitForTimeout(900);
+  await gone(page);
+  await page.locator('.pxgo').click();
+  await expect(page.getByRole('heading', { name: 'Call the plumber' })).toBeVisible();
   await at(page, 'process-week');
 });
 

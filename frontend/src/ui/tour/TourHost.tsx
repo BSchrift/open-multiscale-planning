@@ -9,13 +9,15 @@ import { createPortal } from 'react-dom';
 import { useOptionalNav } from '../app/nav';
 import { useApp } from '../app/store';
 import { useOver } from '../components/useDialogFocus';
+import { saveLeft } from '../screens/setup/thoughts';
 import { keepBy } from './keepBy';
 import { boxOf, clearOf, componentsOf, litBox, onShow, scrollerOf, settled, showsWhole, textSize, viewOf } from './find';
 import { shutMenu, tell } from './menu';
 import { Card } from './Card';
 import { place, scrollFor } from './place';
 import type { Size, Spot, Standing, View } from './place';
-import { begun, pageShown, progressOf, setTourOver, tourOver } from './progress';
+import { tourIs } from './needed';
+import { begun, pageShown, progressOf, setupPassed, tourOver } from './progress';
 import { LEAVES, roomFor, standOn, tallIn } from './mosa/guide';
 import { Mosa } from './mosa/Mosa';
 import { TOURS } from './tours';
@@ -156,9 +158,15 @@ function clock(el: HTMLElement, ms: number): () => number {
   return () => (!el.isConnected || animation.playState === 'finished' || animation.playState === 'idle' ? 1 : ease(animation.effect!.getComputedTiming().progress ?? 0));
 }
 
-/** The app's tutorials. */
-export default function TourHost() {
+/** The app's tutorials. `setup` is where the first begins, before there's an app to be shown round. */
+export default function TourHost({ setup }: { setup?: boolean | undefined }) {
+  const { db, clock: time } = useApp();
   const [now, setNow] = useState<Run | null>(null);
+  useEffect(() => {
+    if (setup) return;
+    setupPassed();
+    void saveLeft(db, time);
+  }, [setup, db, time]);
   useEffect(() => {
     if (now) return;
     let stop = false;
@@ -354,11 +362,11 @@ function Running(props: { run: Run; onEnd(): void }) {
   useLayoutEffect(() => {
     const el = dialog.current!;
     if (!el.open) el.showModal();
-    setTourOver(true);
+    tourIs({ over: true });
     void seek(0, 1);
     return () => {
       seeking.current++;
-      setTourOver(false);
+      tourIs({ over: false });
     };
   }, [seek]);
 

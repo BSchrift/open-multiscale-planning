@@ -1,5 +1,6 @@
 // The three tutorials: the first week, around the app, and the first stretch. To say something of another part of the app,
-// put a data-tour name on it, add a step here, and its words in words.ts.
+// put a data-tour name on it, or for one of the shell's own buttons its selector in find.ts, add a step here, and its words
+// in words.ts.
 
 import type { Tour } from './types';
 
@@ -15,7 +16,8 @@ const firstWeek = {
     // The kinds of home are the app's one new idea, and they're read best on the rows that make them.
     { id: 'kinds', part: true, beside: true, back: 'process-where', steps: [{ id: 'process-kinds', clear: ['process-search'] }] },
     { id: 'soon', part: true, needs: 'kinds', steps: [{ id: 'process-week', side: 'above' }] },
-    { id: 'pick', steps: [{ id: 'pick-list' }] },
+    // It's the next step the one before speaks of, for somebody whose first things each had a day, with no week to choose.
+    { id: 'pick', instead: ['soon'], steps: [{ id: 'pick-list' }] },
     // As the first task goes into the week, or at once where there's one already.
     { id: 'room', part: true, needs: 'pick', steps: [{ id: 'week-room' }] },
     // Only once more is picked than there are hours for, which a first week may never be.

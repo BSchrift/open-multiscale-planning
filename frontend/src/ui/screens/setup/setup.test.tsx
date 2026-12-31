@@ -162,7 +162,7 @@ describe('first-run setup', () => {
     await userEvent.type(await screen.findByRole('textbox'), 'Paint the fence{Enter}Call the plumber');
   }
   const inbox = async (t: Harness) => (await listRecords(t.db, 'task')).filter((x) => x.kind === 'inbox').map((x) => x.title);
-  const kept = () => Object.keys(localStorage).filter((key) => key.startsWith('multiscale.setup.'));
+  const kept = () => ['at', 'items', 'typed'].filter((key) => localStorage.getItem(`multiscale.setup.${key}`) !== null);
 
   it.each(['Start planning', 'Skip', 'Set up goals myself'])('puts what was typed in the Inbox when they leave by %s, and keeps no other copy', async (name) => {
     const t = await renderApp({ firstRun: true });

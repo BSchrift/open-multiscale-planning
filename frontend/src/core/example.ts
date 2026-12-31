@@ -4,13 +4,15 @@
 
 import type { Clock } from './clock';
 import { today } from './dates';
-import type { ProjectPlan } from './plan';
-import { listRecords, newId } from './records';
+import type { Sql } from './db';
+import type { PlanChange, ProjectPlan, RecordWrite } from './plan';
+import { getRecord, listRecords, newId } from './records';
 import type { Writer } from './records';
 import type { LocalDate } from './types';
+import { wouldOrphan } from './undo';
 
 const PREFIX = 'example-';
-export const EXAMPLE_TITLE = 'Example project';
+const TITLE = 'Example project';
 export const isExample = (id: string) => id.startsWith(PREFIX);
 
 /**
@@ -23,7 +25,7 @@ let id: string | undefined;
 export function exampleProject(clock: Clock, end: LocalDate): ProjectPlan {
   const on = today(clock);
   id ??= `${PREFIX}${newId(clock)}`;
-  return { project: { id, objective_id: null, title: EXAMPLE_TITLE, state: 'active', start: on, end, added_on: on }, milestones: [], tasks: [] };
+  return { project: { id, objective_id: null, title: TITLE, state: 'active', start: on, end, added_on: on }, milestones: [], tasks: [] };
 }
 
 /**
@@ -36,4 +38,17 @@ export async function makeExample(w: Writer, { project }: ProjectPlan): Promise<
   const { id: own, ...fields } = project;
   await w.create('project', { ...fields, deleted_at: null }, own);
   return { id: own, title: project.title, made: true };
+}
+
+/**
+ * What Undo writes of one this made. With its title, so where it has been renamed since, the undo history sees it isn't as it
+ * was left, and refuses, as it does where anything else is in it by then (undo.ts).
+ */
+export const unmakeExample = (id: string, at: string): RecordWrite => ({ type: 'project', id, fields: { title: TITLE, deleted_at: at } });
+
+/** For an Undo of one thing on its own: the project's left where it's somebody's own by now, and the rest is undone. */
+export async function sparingExample(sql: Sql, reverse: PlanChange): Promise<PlanChange> {
+  const taken = reverse.writes.find((w) => isExample(w.id) && w.fields.deleted_at);
+  if (!taken || ((await getRecord(sql, 'project', taken.id))?.title === TITLE && !(await wouldOrphan(sql, reverse.writes)))) return reverse;
+  return { writes: reverse.writes.filter((w) => w !== taken) };
 }

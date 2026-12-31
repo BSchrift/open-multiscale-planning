@@ -66,8 +66,10 @@ flowchart TB
 | iPhone | 66 XCUITest methods in 11 classes, beside a shared base class | `git grep -hP '^\s*func test\w*\(' -- frontend/ios/App/UITests` |
 | iPhone widgets | 96 tests: 84 in `WidgetCoreTests`, 12 renders in `WidgetUITests` | `git grep -cP '^\s*(@Test\|func test\w*\()' -- frontend/ios/App/MultiscaleWidgets` |
 
-Three of the iPhone classes don't run in CI's iPhone job: `SignedInUITests` needs a backend and runs against staging
-each night, `HistoryUITests` belongs to the history-scale test, and `PerfUITests` to the iPhone's performance run.
+Two of the iPhone classes don't run in CI's iPhone job: `SignedInUITests` needs a backend and runs against staging each
+night, and `HistoryUITests` belongs to the history-scale test. `PerfUITests` is timed only at night, but the job goes
+through its first test in a few rounds, so a change that breaks it fails there. Its battery test needs the app built for
+its stand-in API, so only the night runs that.
 
 To find code no test reaches, run `npx vitest run --coverage` in `frontend`, or `go test -cover ./...` in `backend` with
 the stand-ins' endpoints set. No coverage threshold gates either: the numbers are for finding what's untested.

@@ -79,14 +79,18 @@ extension XCUIApplication {
     func webButton(startingWith prefix: String) -> XCUIElement {
         page.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", prefix)).firstMatch
     }
+    /// This and the two like it tap once nothing is sliding: on a page still sliding in, XCUITest found Settings off the
+    /// screen's edge and had nowhere to tap.
     func tapWeb(_ label: String, file: StaticString = #filePath, line: UInt = #line) {
         let button = webButton(label)
         MultiscaleUITests.exists(button, file: file, line: line)
+        nothingSliding()
         button.tap()
     }
     func tapWeb(startingWith prefix: String, file: StaticString = #filePath, line: UInt = #line) {
         let button = webButton(startingWith: prefix)
         MultiscaleUITests.exists(button, file: file, line: line)
+        nothingSliding()
         button.tap()
     }
     /// Any kind of element by the start of its label, for one WebKit doesn't call a button: a row of a list, or a button
@@ -94,6 +98,7 @@ extension XCUIApplication {
     func tapWeb(anyStartingWith prefix: String, file: StaticString = #filePath, line: UInt = #line) {
         let row = webElement(startingWith: prefix)
         MultiscaleUITests.exists(row, file: file, line: line)
+        nothingSliding()
         row.tap()
     }
     /// Today's heading for the block in progress once it's started, which says its time left. The block keeps to its own
@@ -228,8 +233,9 @@ extension XCUIApplication {
     /// however long the wait around it allows, so the wait is for the app's own word instead.
     func launchLoaded(file: StaticString = #filePath, line: UInt = #line) {
         let loaded = XCTDarwinNotificationExpectation(notificationName: pageLoaded)
+        let begun = Heard.measured("witness.loading")
         launch()
-        waitForPage(loaded, file: file, line: line)
+        waitForPage(loaded, told: "; the app's state is \(state.rawValue) (4 is in front), and its web view \(Heard.measured("witness.loading") > begun ? "began" : "never began") to load it", file: file, line: line)
     }
 
     /// launchLoaded(), then waits for the page's marks that Today is drawn with its data and taking input
@@ -245,9 +251,11 @@ extension XCUIApplication {
     }
 }
 
-/// Waits for an expectation made, before whatever opens the page, from the debug build's page-loaded notification.
-func waitForPage(_ loaded: XCTestExpectation, file: StaticString = #filePath, line: UInt = #line) {
-    XCTAssertEqual(XCTWaiter.wait(for: [loaded], timeout: launchPatience), .completed, "the web view never loaded its page", file: file, line: line)
+/// Waits for an expectation made, before whatever opens the page, from the debug build's page-loaded notification. A
+/// failure goes on with what's `told`, worked out then: about one launch in several thousand on CI's Simulator never loads
+/// its page, for a cause not yet found, and against staging no recording is kept.
+func waitForPage(_ loaded: XCTestExpectation, told: @autoclosure () -> String = "", file: StaticString = #filePath, line: UInt = #line) {
+    XCTAssertEqual(XCTWaiter.wait(for: [loaded], timeout: launchPatience), .completed, "the web view never loaded its page\(told())", file: file, line: line)
 }
 
 func exists(_ element: XCUIElement, timeout: TimeInterval = patience, in owner: XCUIApplication = XCUIApplication(), file: StaticString = #filePath, line: UInt = #line) {

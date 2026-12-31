@@ -71,6 +71,9 @@ else
   only=(-only-testing:MultiscaleUITests/SignedInUITests)
 fi
 [ -z "${MULTISCALE_ONLY:-}" ] || only=("-only-testing:MultiscaleUITests/$MULTISCALE_ONLY")
+# A run of every test, as CI's, rehearses the nightly performance test too (scripts/test-perf-ios.sh): a few rounds, about
+# 5 minutes, with nothing read from its numbers, so a change that breaks it fails here rather than at night.
+[ "${#only[@]}" -gt 0 ] || export TEST_RUNNER_MULTISCALE_PERF=YES TEST_RUNNER_MULTISCALE_PERF_ROUNDS=3 TEST_RUNNER_MULTISCALE_PERF_LAUNCHES=1
 target=""
 if [ "$ENV" != local ]; then
   # Run from scripts/test-deployed.sh, it's already read, test user's password and all.

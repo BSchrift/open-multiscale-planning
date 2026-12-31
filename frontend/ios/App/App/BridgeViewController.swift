@@ -38,9 +38,10 @@ class BridgeViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(ChecksPlugin())
         // XCUITest waits for this before it reads the page: reading a web view whose WebKit processes the Simulator is
         // still starting fails at once, rather than waiting.
+        // It says so as a load begins too, so a launch whose page never loads shows how far it got.
         loading = webView?.observe(\.isLoading) { webView, _ in
-            guard !webView.isLoading else { return }
-            let name = CFNotificationName("io.github.bschrift.multiscale.page-loaded" as CFString)
+            let word = webView.isLoading ? "measured.witness.loading" : "page-loaded"
+            let name = CFNotificationName("io.github.bschrift.multiscale.\(word)" as CFString)
             CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), name, nil, nil, true)
         }
         // And for each KPI the page measures (src/core/perf.ts), such as a tab drawn with its data, and each mark, such as

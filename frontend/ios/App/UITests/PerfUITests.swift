@@ -3,7 +3,8 @@ import XCTest
 private let measured = "io.github.bschrift.multiscale.measured."
 
 /**
- * The iPhone's performance KPIs (docs/performance.md), for scripts/test-perf-ios.sh only: a year of history loaded as a
+ * The iPhone's performance KPIs (docs/performance.md), for scripts/test-perf-ios.sh, and a few rounds of the first test in
+ * CI's iPhone job (scripts/test-ios.sh), so a change that breaks it fails there rather than that night: a year of history loaded as a
  * sync would and as the app's first launch leaves it, then launches, capture, the screens, a task opened and saved,
  * Process, coming back to the app, and Capture from the Control Center button's intent, timed by the app's own marks, which it keeps for the test page to hand back as one line, PERF iphone {…}. Each
  * launch's start is the app's too: from its web view's navigation to Today interactive. And battery's busy minute and
@@ -14,7 +15,8 @@ final class PerfUITests: XCTestCase {
     override func setUp() { continueAfterFailure = false }
 
     func testLaunchesCaptureScreensAndResumeOnAYearOfHistory() throws {
-        guard environment["MULTISCALE_PERF"] == "YES" else { throw XCTSkip("needs: scripts/test-perf-ios.sh, which reads the numbers this prints.") }
+        guard environment["MULTISCALE_PERF"] == "YES" else { throw XCTSkip("needs: scripts/test-perf-ios.sh, which reads the numbers this prints, or a run of every test, which only rehearses it.") }
+        try XCTSkipIf(extensionsEnabled, "timed, and rehearsed, with the extensions off")
         let rounds = Int(environment["MULTISCALE_PERF_ROUNDS"] ?? "") ?? 30
         let launches = Int(environment["MULTISCALE_PERF_LAUNCHES"] ?? "") ?? 5
         let checks = XCUIApplication()
@@ -53,21 +55,25 @@ final class PerfUITests: XCTestCase {
             }
             app.tapWeb("Today")
         }
-        // What it captured above, each opened, renamed and saved, then processed: a third as often, since each is slower.
+        // What it captured above, each opened, renamed and saved, then processed: a third as often, since each is slower, and
+        // at least twice, since the second starts from where the first left the screen. Many rows are named Buy, so it's the
+        // first still left, scrolled clear of the docked Process button, once the last one's toast has gone from over the list.
+        let slower = max(2, rounds / 3)
         let inbox = app.webButton(startingWith: "Inbox, ")
-        for _ in 0..<(rounds / 3) {
-            let row = app.webButton("Buy")
-            onTab("Inbox", label: inbox.label, row, in: app)
+        let row = app.page.buttons.matching(NSPredicate(format: "label == 'Buy'")).firstMatch
+        let process = app.page.buttons.matching(NSPredicate(format: "label MATCHES 'Process [0-9]+ items?'")).firstMatch
+        onTab("Inbox", label: inbox.label, row, in: app)
+        for _ in 0..<slower {
+            app.scrollClearOfTheBar(row, foot: process)
             timed("popup.open") { row.tap() }
             let name = app.page.textFields["Name"]
             app.tapWeb("Rename Buy", until: name)
             app.type(" stamps", into: name)
             timed("popup.save") { app.tapWeb("Save") }
+            XCTAssertTrue(app.webText("Saved Buy stamps.").waitForNonExistence(timeout: patience), "the toast is still up")
         }
-        let process = app.page.buttons.matching(NSPredicate(format: "label MATCHES 'Process [0-9]+ items?'")).firstMatch
-        exists(process)
         process.tap()
-        for _ in 0..<(rounds / 3) {
+        for _ in 0..<slower {
             timed("process.step") { app.tapWeb("Mark done") }
         }
         app.tapWeb("Exit")
@@ -93,7 +99,7 @@ final class PerfUITests: XCTestCase {
         }
         control.launchLoaded()
         exists(control.captureField, timeout: launchPatience)
-        for _ in 0..<(rounds / 3) {
+        for _ in 0..<slower {
             control.tapWeb("Cancel")
             XCTAssertTrue(control.captureField.waitForNonExistence(timeout: patience), "Capture is still open")
             XCUIDevice.shared.press(.home)
@@ -157,7 +163,7 @@ final class PerfUITests: XCTestCase {
         // The first syncs after the sign-in send the expiry dates the app fills in on the year's records, thousands of
         // them, a one-off catch-up that neither window is meant to measure. So both start once Sync now has run to the
         // end twice: the second sends whatever the first one's pass left to recheck.
-        app.tapWeb("More")
+        onTab("More", app.webButton(startingWith: "Settings"), in: app)
         app.tapWeb(startingWith: "Settings")
         for _ in 0..<2 {
             exists(app.webButton("Sync now"), timeout: 600)

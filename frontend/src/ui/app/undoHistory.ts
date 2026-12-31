@@ -86,10 +86,12 @@ export function createUndoHistory(deps: { db: Db; clock: Clock; sync: () => Prom
 
   /**
    * Undoes the newest step, or redoes the newest undone. A step that fails its checks leaves the history. showing: from
-   * its toast, still up, so the step isn't older than its toast however long the mouse or focus has held it.
+   * its toast, still up, so the step isn't older than its toast however long the mouse or focus has held it. picked: that
+   * step, as push returned it, rather than the newest.
    */
-  async function take(redo: boolean, showing = false): Promise<UndoOutcome> {
-    const step = (redo ? redos : undos).pop();
+  async function take(redo: boolean, showing = false, picked?: UndoStep): Promise<UndoOutcome> {
+    const at = undos.findIndex((x) => x === picked);
+    const step = !picked ? (redo ? redos : undos).pop() : at < 0 ? undefined : undos.splice(at, 1)[0];
     if (!step) return { kind: 'empty', redo };
     const before = changes;
     // So a change another device has already sent is checked against. Offline, the check goes ahead without it.
@@ -114,8 +116,8 @@ export function createUndoHistory(deps: { db: Db; clock: Clock; sync: () => Prom
     return { kind: 'done', redo, step };
   }
 
-  const inTurn = (redo: boolean, showing?: boolean) => {
-    const run = queue.then(() => take(redo, showing));
+  const inTurn = (redo: boolean, showing?: boolean, picked?: UndoStep) => {
+    const run = queue.then(() => take(redo, showing, picked));
     queue = run.catch(() => undefined);
     return run;
   };
@@ -124,9 +126,9 @@ export function createUndoHistory(deps: { db: Db; clock: Clock; sync: () => Prom
     /** What marking a task done changed, while that's still the finish it has, so unmarking it can give back its time. */
     marked: (task: { id: string; done_at?: string | null }): PlanChange | undefined =>
       undos.findLast((step) => step.wrote.some((w) => w.type === 'task' && w.id === task.id && !!task.done_at && w.fields.done_at === task.done_at))?.reverse,
-    /** Records a change. A new change empties the redo list. */
-    push(step: UndoStep): void {
-      if (!step.apply && step.reverse.writes.length === 0) return;
+    /** Records a change, and returns the step as kept, for undoing that one. A new change empties the redo list. */
+    push(step: UndoStep): UndoStep | undefined {
+      if (!step.apply && step.reverse.writes.length === 0) return undefined;
       const now = clock.now();
       const last = undos.at(-1);
       const goesOn = step.continues || now - (last?.at ?? 0) < QUICK_MS;
@@ -145,8 +147,9 @@ export function createUndoHistory(deps: { db: Db; clock: Clock; sync: () => Prom
       redos = [];
       changes++;
       tell();
+      return undos.at(-1);
     },
-    undo: (options: { showing?: boolean } = {}) => inTurn(false, options.showing),
+    undo: (options: { showing?: boolean; step?: UndoStep } = {}) => inTurn(false, options.showing, options.step),
     redo: () => inTurn(true),
     /** The names of the next undo and redo, for the Mac's Edit menu and the iPad's. */
     next: () => ({ undo: undos.at(-1)?.name ?? null, redo: redos.at(-1)?.name ?? null }),

@@ -26,7 +26,7 @@ async function setup() {
       const reverse = await applyPlanChange(w, { writes });
       return { reverse, wrote: await readWrote(w.sql, reverse) };
     });
-    history.push({ name: 'Edit', words: 'Changed Paint the fence.', subject: { type: 'task', id: 't' }, reverse, wrote, ...step });
+    return history.push({ name: 'Edit', words: 'Changed Paint the fence.', subject: { type: 'task', id: 't' }, reverse, wrote, ...step });
   };
   const estimate = (minutes: number, step: Partial<UndoStep> = {}) =>
     change([{ type: 'task', id: 't', fields: { estimate_min: minutes } }], { name: 'Estimate', words: `Set Paint the fence to ${minutes} min.`, ...step });
@@ -55,6 +55,19 @@ describe('the undo history', () => {
     expect(undoMessage(await history.redo())).toBe('Redid: Renamed to Paint the gate.');
     expect((await task())?.title).toBe('Paint the gate');
     expect(undoMessage(await history.redo())).toBe('Nothing to redo.');
+    expect(undoMessage(await history.undo())).toBe('Undid: Renamed to Paint the gate.');
+  });
+
+  it('undoes one step that is asked for by itself, wherever it is, and never another in its place', async () => {
+    const { history, estimate, rename, task } = await setup();
+    const first = await estimate(30);
+    await rename('Paint the gate');
+
+    expect(undoMessage(await history.undo({ showing: true, step: first }))).toBe('Undid: Set Paint the fence to 30 min.');
+    expect(await task()).toMatchObject({ title: 'Paint the gate', estimate_min: 60 });
+    // Gone from the history, so asking again leaves the newer change alone.
+    expect(undoMessage(await history.undo({ step: first }))).toBe('Nothing to undo.');
+    expect(await task()).toMatchObject({ title: 'Paint the gate' });
     expect(undoMessage(await history.undo())).toBe('Undid: Renamed to Paint the gate.');
   });
 

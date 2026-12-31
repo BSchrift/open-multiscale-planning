@@ -165,6 +165,12 @@
   width: calc(56px * var(--text));
 }
 
+/* The weeks as a list are as wide as the card, and a word wider than it breaks. */
+[data-layout] .lkweeks > .foldbox {
+  align-self: stretch;
+  overflow-wrap: anywhere;
+}
+
 /* The accessibility text sizes: a name has the line to itself, its verdict under it. */
 [data-layout] .big .lkhead {
   flex-wrap: wrap;

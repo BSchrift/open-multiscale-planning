@@ -53,14 +53,14 @@ body:has(.tour) :is(.toast, .toastgone, .pktoast) {
   position: absolute;
   box-shadow:
     0 0 0 2px var(--raised),
-    0 0 0 4px var(--tour-accent),
-    0 0 0 9999px var(--tour-dim);
+    0 0 0 4px var(--accent),
+    0 0 0 9999px var(--scrim);
 }
 
 .tour-dark {
   position: absolute;
   inset: 0;
-  background: var(--tour-dim);
+  background: var(--scrim);
 }
 
 .tour-tip {
@@ -203,23 +203,6 @@ body:has(.tour) :is(.toast, .toastgone, .pktoast) {
   margin-left: auto;
 }
 
-[data-layout] .tour .tour-main,
-[data-layout] .tour .tour-foot .tour-main.tour-main:is(:hover, :active) {
-  border-color: var(--tour-accent);
-  background: var(--tour-accent);
-  color: var(--tour-on-accent);
-}
-
-[data-layout] .tour .tour-foot .tour-main.tour-main:active {
-  background: color-mix(in srgb, var(--tour-accent) 82%, var(--ink));
-}
-
-@media (hover: hover) {
-  [data-layout] .tour .tour-foot .tour-main.tour-main:hover:not(:active) {
-    background: color-mix(in srgb, var(--tour-accent) 90%, var(--ink));
-  }
-}
-
 [data-layout] .tour .tour-other {
   margin-left: calc(-1 * var(--space-2));
   padding-inline: var(--space-2);
@@ -254,7 +237,7 @@ body:has(.tour) :is(.toast, .toastgone, .pktoast) {
 }
 
 .tour-count i[data-on='true'] {
-  background: var(--tour-done);
+  background: var(--accent);
 }
 
 /* On a narrow phone the buttons need the room: how far along it is isn't drawn there, only read out. */

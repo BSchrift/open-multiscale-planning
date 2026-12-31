@@ -1,12 +1,7 @@
-/* The tour's own colours, light and dark, with it and not in the first load. */
+/* Mosa's own colours, light and dark, with her and not in the first load. The rest of the tour is in the app's (styles/tokens.css),
+   so it goes with whichever colours are chosen. Her coat never does. */
 
 .tour {
-  /* The tour's own colours: its button and the light's edge, how far along it is, and the dim. */
-  --tour-accent: light-dark(#66513f, #e8cdb0);
-  --tour-on-accent: light-dark(#fff, #2b2726);
-  --tour-done: #c26f37;
-  --tour-dim: light-dark(rgb(43 39 38 / 0.36), rgb(0 0 0 / 0.5));
-
   /* Hers. Ink for an outline would be lost on dark, so the line has its own. */
   --m-fur: light-dark(#fffdf9, #f6f1e8);
   --m-shade: light-dark(#e6ddd1, #ded5c8);
@@ -23,9 +18,7 @@
   --m-iris-2: #8ca783;
   --m-whisker: #fffdf9;
 
-  /* What she plays with: a block of the week's, the now line's dot, and a parcel box. */
-  --p-block: light-dark(#c2410c, #f5924a);
-  --p-ink: light-dark(#1e2126, #eceef0);
+  /* What she plays with that isn't the app's: a parcel box, and paper. */
   --p-box: light-dark(#cdb08a, #a8906e);
   --p-box-in: light-dark(#dcc4a2, #bba382);
   --p-box-dark: light-dark(#8f7450, #5b4a34);
@@ -33,5 +26,4 @@
   --p-stamp: light-dark(#8a6c46, #66502f);
   --p-paper: light-dark(#fffefa, #ece9e1);
   --p-lines: light-dark(#a9a69f, #8b877f);
-  --p-tick: #4f7f4b;
 }

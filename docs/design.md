@@ -709,7 +709,7 @@ redraws them on Linux, as CI runs; other systems skip the comparison.
 
 Somebody new is shown round by three short tutorials: the first week, which begins in setup; around the app, once a week
 is planned; and the first stretch. They're in `src/ui/tour`: what's lit and in what order in `tours.ts`, every word in
-`words.ts`. Its code and its colours (`tour/tokens.css`) load only while there's something left to show. The app's first load
+`words.ts`. Its code and Mosa's colours load only while there's something left to show. The app's first load
 has only what says whether there is (`needed.ts`, `load.tsx`), and none of the names the tour finds the shell's buttons by.
 
 - **One part of the page is lit** and the rest dims. A card by it says what it's for and why. A press on Next goes on, and
@@ -734,6 +734,8 @@ has only what says whether there is (`needed.ts`, `load.tsx`), and none of the n
   automatic pick until the person changes something in it themselves. A step with nothing to point at is passed over.
 - **It's never shown to somebody who was here before it**, unless they ask: not on a second device, nor to somebody who
   signs in part way through setup.
+- **Its colours are the app's** (`styles/tokens.css`), so it goes with whichever are chosen. Mosa's coat is her own
+  (`tour/tokens.css`).
 
 ## Words
 

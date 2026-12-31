@@ -72,7 +72,7 @@ const moved = (her: All, by: number): All => ({ ...her, x: her.x + by, nearFront
 /** A block from her week, with its grip. */
 const Block = ({ x, y, w = 40, h = 13, turn = 0 }: { x: number; y: number; w?: number; h?: number; turn?: number }) => (
   <g transform={`translate(${x} ${y}) rotate(${turn})`}>
-    <rect x={-w / 2} y={-h} width={w} height={h} rx="3" fill="var(--p-block)" />
+    <rect x={-w / 2} y={-h} width={w} height={h} rx="3" fill="var(--accent)" />
     {[0, 1].flatMap((c) => [0, 1, 2].map((r) => <circle key={`${c}${r}`} cx={-w / 2 + 5 + c * 2.6} cy={-h / 2 - 2.8 + r * 2.8} r="0.85" fill="#fff" />))}
     <rect x={-w / 2 + 12} y={-h / 2 - 1.3} width={w - 19} height="2.6" rx="1.3" fill="#fff" />
   </g>
@@ -472,8 +472,8 @@ export const MOVES = {
     her: (t) => her(t, PATS, chase, [2.6]),
     among: (cat, t) => (
       <>
-        <rect x="-70" y="-4.4" width="150" height="1.8" fill="var(--p-ink)" />
-        <circle cx={dot(t)} cy="-3.6" r="4" fill="var(--p-ink)" />
+        <rect x="-70" y="-4.4" width="150" height="1.8" fill="var(--ink)" />
+        <circle cx={dot(t)} cy="-3.6" r="4" fill="var(--ink)" />
         {cat}
       </>
     ),
@@ -544,7 +544,7 @@ const Paper = ({ x, y, turn, face, ticked }: { x: number; y: number; turn: numbe
   <g transform={`translate(${x} ${y}) rotate(${turn})`} strokeLinejoin="round" strokeLinecap="round">
     <rect x="-6.4" y={-8 * face} width="12.8" height={16 * face} rx={Math.min(1, 2 * face)} fill="var(--p-paper)" stroke="var(--m-line)" strokeWidth="1.5" />
     {ticked ? (
-      <path d={`M-3.4 ${0.4 * face}L-1 ${3 * face}L3.6 ${-3.4 * face}`} fill="none" stroke="var(--p-tick)" strokeWidth={face > 0.4 ? 2 : 1} />
+      <path d={`M-3.4 ${0.4 * face}L-1 ${3 * face}L3.6 ${-3.4 * face}`} fill="none" stroke="var(--ok)" strokeWidth={face > 0.4 ? 2 : 1} />
     ) : (
       <path d={[-4, -0.6, 2.8].map((line, i) => (face > 0.4 || i === 1 ? `M-3.6 ${line * face}H${i < 2 ? 3.6 : 0.6}` : '')).join('')} fill="none" stroke="var(--p-lines)" strokeWidth={face > 0.4 ? 1.5 : 0.8} />
     )}

@@ -9,7 +9,7 @@ const widgets = join(import.meta.dirname, '../../../ios/App/MultiscaleWidgets/So
 const css = readFileSync(join(import.meta.dirname, 'tokens.css'), 'utf8');
 const swift = readFileSync(join(widgets, 'Tokens.swift'), 'utf8');
 
-/** A theme's custom properties: the first rule after `start`, up to its closing brace. */
+/** Brown's custom properties, the default, in one theme: the first rule after `start`, up to its closing brace. */
 function theme(start: string): Map<string, string> {
   const from = css.indexOf(start);
   const body = css.slice(css.indexOf('{', from + start.length - 1) + 1, css.indexOf('}', from));
@@ -31,8 +31,8 @@ function swiftTheme(name: 'light' | 'dark', source = swift): Map<string, string>
 }
 
 describe('the widgets’ copy of the design tokens', () => {
-  const light = theme(':root {');
-  const dark = theme(":root:not([data-theme='light']) {");
+  const light = theme(':root,\n');
+  const dark = theme(":root:not([data-theme='light']),\n");
 
   it('has each role the widgets draw with, in both themes, with tokens.css’s values', () => {
     for (const [name, values] of [
@@ -80,8 +80,8 @@ describe('the iPhone app’s duration wheel', () => {
   it('draws its popover, and what’s past the page’s foot over the keyboard, with tokens.css’s values, in both themes', () => {
     const plugin = readFileSync(join(import.meta.dirname, '../../../ios/App/App/DurationPickerPlugin.swift'), 'utf8');
     for (const [name, values] of [
-      ['light', theme(':root {')],
-      ['dark', theme(":root:not([data-theme='light']) {")],
+      ['light', theme(':root,\n')],
+      ['dark', theme(":root:not([data-theme='light']),\n")],
     ] as const) {
       const copy = swiftTheme(name, plugin);
       expect([...copy.keys()], name).toEqual(['raised', 'ground', 'ink', 'accent']);

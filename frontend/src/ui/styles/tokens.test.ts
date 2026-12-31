@@ -5,11 +5,17 @@ import { TAG_COLOURS } from '../../core/tags';
 
 const css = readFileSync(join(import.meta.dirname, 'tokens.css'), 'utf8');
 
-function block(selector: string): Map<string, string> {
-  const at = css.indexOf(`${selector} {`);
-  if (at < 0) throw new Error(`tokens.css has no ${selector} block`);
-  const body = css.slice(at, css.indexOf('}', at)).replace(/\/\*[\s\S]*?\*\//g, '');
+/** The custom properties of the rule that starts at `at`. */
+function rule(at: number): Map<string, string> {
+  const body = css.slice(css.indexOf('{', at), css.indexOf('}', at)).replace(/\/\*[\s\S]*?\*\//g, '');
   return new Map([...body.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map((m) => [m[1]!, m[2]!.trim()]));
+}
+
+/** The first rule for a selector, alone or first of a list. */
+function block(selector: string): Map<string, string> {
+  const at = css.search(new RegExp(`^ *${selector.replace(/[[\]()]/g, '\\$&')}(,\\n[^{]*)? \\{`, 'm'));
+  if (at < 0) throw new Error(`tokens.css has no ${selector} block`);
+  return rule(at);
 }
 
 const light = block(':root');
@@ -19,14 +25,28 @@ const themes = {
   dark: block(":root:not([data-theme='light'])"),
   chosenDark: block(":root[data-theme='dark']"),
 };
+// Brown is the default. Orange and Blue say only what differs from it (Settings › Appearance › Colors).
+const OTHERS = ['orange', 'blue'] as const;
+const differs = (colors: (typeof OTHERS)[number]) => ({
+  light: block(`[data-colors='${colors}']`),
+  dark: block(`:root:not([data-theme='light'])[data-colors='${colors}']`),
+  chosenDark: block(`:root[data-theme='dark'][data-colors='${colors}']`),
+});
+/** What each set draws with, light and dark. */
+const sets = {
+  brown: { light: themes.light, dark: themes.dark },
+  ...(Object.fromEntries(
+    OTHERS.map((colors) => [colors, { light: new Map([...themes.light, ...differs(colors).light]), dark: new Map([...themes.dark, ...differs(colors).dark]) }]),
+  ) as Record<(typeof OTHERS)[number], { light: Map<string, string>; dark: Map<string, string> }>),
+};
 
-// The 27 colour roles, as docs/design.md lists them. A new one means a new role in the design, not a new shade.
+// The 29 colour roles, as docs/design.md lists them. A new one means a new role in the design, not a new shade.
 const ROLES = [
   'ground', 'card', 'raised',
   'ink', 'ink-2', 'ink-3',
   'line',
-  'accent', 'on-accent', 'accent-text', 'accent-tint', 'focus',
-  'project', 'project-tint', 'project-ink', 'practice', 'practice-tint', 'practice-ink', 'oneoff', 'oneoff-tint', 'oneoff-ink', 'on-kind', 'placing',
+  'accent', 'on-accent', 'accent-text', 'accent-mark', 'link', 'accent-tint', 'focus',
+  'project', 'project-tint', 'project-ink', 'practice', 'practice-tint', 'practice-ink', 'oneoff', 'oneoff-tint', 'oneoff-ink', 'placing', 'on-placing',
   'danger', 'warn', 'ok', 'ink-action',
 ];
 // Colours made from the roles: [name, the colour, its strength, or for an opaque mix the colour mixed into the second].
@@ -94,6 +114,7 @@ const PAIRS: [string, string, number][] = [
   ...['ground', 'card', 'raised', 'wash'].map((bg): [string, string, number] => ['ink-2', bg, BODY]),
   ...['ground', 'card', 'raised', 'wash', 'pressed', 'accent-tint', 'project-tint', 'practice-tint', 'oneoff-tint'].map((bg): [string, string, number] => ['ink-3', bg, BODY]),
   ...['ground', 'card', 'raised', 'accent-tint'].map((bg): [string, string, number] => ['accent-text', bg, BODY]),
+  ...['ground', 'card', 'raised', 'wash', 'pressed'].map((bg): [string, string, number] => ['link', bg, BODY]),
   ['on-accent', 'accent', BODY],
   ['on-accent', 'accent-hover', BODY],
   ['project-ink', 'project-tint', BODY],
@@ -101,7 +122,8 @@ const PAIRS: [string, string, number][] = [
   ['project-ink', 'card', BODY],
   ['practice-ink', 'practice-tint', BODY],
   ['oneoff-ink', 'oneoff-tint', BODY],
-  ...['project', 'practice', 'oneoff', 'placing'].map((bg): [string, string, number] => ['on-kind', bg, BODY]),
+  // Words are written on the block being placed, and never on a kind's own colour.
+  ['on-placing', 'placing', BODY],
   ['ink', 'placing-tint', BODY],
   ...['card', 'ground', 'danger-tint'].map((bg): [string, string, number] => ['danger', bg, BODY]),
   ...['card', 'ground', 'wash', 'warn-tint'].map((bg): [string, string, number] => ['warn', bg, BODY]),
@@ -122,6 +144,9 @@ const PAIRS: [string, string, number][] = [
   ['accent', 'raised', PART],
   ['accent', 'accent-tint', PART],
   ['accent', 'wash', PART],
+  // Sliders, switches, ticked boxes, rings, the line at now and a quiet button's mark, on what each sits on; and the tick.
+  ...['card', 'ground', 'raised', 'wash', 'accent-tint', 'project-tint', 'practice-tint', 'oneoff-tint'].map((bg): [string, string, number] => ['accent-mark', bg, PART]),
+  ['on-accent', 'accent-mark', PART],
   ...['project', 'practice', 'oneoff'].flatMap((kind): [string, string, number][] => [
     [kind, 'card', PART],
     [kind, `${kind}-tint`, PART],
@@ -141,7 +166,7 @@ const PAIRS: [string, string, number][] = [
 // sheet, menu or popover, or straight on the ground, rather than on a card.
 const OVER: [string, string, string, number][] = [
   // A row under the pointer or pressed, in a menu, a popover or a sheet, with its meta text.
-  ...['ink', 'ink-2', 'ink-3', 'accent-text'].map((fg): [string, string, string, number] => [fg, 'wash', 'raised', BODY]),
+  ...['ink', 'ink-2', 'ink-3', 'accent-text', 'link'].map((fg): [string, string, string, number] => [fg, 'wash', 'raised', BODY]),
   ...['ink', 'ink-2'].map((fg): [string, string, string, number] => [fg, 'pressed', 'raised', BODY]),
   ['danger', 'danger-tint', 'raised', BODY],
   ['ok', 'ok-tint', 'raised', BODY],
@@ -151,11 +176,22 @@ const OVER: [string, string, string, number][] = [
 ];
 
 describe('the colour tokens', () => {
-  it('are the 27 roles, the 16 tag colours, the colours derived from the roles and the shadows, in dark under the same names', () => {
-    const colours = [...light.keys()].filter((name) => !/^--(font|fw-|fs-|lh-|space-|radius-|border-|edge|tap|icon-|mark|z-|dur-|ease|motion-|pt|text$)/.test(name));
+  it('are the 29 roles, the 16 tag colours, the colours derived from the roles and the shadows, in dark under the same names', () => {
+    const colours = [...light.keys()];
     expect(colours.sort()).toEqual([...colourNames].sort());
     expect([...themes.dark.keys()].sort()).toEqual(colours.sort());
     expect(themes.chosenDark).toEqual(themes.dark);
+  });
+
+  // A role a set names only in light would keep its light value in dark, over Brown's.
+  it.each(OTHERS)('in %s differ from Brown in the same colours in light and dark, and in each more than in name', (colors) => {
+    const set = differs(colors);
+    expect([...set.dark.keys()]).toEqual([...set.light.keys()]);
+    expect(set.chosenDark).toEqual(set.dark);
+    for (const name of set.light.keys()) {
+      expect(colourNames).toContain(name);
+      expect([set.light.get(name), set.dark.get(name)], name).not.toEqual([themes.light.get(name), themes.dark.get(name)]);
+    }
   });
 
   // An unknown name draws nothing, silently: a branch from before the roles, using an old name, has to fail here.
@@ -176,17 +212,41 @@ describe('the colour tokens', () => {
   it("give the Mac app's window the ground of each theme", () => {
     const main = readFileSync(join(import.meta.dirname, '../../../electron/main.ts'), 'utf8');
     const [dark, light] = /shouldUseDarkColors \? '(#[0-9a-f]{6})' : '(#[0-9a-f]{6})'/.exec(main)?.slice(1) ?? [];
-    expect([light, dark]).toEqual([themes.light.get('--ground'), themes.dark.get('--ground')]);
+    for (const set of Object.values(sets)) expect([light, dark]).toEqual([set.light.get('--ground'), set.dark.get('--ground')]);
+  });
+
+  // The browser's bars around the page, and the iPhone's launch screen before it.
+  it('give the page around the app, and the launch screen, the ground of each theme', () => {
+    const frontend = join(import.meta.dirname, '../../..');
+    const ground = [themes.light.get('--ground'), themes.dark.get('--ground')];
+    const metas = [...readFileSync(join(frontend, 'index.html'), 'utf8').matchAll(/<meta name="theme-color" content="(#[0-9a-f]{6})"/g)];
+    expect(metas.map((m) => m[1])).toEqual(ground);
+    const { colors } = JSON.parse(readFileSync(join(frontend, 'ios/App/App/Assets.xcassets/Ground.colorset/Contents.json'), 'utf8')) as {
+      colors: { color: { components: Record<'red' | 'green' | 'blue', string> } }[];
+    };
+    const hex = (c: string) => c.slice(2).toLowerCase();
+    expect(colors.map(({ color: { components: c } }) => `#${hex(c.red)}${hex(c.green)}${hex(c.blue)}`)).toEqual(ground);
+  });
+
+  // The Mac's quick capture window has a page of its own, with nothing of the app's in it, so it keeps a copy too.
+  it("give the Mac's quick capture window its colours, in each theme", () => {
+    const [light, dark] = readFileSync(join(import.meta.dirname, '../../../electron/capture.css'), 'utf8').split('@media (prefers-color-scheme: dark)');
+    for (const [theme, rules] of [['light', light], ['dark', dark]] as const) {
+      const used = [...rules!.matchAll(/(background|color): (#[0-9a-f]+)/g)].map((m) => `${m[1]} ${m[2]}`);
+      expect(used, theme).toEqual([['background', 'raised'], ['color', 'ink'], ['color', 'ink-3'], ['color', 'danger']].map(([prop, role]) => `${prop} ${themes[theme].get(`--${role}`)}`));
+    }
   });
 
   it('set the matching color-scheme, so scrollbars and form controls follow', () => {
-    expect(css).toMatch(/:root \{\s*color-scheme: light;/);
-    expect(css).toMatch(/:root:not\(\[data-theme='light'\]\) \{\s*color-scheme: dark;/);
-    expect(css).toMatch(/:root\[data-theme='dark'\] \{\s*color-scheme: dark;/);
+    expect(css).toMatch(/:root,\n\[data-colors='brown'\] \{\s*color-scheme: light;/);
+    expect(css).toMatch(/:root:not\(\[data-theme='light'\]\) \[data-colors='brown'\] \{\s*color-scheme: dark;/);
+    expect(css).toMatch(/:root\[data-theme='dark'\] \[data-colors='brown'\] \{\s*color-scheme: dark;/);
   });
 
-  describe.each(['light', 'dark'] as const)('in %s', (theme) => {
-    const raw = (name: string) => themes[theme].get(`--${name}`) ?? '';
+  describe.each(
+    (['brown', ...OTHERS] as const).flatMap((colors) => (['light', 'dark'] as const).map((theme) => [colors, theme] as const)),
+  )('in %s, %s', (colors, theme) => {
+    const raw = (name: string) => sets[colors][theme].get(`--${name}`) ?? '';
     const card = () => parse(raw('card'));
     const colour = (name: string) => over(parse(raw(name)), card());
 
@@ -247,8 +307,7 @@ describe('the colour tokens', () => {
     });
 
     it('draw the checkbox tick in the colour on the accent', () => {
-      const stroke = /stroke='([^']+)'/.exec(raw('check'))?.[1]?.replace('%23', '#');
-      expect(contrast(parse(stroke === 'white' ? '#fff' : stroke!), parse(raw('accent')))).toBeGreaterThanOrEqual(BODY);
+      expect(/stroke='([^']+)'/.exec(raw('check'))?.[1]?.replace('%23', '#')).toBe(raw('on-accent'));
     });
 
     // The focus ring around a toast's button sits on the toast, which is ink, so the usual ring won't do.
@@ -302,14 +361,16 @@ describe('the colour tokens', () => {
 
 // The design's budget (docs/design.md): a new size, space or layer means changing the design, not adding a token.
 describe('the scales', () => {
-  const names = (prefix: string) => [...light.keys()].filter((name) => name.startsWith(prefix));
-  const px = (name: string) => Number(/^(\d+)px$/.exec(light.get(name) ?? '')?.[1]);
+  // In a rule of their own, so a swatch wearing a set of colours keeps the page's sizes; the shadows are colours'.
+  const scales = new Map([...light, ...rule(css.indexOf('\n:root {'))]);
+  const names = (prefix: string) => [...scales.keys()].filter((name) => name.startsWith(prefix));
+  const px = (name: string) => Number(/^(\d+)px$/.exec(scales.get(name) ?? '')?.[1]);
 
   it('hold seven text styles, each a size and a line height, at two weights', () => {
     const styles = ['display', 'title', 'heading', 'body', 'label', 'meta', 'caption'];
     expect(names('--fs-')).toEqual(styles.map((s) => `--fs-${s}`));
     expect(names('--lh-')).toEqual(styles.map((s) => `--lh-${s}`));
-    expect(names('--fw-').map((name) => light.get(name))).toEqual(['400', '600']);
+    expect(names('--fw-').map((name) => scales.get(name))).toEqual(['400', '600']);
     // Nothing under 12px, on any layout.
     expect(Math.min(...names('--fs-').map(px))).toBe(12);
   });
@@ -326,17 +387,17 @@ describe('the scales', () => {
 
   it('size taps, icons and the clear check: one mark, growing with phone text to 96px', () => {
     expect([...names('--tap'), ...names('--icon-'), ...names('--mark')]).toEqual(['--tap', '--tap-compact', '--icon-sm', '--icon-md', '--icon-lg', '--icon-stroke', '--mark']);
-    expect(light.get('--mark')).toBe('min(calc(64 * var(--pt)), 96px)');
+    expect(scales.get('--mark')).toBe('min(calc(64 * var(--pt)), 96px)');
     // Set again where phone text sets --pt, as the text styles are, so the mark follows the text size there.
     expect(css.slice(css.indexOf("[data-layout='phone'] {"))).toMatch(/--mark: min\(calc\(64 \* var\(--pt\)\), 96px\)/);
   });
 
   it('lift with three shadows, stack in six named layers, and move in three durations', () => {
     expect(names('--shadow-')).toHaveLength(3);
-    const layers = names('--z-').map((name) => Number(light.get(name)));
+    const layers = names('--z-').map((name) => Number(scales.get(name)));
     expect(layers).toHaveLength(6);
     expect([...layers].sort((a, b) => a - b)).toEqual(layers);
-    const durations = names('--dur-').map((name) => Number(/^(\d+)ms$/.exec(light.get(name)!)?.[1]));
+    const durations = names('--dur-').map((name) => Number(/^(\d+)ms$/.exec(scales.get(name)!)?.[1]));
     expect(durations).toHaveLength(3);
     // Transitions take 250ms or less.
     expect(Math.max(...durations)).toBeLessThanOrEqual(250);
@@ -346,6 +407,6 @@ describe('the scales', () => {
     const phone = css.slice(css.indexOf("[data-layout='phone'] {"));
     expect(phone).toMatch(/--fs-body: calc\(17 \* var\(--pt\)\)/);
     expect(css).toMatch(/:root\[data-platform='ios'\] \{\s*font: -apple-system-body;\s*--pt: calc\(1rem \/ 17\);/);
-    expect(light.get('--pt')).toBe('1px');
+    expect(scales.get('--pt')).toBe('1px');
   });
 });

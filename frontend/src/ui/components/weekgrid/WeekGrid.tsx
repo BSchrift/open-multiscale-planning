@@ -48,7 +48,7 @@ export interface GridBlock extends Slot {
   clash?: boolean;
   /** Drawn, but never dragged or removed. */
   fixed?: boolean;
-  /** The block being placed: solid orange over the others, and Enter places it through onOpen. */
+  /** The block being placed: solid over the others, and Enter places it through onOpen. */
   draft?: boolean;
   /** Where a change being previewed would put it, as Shift days does: drawn dashed, as a suggestion is. */
   moving?: boolean;
@@ -121,7 +121,7 @@ interface GridLaneItem {
   draw?(style: CSSProperties): ReactNode;
   /** Planning, drawn grey rather than as a one off. */
   planning?: boolean;
-  /** A practice's session for that day, drawn teal as practices are. */
+  /** A practice's session for that day, drawn as practices are. */
   practice?: boolean;
   /** Its set time is taken: the warning icon leads, and alt says why. */
   warn?: boolean;

@@ -1,4 +1,4 @@
-/* Analytics marks. One offs are purple in every chart; a part at zero draws nothing. */
+/* Analytics marks. One offs keep their own colour in every chart; a part at zero draws nothing. */
 
 :where([data-layout='desktop']) .analytics .split{border-radius:var(--radius-block);overflow:hidden}
 :where([data-layout='desktop']) .analytics .split span{border-radius:0}

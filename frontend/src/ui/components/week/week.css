@@ -305,8 +305,8 @@
 }
 
 [data-layout='phone'] .sfdot.on {
-  background: var(--accent);
-  box-shadow: 0 0 0 2px var(--card), 0 0 0 3px var(--accent);
+  background: var(--accent-mark);
+  box-shadow: 0 0 0 2px var(--card), 0 0 0 3px var(--accent-mark);
 }
 
 /* Opened from the slim bar over the day: the days' card gets its bottom edge and lifts. */
@@ -353,7 +353,7 @@
   align-items: center;
   gap: var(--space-1);
   min-height: var(--tap);
-  color: var(--accent);
+  color: var(--link);
   font-weight: var(--fw-strong);
   text-decoration: none;
 }
@@ -399,12 +399,12 @@
 }
 
 [data-layout] .fitring .ffill {
-  stroke: var(--accent);
+  stroke: var(--accent-mark);
   transition: stroke-dasharray var(--dur-slow) var(--ease), stroke var(--dur-slow);
 }
 
 [data-layout] .fitring .fnew {
-  stroke: var(--accent);
+  stroke: var(--accent-mark);
   opacity: 0.45;
 }
 
@@ -464,7 +464,7 @@
 }
 
 [data-layout] .fitpop .fitring .fadd {
-  stroke: var(--accent);
+  stroke: var(--accent-mark);
   stroke-width: 5.25;
 }
 

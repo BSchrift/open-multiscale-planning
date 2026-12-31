@@ -94,6 +94,23 @@ describe('Settings', () => {
       expect(document.documentElement).not.toHaveAttribute('data-theme');
     });
 
+    it('sets the colours for this device: Brown until Orange or Blue is chosen, each by a swatch of its own', async () => {
+      await renderScreen('settings', { layout });
+      const group = within(await screen.findByRole('region', { name: 'Appearance' })).getByRole('group', { name: 'Colors' });
+      const option = (name: string) => within(group).getByRole('button', { name });
+      expect(within(group).getAllByRole('button').map((b) => b.textContent)).toEqual(['Brown', 'Orange', 'Blue']);
+      expect(option('Brown')).toHaveAttribute('aria-pressed', 'true');
+      for (const name of ['Brown', 'Orange', 'Blue']) expect(option(name).querySelector('[data-colors]')).toHaveAttribute('data-colors', name.toLowerCase());
+
+      await userEvent.click(option('Blue'));
+      expect(option('Blue')).toHaveAttribute('aria-pressed', 'true');
+      expect(option('Brown')).toHaveAttribute('aria-pressed', 'false');
+      expect(document.documentElement).toHaveAttribute('data-colors', 'blue');
+
+      await userEvent.click(option('Brown'));
+      expect(document.documentElement).not.toHaveAttribute('data-colors');
+    });
+
     it("reports how the app runs until Diagnostics is unticked, and keeps the choice on this device's storage", async () => {
       const sync = fakeSync();
       await renderScreen('settings', { layout, sync: sync as unknown as AppSync });

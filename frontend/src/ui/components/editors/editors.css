@@ -22,7 +22,7 @@
 
 [data-layout] .wideslider {
   width: 100%;
-  accent-color: var(--accent);
+  accent-color: var(--accent-mark);
 }
 
 [data-layout='phone'] .wideslider {
@@ -175,8 +175,8 @@
 }
 
 [data-layout] .switchrow input:checked {
-  border-color: var(--accent);
-  background: var(--accent);
+  border-color: var(--accent-mark);
+  background: var(--accent-mark);
 }
 
 [data-layout] .switchrow input:checked::after {

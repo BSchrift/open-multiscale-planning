@@ -19,7 +19,7 @@ import { matchesFilter, tagsOf } from './tags';
 import type { TagFilter } from './tags';
 import type { Instant, LocalDate, Milestone, Minutes, Project, Task, TaskCompletion } from './types';
 
-/** Blue for projects, purple for one offs, teal for practices and grey for planning, as Week draws them. */
+/** A hue each for projects, one offs and practices, and grey for planning, as Week draws them. */
 export type DoneKind = 'project' | 'one_off' | 'practice' | 'planning';
 
 export interface DoneRecords {

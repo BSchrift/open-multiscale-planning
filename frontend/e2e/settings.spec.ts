@@ -281,9 +281,44 @@ test('Export diagnostic log downloads a file of what happened here, with no sign
   for (const words of ['Team meeting', 'Family']) expect(text).not.toContain(words);
 });
 
+test('Colors change the app at once, in light and dark, each swatch in its own, and hold from the first paint', async ({ page }, info) => {
+  const phone = info.project.name === 'phone';
+  await page.emulateMedia({ colorScheme: 'light' });
+  await openSettings(page, phone);
+  const group = pane(page, 'Settings').getByRole('group', { name: 'Colors' });
+  const option = (name: string) => group.getByRole('button', { name, exact: true });
+  /** A picked choice's edge and words, which are the accent's, and the swatches' first two colours. */
+  const accent = (name: string) => option(name).evaluate((e) => getComputedStyle(e).color);
+  const swatches = () => group.locator('i').evaluateAll((all) => all.map((e) => getComputedStyle(e).backgroundColor));
+  const [BROWN, BLUE, BLUE_DARK] = ['rgb(149, 77, 24)', 'rgb(42, 89, 127)', 'rgb(141, 187, 226)'];
+  await expect(option('Brown')).toHaveAttribute('aria-pressed', 'true');
+  expect(await accent('Brown')).toBe(BROWN);
+  const drawn = await swatches();
+  expect(new Set([0, 3, 6].map((i) => drawn.slice(i, i + 3).join())).size).toBe(3);
+
+  await option('Blue').click();
+  await expect(option('Blue')).toHaveAttribute('aria-pressed', 'true');
+  expect(await accent('Blue')).toBe(BLUE);
+  expect(await swatches()).toEqual(drawn);
+  await page.emulateMedia({ colorScheme: 'dark' });
+  expect(await accent('Blue')).toBe(BLUE_DARK);
+  expect(await swatches()).not.toEqual(drawn);
+  if (phone) await expectTargets(group.getByRole('button'));
+
+  await page.addInitScript(() => {
+    new MutationObserver((_, observer) => {
+      if (!document.body) return;
+      Object.assign(window, { colorsAtBody: document.documentElement.dataset.colors ?? null });
+      observer.disconnect();
+    }).observe(document, { childList: true, subtree: true });
+  });
+  await page.reload();
+  expect(await page.evaluate(() => (window as unknown as { colorsAtBody: unknown }).colorsAtBody)).toBe('blue');
+});
+
 test('appearance follows the system live until chosen, and a choice holds from the first paint', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
-  const [LIGHT_PAGE, DARK_PAGE] = ['rgb(239, 239, 234)', 'rgb(13, 14, 16)'];
+  const [LIGHT_PAGE, DARK_PAGE] = ['rgb(239, 236, 232)', 'rgb(22, 19, 15)'];
   const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
   await page.emulateMedia({ colorScheme: 'light' });
   await openSettings(page, phone);

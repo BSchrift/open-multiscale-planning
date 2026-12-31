@@ -1,7 +1,7 @@
 /* The Schedule step, on top of the shared week and planning classes. */
 [data-layout] .schnote { color: var(--warn); }
 [data-layout] .schlinkbtn { text-align: left; }
-[data-layout] .schlink { flex: none; color: var(--accent-text); }
+[data-layout] .schlink { flex: none; color: var(--link); }
 /* Its two lines, once something is unscheduled too, take the height of one. */
 [data-layout='phone'] .schsum { padding-block: 0; }
 [data-layout='phone'] .schlines { white-space: pre-line; }

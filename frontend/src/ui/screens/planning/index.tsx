@@ -107,6 +107,8 @@ function Flow(props: { week: LocalDate; current: LocalDate; start?: number; onWe
   // What + Add offers on this step, and whether its menu is open.
   const [addItems, setAddItems] = useState<readonly AddItem[] | null>(null);
   const [menu, setMenu] = useState(false);
+  /** Schedule has a block to place on phone, so its Place here is filled and Continue isn't. */
+  const [placing, setPlacing] = useState(false);
   const addRef = useRef<HTMLButtonElement>(null);
   // What the phone's + does on a step that makes a new task at a time, as Schedule does.
   const [newTask, setNewTask] = useState<(() => void) | null>(null);
@@ -218,7 +220,7 @@ function Flow(props: { week: LocalDate; current: LocalDate; start?: number; onWe
             }}
             back={dayOpen && { unticked: dayOpen.unticked, done: () => setDayOpen(null) }}
           />,
-          <ScheduleStep key="schedule" {...shared} layout={layout} day={scheduleDay} opened={dayOpen?.time} choices={choices} onChoices={setChoices} onContinue={() => go(3)} />,
+          <ScheduleStep key="schedule" {...shared} layout={layout} day={scheduleDay} opened={dayOpen?.time} choices={choices} onChoices={setChoices} onContinue={() => go(3)} onPlacing={setPlacing} />,
           <ReviewStep
             key="review"
             {...shared}
@@ -303,7 +305,7 @@ function Flow(props: { week: LocalDate; current: LocalDate; start?: number; onWe
         {/* The tabs go back a step, so the bar holds only Continue and +. */}
         <div className="flowbot" data-dock>
           <Button
-            variant="primary" className="grow"
+            variant={placing ? 'secondary' : 'primary'} className="grow"
             type="button"
             data-continue
             aria-label={nextName?.label}

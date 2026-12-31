@@ -8,22 +8,22 @@ import WidgetCore
 /// widgets never drift from the app. Only the roles a widget draws with are here.
 enum Token {
     static let light: [String: UInt32] = [
-        "card": 0xFFFFFFFF, "ink": 0x1E2126FF, "ink-2": 0x3D424AFF, "ink-3": 0x5E646EFF, "line": 0x85877FFF,
-        "accent": 0x1F5F8BFF, "on-accent": 0xFFFFFFFF,
-        "project": 0x1F5F8BFF, "project-tint": 0xD5E5F0FF, "project-ink": 0x123B58FF,
-        "practice": 0x0F6E6EFF, "practice-tint": 0xDDF1F0FF, "practice-ink": 0x0B4F4FFF,
-        "oneoff": 0x5B4A9EFF, "oneoff-tint": 0xECE8F6FF, "oneoff-ink": 0x3E3178FF,
-        "hairline": 0x1E21261C, "wash": 0x1E212612, "pressed": 0x1E212621,
-        "ok": 0x1E6B3EFF, "ok-tint": 0x1E6B3E24, "warn": 0x8A5300FF, "warn-tint": 0x8A530024, "danger": 0xB3261EFF, "danger-tint": 0xB3261E24,
+        "card": 0xFFFDF9FF, "ink": 0x262220FF, "ink-2": 0x48433DFF, "ink-3": 0x665C50FF, "line": 0x837362FF,
+        "accent": 0xB05F25FF, "on-accent": 0xFFFDF9FF,
+        "project": 0x314C6BFF, "project-tint": 0xE0E8F1FF, "project-ink": 0x1D3F63FF,
+        "practice": 0x5F8871FF, "practice-tint": 0xDDEADEFF, "practice-ink": 0x0B492FFF,
+        "oneoff": 0x756179FF, "oneoff-tint": 0xEFE3ECFF, "oneoff-ink": 0x4E2F55FF,
+        "hairline": 0x2622201C, "wash": 0x26222012, "pressed": 0x26222021,
+        "ok": 0x2E663CFF, "ok-tint": 0x2E663C24, "warn": 0x5A500FFF, "warn-tint": 0x5A500F24, "danger": 0xAC0C2DFF, "danger-tint": 0xAC0C2D24,
     ]
     static let dark: [String: UInt32] = [
-        "card": 0x1D1F22FF, "ink": 0xE4E5E1FF, "ink-2": 0xC3C6C9FF, "ink-3": 0x9EA3AAFF, "line": 0x787D84FF,
-        "accent": 0x72B3E3FF, "on-accent": 0x1D1F22FF,
-        "project": 0x72B3E3FF, "project-tint": 0x213A4EFF, "project-ink": 0xB5D7F2FF,
-        "practice": 0x5CC4BEFF, "practice-tint": 0x163331FF, "practice-ink": 0x98DDD8FF,
-        "oneoff": 0xB1A3ECFF, "oneoff-tint": 0x2C2645FF, "oneoff-ink": 0xD2C9F7FF,
-        "hairline": 0xE4E5E11C, "wash": 0xE4E5E112, "pressed": 0xE4E5E121,
-        "ok": 0x6FCF97FF, "ok-tint": 0x6FCF9724, "warn": 0xE0A040FF, "warn-tint": 0xE0A04024, "danger": 0xF08A80FF, "danger-tint": 0xF08A8024,
+        "card": 0x252320FF, "ink": 0xF1E9DCFF, "ink-2": 0xCEC6BCFF, "ink-3": 0xB7AC9FFF, "line": 0x86796AFF,
+        "accent": 0xC26F37FF, "on-accent": 0x16130FFF,
+        "project": 0x7898BDFF, "project-tint": 0x2D3C4DFF, "project-ink": 0xC4DCF7FF,
+        "practice": 0x9DCAB1FF, "practice-tint": 0x293F33FF, "practice-ink": 0xC1E3CFFF,
+        "oneoff": 0xB29CB6FF, "oneoff-tint": 0x433546FF, "oneoff-ink": 0xE7D0ECFF,
+        "hairline": 0xF1E9DC1C, "wash": 0xF1E9DC12, "pressed": 0xF1E9DC21,
+        "ok": 0x82C795FF, "ok-tint": 0x82C79524, "warn": 0xD5C66FFF, "warn-tint": 0xD5C66F24, "danger": 0xF8959DFF, "danger-tint": 0xF8959D24,
     ]
 }
 

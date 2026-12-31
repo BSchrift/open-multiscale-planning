@@ -335,6 +335,26 @@ describe('the Schedule step', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Continue to review' }));
     expect(await screen.findByRole('button', { name: 'Finish plan' })).toBeInTheDocument();
   });
+
+  // One filled button: a block's own while there's one to place, then Continue.
+  it('on phone, Continue is outlined while a block is being placed', async () => {
+    await openPlanning({
+      step: 2,
+      layout: 'phone',
+      seed: async (w) => {
+        await w.create('project', { title: 'Write the report', state: 'active', start: '2026-10-01', end: '2026-12-15' }, 'report');
+        await w.create('task', { kind: 'project', project_id: 'report', title: 'Collect the sources', estimate_min: 60 }, 't1');
+        await setWeekPick(w, '2026-11-02', 't1', 60);
+      },
+    });
+    const place = await screen.findByRole('button', { name: 'Place here' });
+    const next = screen.getByRole('button', { name: 'Continue to review' });
+    expect(place).toHaveClass('pri');
+    expect(next).not.toHaveClass('pri');
+    await userEvent.click(place);
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Place here' })).toBeNull());
+    expect(next).toHaveClass('pri');
+  });
 });
 
 describe('the Review step', () => {

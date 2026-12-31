@@ -56,11 +56,11 @@
 [data-layout] .ringface > svg:first-child { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
 [data-layout] :is(.ringface, .nowkey) circle { fill: none; }
 [data-layout] :is(.now, .nowkey, .raised) .rtrack { stroke: var(--line); stroke-width: 2; }
-[data-layout] :is(.now, .nowkey, .raised) .rfill { stroke: var(--accent-text); stroke-width: 6; stroke-linecap: round; transition: stroke-dasharray var(--dur-slow) var(--ease), stroke var(--dur-slow); }
+[data-layout] :is(.now, .nowkey, .raised) .rfill { stroke: var(--accent-mark); stroke-width: 6; stroke-linecap: round; transition: stroke-dasharray var(--dur-slow) var(--ease), stroke var(--dur-slow); }
 [data-layout] .spentring.paused .rfill { stroke: var(--ink-3); }
 [data-layout] :is(.now, .raised) .sign { flex: none; width: var(--icon-md); height: var(--icon-md); }
 [data-layout] :is(.now, .nowkey, .raised) .sign .bars { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
-[data-layout] :is(.now, .nowkey, .raised) .sign .play { fill: var(--accent-text); }
+[data-layout] :is(.now, .nowkey, .raised) .sign .play { fill: var(--accent-mark); }
 [data-layout] .nowlabel { display: flex; align-items: center; gap: var(--space-1); }
 /* The ⓘ keeps the label's line height: its target overhangs it rather than pushing the countdown down. */
 [data-layout] .nowinfo { margin: calc(-1 * var(--space-3)) calc(-1 * var(--space-2)); }
@@ -484,7 +484,7 @@
 [data-layout='desktop'] .ptday .dzone { position: absolute; left: 0; right: 0; background: var(--wash); }
 [data-layout='desktop'] .ptday .dzone.lockz { background: repeating-linear-gradient(135deg, var(--wash) 0 6px, var(--pressed) 6px 12px); }
 [data-layout='desktop'] .ptday .cev.dragblock { z-index: calc(var(--z-raised) + 1); overflow: visible; cursor: grab; user-select: none; font-weight: var(--fw-strong); box-shadow: var(--shadow-2); }
-[data-layout='desktop'] .ptday .cev.dragblock.draft { background: var(--placing); color: var(--on-kind); border: 2px solid var(--placing); box-shadow: inset 0 0 0 1px var(--card), var(--shadow-2); }
+[data-layout='desktop'] .ptday .cev.dragblock.draft { background: var(--placing); color: var(--on-placing); border: 2px solid var(--placing); box-shadow: inset 0 0 0 1px var(--card), var(--shadow-2); }
 [data-layout='desktop'] .ptday .cev.dragblock.beside { left: 50%; }
 [data-layout='desktop'] .ptday .cev.dragblock.lifted { box-shadow: var(--shadow-3); }
 [data-layout='desktop'] .ptday .dragblock:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }

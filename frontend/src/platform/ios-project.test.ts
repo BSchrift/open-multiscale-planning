@@ -81,7 +81,7 @@ describe('the iOS project', () => {
   it('follows the phone’s light or dark from launch, and the page’s own choice reaches the status bar', () => {
     const launch = read('App/Base.lproj/LaunchScreen.storyboard');
     expect(launch).not.toContain('image=');
-    expect(launch).toMatch(/<view key="view"[^>]*>\s*<rect[^>]*\/>\s*(<autoresizingMask[^>]*\/>\s*)?<color key="backgroundColor" systemColor="systemBackgroundColor"\/>/);
+    expect(launch).toMatch(/<view key="view"[^>]*>\s*<rect[^>]*\/>\s*(<autoresizingMask[^>]*\/>\s*)?<color key="backgroundColor" name="Ground"\/>/);
     const capacitor = JSON.parse(readFileSync(join(app, '../../capacitor.config.json'), 'utf8')) as Record<string, { backgroundColor?: string }>;
     expect(capacitor.backgroundColor ?? capacitor.ios?.backgroundColor).toBeUndefined();
 

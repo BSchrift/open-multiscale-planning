@@ -109,7 +109,7 @@ describe('Button', () => {
     expect(screen.getByRole('button', { name: 'Cancel' }).className).toBe('btn');
     // No type unless given, as with a plain <button>, so one in a form still submits it.
     expect(screen.getByRole('button', { name: 'Cancel' }).hasAttribute('type')).toBe(false);
-    expect(screen.getByRole('button', { name: 'Not now' }).className).toBe('btn plain');
+    expect(screen.getByRole('button', { name: 'Not now' }).className).toBe('btn plain words');
     expect(screen.getByRole('button', { name: 'Delete' }).className).toBe('btn danger');
     expect(screen.getByRole('button', { name: 'Yes, delete' }).className).toBe('btn pri danger');
     const small = screen.getByRole('button', { name: 'Small' });

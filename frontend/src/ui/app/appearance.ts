@@ -34,6 +34,11 @@ export function setAppearance(next: Appearance): void {
   }
   if (next === 'system') delete document.documentElement.dataset.theme;
   else document.documentElement.dataset.theme = next;
+  // What a phone's browser draws around the page (index.html).
+  for (const meta of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) {
+    const { scheme } = meta.dataset;
+    meta.setAttribute('media', next === 'system' ? `(prefers-color-scheme: ${scheme})` : scheme === next ? 'all' : 'not all');
+  }
   for (const notify of listeners) notify();
 }
 

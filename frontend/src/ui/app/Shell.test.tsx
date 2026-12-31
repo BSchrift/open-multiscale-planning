@@ -214,13 +214,12 @@ describe('shell on desktop', () => {
     await waitFor(() => expect(document.querySelector('.flowpane')).not.toBeNull());
   });
 
-  // One filled button per view: Capture is always there, so it's outlined and the page's own primary stands out.
-  it('draws Capture in the sidebar as an outlined button', async () => {
+  // Planning's step has the one filled button there, so Capture is outlined until it's left.
+  it('fills Capture in the sidebar, and not Search', async () => {
     await renderApp();
     await showsPane('Today');
-    const button = screen.getByRole('button', { name: /Capture/ });
-    expect(button).toHaveClass('btn');
-    expect(button).not.toHaveClass('pri');
+    expect(screen.getByRole('button', { name: /Capture/ })).toHaveClass('btn', 'pri');
+    expect(screen.getByRole('button', { name: /Search/ })).not.toHaveClass('pri');
   });
 
   it("the Mac's capture shortcut opens what Capture's button does, and is left to its own window over a dialog", async () => {

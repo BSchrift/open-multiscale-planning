@@ -726,8 +726,12 @@ has only what says whether there is (`needed.ts`, `load.tsx`), and none of the n
   edge, does one thing in under five seconds, keeps still, and drops behind the edge as the person goes on. She never
   holds up a press, never speaks, and is hidden from screen readers. No two steps running have the same move. With
   reduced motion she's a held pose, and at the accessibility text sizes the words have her room.
-- **Skip is always there** and asks first, saying what's missed. Escape and the browser's Back ask it too. Settings,
-  Tutorials, shows any of the three again.
+- **Skip is always there** and asks first, saying what's missed. Escape and the browser's Back ask it too.
+- **Settings, Tutorials, shows any of them again, or starts all three over, as often as somebody likes.** Each opens where it
+  starts, setup's two pages, Today or planning a stretch, and begins at once. One shown again is kept in memory only: left
+  part way, nothing of it comes back another day. Started over, they come in turn on that device, as for somebody new.
+- **Looking round changes nothing.** Planning opened by a tutorial starts at its first step, and keeps no step, no time and no
+  automatic pick until the person changes something in it themselves. A step with nothing to point at is passed over.
 - **It's never shown to somebody who was here before it**, unless they ask: not on a second device, nor to somebody who
   signs in part way through setup.
 

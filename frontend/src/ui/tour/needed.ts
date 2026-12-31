@@ -12,11 +12,12 @@ export function tourIs(next: typeof now) {
   listeners.forEach((listener) => listener());
 }
 
-const kept = (key: string) => localStorage.getItem(`multiscale.tour.${key}`);
+const kept = (key: string) => localStorage.getItem(`multiscale.${key}`);
 function read() {
   try {
-    // Setup has begun the first here, or one was asked for, and they aren't all over.
-    return now.over ? 'over' : (now.needed ?? (kept('first-week') && !kept('over'))) ? 'needed' : null;
+    // Setup has begun the first here, and they aren't all over. Or the page went while setup was open again, and the
+    // tour puts what was typed there in the Inbox.
+    return now.over ? 'over' : (now.needed ?? ((kept('tour.first-week') && !kept('tour.over')) || kept('setup.again'))) ? 'needed' : null;
   } catch {
     return null;
   }

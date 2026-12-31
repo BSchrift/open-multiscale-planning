@@ -51,3 +51,25 @@
 [data-layout] .calhours .card {
   padding: var(--space-4);
 }
+
+/* Both pages again, as a flow: on phone under a header, as planning is, and all of it scrolls at the accessibility sizes. */
+[data-layout='phone'] .setupagain {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+[data-layout='phone'] .setupagain > .scroll {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  padding: var(--space-4) var(--space-4) max(var(--space-4), var(--home));
+  overflow-y: auto;
+}
+
+[data-layout='phone'] .flowpane.big :is(.setupagain, .setupagain > .scroll) {
+  flex: none;
+  overflow: visible;
+}

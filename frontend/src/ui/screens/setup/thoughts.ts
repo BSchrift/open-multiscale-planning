@@ -19,6 +19,8 @@ export interface Thought {
 export const TYPED = 'setup.items';
 export const TYPING = 'setup.typed';
 export const AT = 'setup.at';
+/** There while setup's pages are open again (Again.tsx), so the next launch knows if the page went from them (needed.ts). */
+export const AGAIN = 'setup.again';
 const kept = (key: string) => `multiscale.${key}`;
 
 /** Each line that's something, so a pasted list is one thought a line. */
@@ -50,7 +52,7 @@ async function save(db: Db, clock: Clock) {
   const lines = linesOf(stickyValue(localStorage.getItem(kept(TYPING)), ''));
   const left = [...stickyValue<Thought[]>(localStorage.getItem(kept(TYPED)), []), ...lines.map((text) => ({ id: newId(clock), text }))];
   if (lines.length) localStorage.setItem(kept(TYPED), JSON.stringify(left));
-  for (const key of [TYPING, AT]) localStorage.removeItem(kept(key));
+  for (const key of [TYPING, AT, AGAIN]) localStorage.removeItem(kept(key));
   if (left.length) await transact(db, clock, (w) => saveThoughts(w, left));
   localStorage.removeItem(kept(TYPED));
 }

@@ -218,6 +218,20 @@ async function opened(page: Page, records: Seed[], stored: Record<string, unknow
 const SET_UP: Seed = { type: 'settings', id: 'settings', fields: { setup_done_at: '2026-01-01T00:00:00.000Z' } };
 const press = (l: Locator) => l.click();
 
+/** Settings' rows for them. */
+async function tutorials(page: Page, phone: boolean) {
+  const main = page.getByRole('navigation', { name: 'Main' });
+  if (phone) await main.getByRole('button', { name: 'More' }).click();
+  const again = page.getByRole('region', { name: 'Tutorials' });
+  const row = (phone ? page.locator('.pane[aria-hidden="false"]') : main).getByRole('button', { name: /^Settings/ }).first();
+  // The phone's More tab is as it was left, with Settings open.
+  await expect(again.or(row).first()).toBeVisible();
+  if (!(await again.isVisible())) await row.click();
+  await again.scrollIntoViewIfNeeded();
+  if (process.env.SHOTS_DIR) await page.screenshot({ path: `${process.env.SHOTS_DIR}/settings-${phone ? 'phone' : 'desktop'}.png` });
+  return again;
+}
+
 for (const [width, height] of [...PHONES, ...WIDER]) {
   // In dark at one size of each, since what's where is the same in both.
   const dark: Look[] = width === 393 || width === 1280 ? [{ largest: false, scheme: 'dark' }] : [];
@@ -285,6 +299,23 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
       await steps('today-now', 'capture', 'inbox-list', 'plan-cards', 'oneoffs-list', 'more-search');
       done();
     });
+
+    // Setup's pages again are under a header, and on phone scroll in what's left.
+    if ([320, 393, 900].includes(width))
+      test(`covers nothing on setup's pages shown again, ${size}`, async ({ page }, info) => {
+        test.skip(onMac, "the Mac app's build can't be made to look signed in");
+        await signedIn(page);
+        const { steps, done } = await sized(page, { phone: info.project.name === 'phone', width, height, ...look });
+        const availability = [{ days: 'all', from: 22 * 60, to: 7 * 60, projects: true, one_offs: true }, { days: 'weekdays', from: 12 * 60, to: 13 * 60, projects: true, one_offs: false }];
+        await opened(page, [{ ...SET_UP, fields: { ...SET_UP.fields, availability } }, { type: 'calendar', id: 'calendar', fields: { connected: true } }], {});
+        await tutorials(page, info.project.name === 'phone');
+        await press(page.getByRole('button', { name: 'Show again: Your first week' }));
+        await steps('hours-calendar', 'hours-free');
+        await press(page.getByRole('button', { name: 'Continue' }));
+        await steps('mind-add');
+        await press(page.getByRole('button', { name: 'Save and exit' }));
+        done();
+      });
 
     test(`covers nothing in the first stretch, ${size}`, async ({ page }, info) => {
       const { steps, done } = await sized(page, { phone: info.project.name === 'phone', width, height, ...look });
@@ -450,26 +481,14 @@ test('is shown again from Settings, one tutorial at a time, from where each star
     { type: 'week_plan', id: `week:${WEEK}`, fields: { week_start: WEEK, finished_at: '2026-11-02T14:00:00.000Z' } },
     { type: 'task', id: 't1', fields: { kind: 'inbox', title: 'Book the boiler service' } },
   ], { 'multiscale.tour.first-week': seen, 'multiscale.tour.around': seen, 'multiscale.tour.first-stretch': seen });
-  const settings = async () => {
-    const main = page.getByRole('navigation', { name: 'Main' });
-    if (phone) await main.getByRole('button', { name: 'More' }).click();
-    const again = page.getByRole('region', { name: 'Tutorials' });
-    const row = (phone ? page.locator('.pane[aria-hidden="false"]') : main).getByRole('button', { name: /^Settings/ }).first();
-    // The phone's More tab is as it was left, with Settings open.
-    await expect(again.or(row).first()).toBeVisible();
-    if (!(await again.isVisible())) await row.click();
-    await again.scrollIntoViewIfNeeded();
-    if (process.env.SHOTS_DIR) await page.screenshot({ path: `${process.env.SHOTS_DIR}/settings-${info.project.name}.png` });
-    return again;
-  };
-  await (await settings()).getByRole('button', { name: 'Show again: Around the app' }).click();
+  await (await tutorials(page, phone)).getByRole('button', { name: 'Show again: Around the app' }).click();
   await at(page, 'capture');
   await page.keyboard.press('Escape');
   await page.waitForTimeout(400);
   await tip(page).getByRole('button', { name: 'Skip it' }).click();
   await gone(page);
-  await (await settings()).getByRole('button', { name: 'Show again: Your first week' }).click();
-  await at(page, 'week-steps');
+  await (await tutorials(page, phone)).getByRole('button', { name: 'Show again: Your first week' }).click();
+  await at(page, 'hours-free');
 });
 
 test('points out every row of the menu beside it, keeps out of its way, and goes back if nothing is chosen', async ({ page }, info) => {

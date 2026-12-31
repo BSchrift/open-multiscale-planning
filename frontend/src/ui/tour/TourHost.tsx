@@ -17,7 +17,7 @@ import { Card } from './Card';
 import { place, scrollFor } from './place';
 import type { Size, Spot, Standing, View } from './place';
 import { tourIs } from './needed';
-import { begun, pageShown, progressOf, setupPassed, tourOver } from './progress';
+import { begun, endAgain, pageShown, progressOf, round, setupPassed, shownAgain, tourOver } from './progress';
 import { LEAVES, roomFor, standOn, tallIn } from './mosa/guide';
 import { Mosa } from './mosa/Mosa';
 import { TOURS } from './tours';
@@ -65,6 +65,8 @@ function placeOf(tour: AnyTour, page: Page): [number, number] {
 
 /** Steps left once something they lit was pressed, for when what that opened has gone. */
 let left: { run: Run; by: HTMLElement | null } | null = null;
+/** Which time round those are from: started over or shown again, a tutorial has nothing left from the last. */
+let known = 0;
 
 /** What opens a menu that was closed with nothing chosen, and how often it was. Another thing to put away has its own. */
 let shut: { opener: HTMLElement; times: number } | null = null;
@@ -95,14 +97,19 @@ function tellRows(now: Run | null) {
 }
 
 /** The page on show that a tour has yet to show. */
-function waiting(): { run: Run; el: HTMLElement } | null {
+function waiting(setup: boolean): { run: Run; el: HTMLElement } | null {
+  if (known !== round()) [left, shut, known] = [null, null, round()];
+  const again = shownAgain();
+  // Here only for what was typed.
+  if (!again && !setup && !begun('first-week')) return null;
   for (const tour of TOURS) {
-    const { pages, over, asked } = progressOf(tour.id);
-    if (over || (!asked && tour.after && !begun(tour.after))) continue;
+    const { pages, over } = progressOf(tour.id);
+    if (again ? again.id !== tour.id : over || (tour.after && !begun(tour.after))) continue;
     for (const [i, page] of tour.pages.entries()) {
       // Its first page begins it, and a tour that travels goes on by itself from there.
       if (pages.includes(page.id) || (i > 0 && (tour.travels || !pages.length))) continue;
-      if (page.unless && componentsOf(page.unless).length) continue;
+      const asked = again && page.asked;
+      if (!asked && page.unless && componentsOf(page.unless).length) continue;
       if (page.needs && !pages.includes(page.needs)) continue;
       if (left && left.run.tour.id === tour.id && left.run.steps[0]!.page.id === page.id) {
         // What it asks is answered first, and its Undo has its time.
@@ -114,7 +121,7 @@ function waiting(): { run: Run; el: HTMLElement } | null {
       const { back, opener, times } = openerOf(tour, page);
       // Closed twice with nothing chosen, it's left alone, so the rest of the card can be reached.
       if (times > 1) continue;
-      const el = onShow(page.at ?? page.steps[0]!.id);
+      const el = onShow(asked || (page.at ?? page.steps[0]!.id));
       if (el) return { run: run(tour, tour.travels ? tour.pages : [page]), el };
       // Closed once, what opens it is shown again.
       if (times && back && opener && onShow(back.step.id)) return { run: { tour, steps: [back] }, el: opener };
@@ -158,14 +165,34 @@ function clock(el: HTMLElement, ms: number): () => number {
   return () => (!el.isConnected || animation.playState === 'finished' || animation.playState === 'idle' ? 1 : ease(animation.effect!.getComputedTiming().progress ?? 0));
 }
 
+/** A page just gone to: whether it has drawn, and has stayed as it is for so long since, so what isn't on it by now won't be. */
+function watchPage() {
+  let changed = performance.now();
+  const changes = new MutationObserver((all) => {
+    if (all.some(({ target }) => !(target as Element).closest('.tour'))) changed = performance.now();
+  });
+  changes.observe(document.body, { childList: true, subtree: true });
+  return {
+    without: (ms: number) => performance.now() - changed > ms && !!document.querySelector('.pane[aria-hidden="false"]')?.textContent?.trim(),
+    stop: () => changes.disconnect(),
+  };
+}
+
 /** The app's tutorials. `setup` is where the first begins, before there's an app to be shown round. */
 export default function TourHost({ setup }: { setup?: boolean | undefined }) {
   const { db, clock: time } = useApp();
+  const flow = useOptionalNav()?.flow;
   const [now, setNow] = useState<Run | null>(null);
+  // Shown again, it's over once they've left planning, or a stretch's: nothing of it comes back another day.
+  const planned = useRef(false);
+  useEffect(() => {
+    if (planned.current && !flow && shownAgain()?.id !== 'around') endAgain();
+    planned.current = !!flow;
+  }, [flow]);
   useEffect(() => {
     if (setup) return;
     setupPassed();
-    void saveLeft(db, time);
+    void saveLeft(db, time).then(() => tourIs({}));
   }, [setup, db, time]);
   useEffect(() => {
     if (now) return;
@@ -178,7 +205,7 @@ export default function TourHost({ setup }: { setup?: boolean | undefined }) {
       looking = true;
       let since = performance.now();
       let was = '';
-      for (let found = waiting(); found && !stop; found = waiting()) {
+      for (let found = waiting(!!setup); found && !stop; found = waiting(!!setup)) {
         const { x, y, w } = boxOf([found.el]);
         const is = [found.run.tour.id, found.run.steps[0]!.step.id, x, y, w].join();
         if (is !== was || !settled(found.el)) since = performance.now();
@@ -195,7 +222,7 @@ export default function TourHost({ setup }: { setup?: boolean | undefined }) {
       stop = true;
       watch.disconnect();
     };
-  }, [now]);
+  }, [now, setup]);
   useEffect(() => tellRows(now), [now]);
   useEffect(() => () => tell(null), []);
   // The same one each time it's drawn: a new one would start the steps again.
@@ -326,22 +353,25 @@ function Running(props: { run: Run; onEnd(): void }) {
       };
       for (let i = to; i >= 0 && i < steps.length; i += way) {
         const { page, step } = steps[i]!;
+        let drawn: ReturnType<typeof watchPage> | null = null;
         const there = !!page.go && !!latest.current && (latest.current.tab !== page.go || !!latest.current.flow);
         if (there) {
           if (!(await left())) return;
           arrive();
           lit.current = null;
           setAt(null);
-          latest.current!.selectTab(page.go!);
+          latest.current!.go(page.go!);
+          drawn = watchPage();
         }
         const until = performance.now() + (there ? WAIT.there : WAIT.here);
-        for (let was = ''; performance.now() < until; await frame()) {
-          if (turn !== seeking.current) return;
+        for (let was = ''; performance.now() < until && !drawn?.without(WAIT.here); await frame()) {
+          if (turn !== seeking.current) return drawn?.stop();
           const els = componentsOf(step.id, step.together);
           if (!els.length || !settled(els[0]!)) continue;
           const { x, y, w, h } = boxOf(els);
           const is = [x, y, w, h].join();
           if (is === was) {
+            drawn?.stop();
             if (!(await left())) return;
             setMissing((m) => new Set([...m, ...passed]));
             arrive();
@@ -351,6 +381,7 @@ function Running(props: { run: Run; onEnd(): void }) {
           }
           was = is;
         }
+        drawn?.stop();
         passed.add(i);
       }
       // Nothing further on is there, so this was the last.

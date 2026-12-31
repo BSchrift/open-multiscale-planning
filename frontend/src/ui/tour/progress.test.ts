@@ -1,7 +1,7 @@
 import { renderHook } from '@testing-library/react';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { tourIs, useTour } from './needed';
-import { begun, pageShown, progressOf, setupFinished, setupPassed, showAgain, tourOver } from './progress';
+import { begun, endAgain, pageShown, progressOf, setupFinished, setupPassed, showAgain, shownAgain, startOver, tourOver } from './progress';
 import { TOURS } from './tours';
 
 const [week, around, stretch] = TOURS as [(typeof TOURS)[number], (typeof TOURS)[number], (typeof TOURS)[number]];
@@ -16,6 +16,7 @@ const app = () => {
 beforeEach(() => localStorage.clear());
 afterEach(() => {
   vi.restoreAllMocks();
+  endAgain();
   tourIs({ needed: undefined });
 });
 
@@ -41,12 +42,67 @@ it('is off for them too when they had skipped the first, and when saving setup h
   expect(over()).toEqual(['skipped', 'skipped', 'skipped']);
 });
 
-it('is still there for them to ask for', () => {
-  pageShown(week, 'hours');
-  app();
-  showAgain(stretch);
-  expect(app()).toBe(true);
-  expect(over()).toEqual(['skipped', 'skipped', undefined]);
+describe('shown again', () => {
+  const kept = () => TOURS.map((t) => localStorage.getItem(`multiscale.tour.${t.id}`));
+
+  it('shows the one asked for from its first page, to somebody from before there were any, and keeps nothing of it', () => {
+    showAgain('first-stretch');
+    expect(app()).toBe(true);
+    expect(shownAgain()?.id).toBe('first-stretch');
+    pageShown(stretch, 'goals');
+    expect(progressOf('first-stretch').pages).toEqual(['goals']);
+    endAgain();
+    expect(app()).toBe(false);
+    expect(localStorage.length).toBe(0);
+  });
+
+  it('is over with its last page, or as it is skipped, however often it is asked for', () => {
+    for (const { id } of TOURS) tourOver(id, 'finished');
+    const was = kept();
+    for (let i = 0; i < 2; i++) {
+      showAgain('first-week');
+      for (const page of week.pages) {
+        expect(needed()).toBe(true);
+        pageShown(week, page.id);
+      }
+      expect(shownAgain()).toBe(null);
+      showAgain('around');
+      expect(progressOf('around').pages).toEqual([]);
+      tourOver('around', 'skipped');
+      expect(needed()).toBe(false);
+    }
+    expect(kept()).toEqual(was);
+  });
+
+  it("goes through setup's pages too, which a first time already has behind it", () => {
+    setupFinished(true);
+    showAgain('first-week');
+    for (const page of week.pages) if (!page.setup) pageShown(week, page.id);
+    expect(shownAgain()?.id).toBe('first-week');
+  });
+
+  it('is over with the first time too, for somebody still being shown it, and leaves the first time be when left', () => {
+    setupFinished(true);
+    pageShown(week, 'inbox');
+    showAgain('first-week');
+    endAgain();
+    expect(progressOf('first-week')).toEqual({ pages: ['inbox'], here: true });
+    showAgain('first-week');
+    tourOver('first-week', 'skipped');
+    expect(over()).toEqual(['skipped', undefined, undefined]);
+  });
+
+  it('starts all three over, each in its turn, whatever became of them', () => {
+    for (const { id } of TOURS) tourOver(id, 'skipped');
+    showAgain('around');
+    startOver();
+    expect(shownAgain()).toBe(null);
+    expect(TOURS.map((t) => progressOf(t.id))).toEqual([{ pages: [], here: true }, { pages: [] }, { pages: [] }]);
+    // As the app opens another day, too.
+    tourIs({ needed: undefined });
+    expect(app()).toBe(true);
+    expect(over()).toEqual([undefined, undefined, undefined]);
+  });
 });
 
 it("begins in the app where setup couldn't show it, and is finished without setup's pages", () => {

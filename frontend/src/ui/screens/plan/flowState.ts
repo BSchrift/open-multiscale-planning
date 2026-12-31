@@ -74,7 +74,11 @@ const listeners = new Set<() => void>();
 let lastRaw: string | null = null;
 let last: PlanFlow = EMPTY;
 
+/** While its tutorial has planning open to be looked at, where it is isn't kept, and what was kept is as it was. */
+let looking = false;
+
 function raw(): string | null {
+  if (looking) return lastRaw;
   try {
     return localStorage.getItem(KEY);
   } catch {
@@ -126,7 +130,7 @@ export function readFlow(): PlanFlow {
 export function writeFlow(patch: Partial<PlanFlow>): void {
   const next = JSON.stringify({ ...readFlow(), ...patch });
   try {
-    localStorage.setItem(KEY, next);
+    if (!looking) localStorage.setItem(KEY, next);
   } catch {
     // Storage can be blocked; the flow still works for this session.
   }
@@ -232,6 +236,36 @@ export function adoptProgress(settings: CadenceSettings & { plan_progress?: Plan
 
 /** Back to nothing begun, once a plan is finished. */
 export const resetFlow = () => writeFlow(EMPTY);
+
+/**
+ * From its first step, for a look round, with what was noted and changed before still there to see. Nobody is told: it's
+ * called as planning is first drawn, and only planning is to know.
+ */
+export function lookRound({ note, changes }: PlanFlow): void {
+  looking = true;
+  last = { ...EMPTY, note, changes };
+  lastRaw = JSON.stringify(last);
+}
+
+/** Over: planning is where it was. */
+export function looked(): void {
+  if (!looking) return;
+  looking = false;
+  for (const notify of listeners) notify();
+}
+
+/** They've begun to plan in it: it goes on from the step they're at, with what was kept, here or on another device. */
+export function goOn(settings: CadenceSettings & { plan_progress?: PlanProgress | null }, on: LocalDate): void {
+  if (!looking) return;
+  const at = readFlow();
+  looked();
+  adoptProgress(settings, on);
+  if (!readFlow().begun) beginFlow();
+  const was = readFlow();
+  const both = (key: 'seen' | 'done') => [...new Set([...was[key], ...at[key]])];
+  writeFlow({ begunOn: was.begunOn ?? on, for: at.for, seen: both('seen'), done: both('done') });
+  if (at.stepKey) goToStep(at.stepKey);
+}
 
 const subscribe = (notify: () => void) => {
   listeners.add(notify);

@@ -23,8 +23,8 @@ interface Voice {
   skip: string;
   /** What Skip asks, for each tutorial. */
   ask: Record<TourId, Words & { stay: string; leave: string }>;
-  /** In Settings: a row for each tutorial, to see it again. */
-  settings: { heading: string; again: string } & Record<TourId, string>;
+  /** In Settings: a row for each tutorial, to see it again, and one for all of them, from the beginning. */
+  settings: { heading: string; again: string; all: string; over: string } & Record<TourId, string>;
   /** What a screen reader calls the whole of it. */
   name: string;
   /** Which of its pages the person is on, which a screen reader hears after each step. */
@@ -43,11 +43,15 @@ export const voice: Voice = {
     around: { title: 'Are you sure?', body: "You won't see the rest of the tips for getting around the app.", stay: 'Keep going', leave: 'Skip it' },
     'first-stretch': { title: 'Are you sure?', body: "You won't see the rest of the tips for planning a stretch.", stay: 'Keep going', leave: 'Skip it' },
   },
-  settings: { heading: 'Tutorials', 'first-week': 'Your first week', around: 'Around the app', 'first-stretch': 'Your first stretch', again: 'Show again' },
+  settings: { heading: 'Tutorials', 'first-week': 'Your first week', around: 'Around the app', 'first-stretch': 'Your first stretch', again: 'Show again', all: 'All three, from the beginning', over: 'Start over' },
   name: 'Tutorial',
   count: (page, pages) => `${page} of ${pages}`,
   steps: {
-    'hours-calendar': { title: 'Sync your calendar', body: 'Connect Google Calendar to plan around your schedule.' },
+    'hours-calendar': {
+      title: 'Sync your calendar',
+      body: 'Connect Google Calendar to plan around your schedule.',
+      kinds: { connected: { title: 'Your calendar is synced!', body: 'Your events already count toward your week, so you can plan around them.' } },
+    },
     'hours-free': { title: 'Make sure to rest!', body: 'Nobody should be productive all the time! Reserve some time to relax.' },
     'mind-add': { title: 'What have you been meaning to do?', body: 'Type a few things. Then press Start planning.' },
 

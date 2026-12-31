@@ -1,12 +1,13 @@
-// Settings' rows that show a tutorial again, each on its own. It starts where the tutorial does: planning the week, Today,
-// or planning a stretch. Offline, a browser may not have the tour's code yet: then it says so, and nothing else changes.
+// Settings' rows that show a tutorial again, whenever they like, and all three over. Each opens where it starts, setup's two
+// pages, Today or planning a stretch, and begins at once. Offline, a browser may not have the tour's code yet: then it says
+// so, and nothing else changes.
 
 import { useId } from 'react';
 import { useNav } from '../../app/nav';
 import { useToast } from '../../components/Toast';
 import { Button } from '../../components/ds/Button';
 import { TourHost } from '../../tour/load';
-import { showAgain } from '../../tour/progress';
+import { showAgain, startOver } from '../../tour/progress';
 import { TOURS } from '../../tour/tours';
 import type { TourId } from '../../tour/tours';
 import { voice } from '../../tour/words';
@@ -18,27 +19,31 @@ export function Tutorials() {
   const nav = useNav();
   const toast = useToast();
   const id = useId();
-  const start = (tour: TourId) => (tour === 'around' ? nav.selectTab('today') : nav.openFlow(tour === 'first-week' ? 'planning' : 'plan'));
+  const open: Record<TourId, () => void> = {
+    'first-week': () => nav.openFlow('setup', { again: 'yes' }),
+    around: () => nav.go('today'),
+    'first-stretch': () => nav.openFlow('plan', { tour: 'yes' }),
+  };
+  const start = async (from: TourId, begin: () => void) => {
+    if (!(await TourHost.preload())) return toast.show("Couldn't show the tutorial. Check your connection.");
+    begin();
+    open[from]();
+  };
+  const rows = [
+    ...TOURS.map((tour) => ({ name: words[tour.id], says: words.again, press: () => start(tour.id, () => showAgain(tour.id)) })),
+    { name: words.all, says: words.over, press: () => start('first-week', startOver) },
+  ];
   return (
     <section className="stack8" aria-labelledby={id}>
       <h2 id={id}>{words.heading}</h2>
       <div className="card settinggroup">
-        {TOURS.map((tour) => (
+        {rows.map(({ name, says, press }) => (
           <SettingRow
-            key={tour.id}
-            name={words[tour.id]}
+            key={name}
+            name={name}
             trailing={
-              <Button
-                size="compact"
-                type="button"
-                label={`${words.again}: ${words[tour.id]}`}
-                onClick={async () => {
-                  if (!(await TourHost.preload())) return toast.show("Couldn't show the tutorial. Check your connection.");
-                  showAgain(tour);
-                  start(tour.id);
-                }}
-              >
-                {words.again}
+              <Button size="compact" type="button" label={`${says}: ${name}`} onClick={press}>
+                {says}
               </Button>
             }
           />

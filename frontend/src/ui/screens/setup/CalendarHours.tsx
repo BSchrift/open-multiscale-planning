@@ -13,7 +13,7 @@ import { Button } from '../../components/ds/Button';
 import { UnavailableList } from '../settings/Availability';
 import { useCalendarCall } from '../settings/useCalendarCall';
 
-export function CalendarHours(props: { layout: Layout; heading: RefObject<HTMLHeadingElement | null>; onBack(): void; onDone(): void }) {
+export function CalendarHours(props: { layout: Layout; heading: RefObject<HTMLHeadingElement | null>; /** Not there where there's no page before it. */ onBack?: (() => void) | undefined; onDone(): void }) {
   const { layout } = props;
   const phone = layout === 'phone';
   const { sync, clock } = useApp();
@@ -38,7 +38,7 @@ export function CalendarHours(props: { layout: Layout; heading: RefObject<HTMLHe
         Calendar and hours
       </h1>
       {!!sync && data.calendar?.connected && (
-        <section className="stack8" aria-labelledby="ch-cal">
+        <section className="stack8" data-tour="hours-calendar" data-tour-kind="connected" aria-labelledby="ch-cal">
           <h2 id="ch-cal">Google Calendar</h2>
           <div>
             <Pill tone="green">Connected</Pill>
@@ -79,9 +79,11 @@ export function CalendarHours(props: { layout: Layout; heading: RefObject<HTMLHe
         </div>
       </section>
       <div className="row">
-        <Button className={phone ? 'grow' : undefined} type="button" onClick={props.onBack}>
-          Back
-        </Button>
+        {props.onBack && (
+          <Button className={phone ? 'grow' : undefined} type="button" onClick={props.onBack}>
+            Back
+          </Button>
+        )}
         <Button className={phone ? 'grow' : undefined} variant="primary" type="button" onClick={props.onDone}>
           Continue
         </Button>

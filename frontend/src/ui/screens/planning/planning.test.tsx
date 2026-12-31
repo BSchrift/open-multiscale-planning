@@ -645,6 +645,43 @@ describe('the Review step', () => {
     expect((await blocksOf(t.db, 'planning:week:2026-11-09')).map((b) => b.id)).toEqual(['p9']);
   });
 
+  describe('opened by its tutorial, to be looked at', () => {
+    const STEP = 'multiscale.planning.step.2026-11-02';
+    const look = async () => {
+      const close = vi.fn();
+      const t = await openPlanning({ seed: seedWeek, step: 3, params: { step: 'inbox', tour: 'yes' }, close });
+      expect(await screen.findByRole('button', { name: /^1\. Inbox/ })).toHaveAttribute('aria-current', 'step');
+      await userEvent.click(screen.getByRole('button', { name: '2. Pick tasks' }));
+      await screen.findByRole('button', { name: 'Add 2h to this week: Collect the sources' });
+      t.clock.set('2026-11-02T20:03:00Z');
+      return { t, close };
+    };
+
+    it('changes nothing by being opened, gone through and left', async () => {
+      const { t, close } = await look();
+      const was = await t.db.all('SELECT * FROM outbox');
+      await userEvent.click(screen.getByRole('button', { name: 'Save and exit' }));
+      await waitFor(() => expect(close).toHaveBeenCalled());
+      cleanup();
+      expect(await listRecords(t.db, 'week_pick')).toEqual([]);
+      expect(await listRecords(t.db, 'week_plan')).toEqual([]);
+      expect(await t.db.all('SELECT * FROM outbox')).toEqual(was);
+      expect(localStorage.getItem(STEP)).toBe('3');
+    });
+
+    it('is planning as ever from the first thing they change in it', async () => {
+      const { t, close } = await look();
+      await userEvent.click(screen.getByRole('button', { name: 'Add 2h to this week: Collect the sources' }));
+      // Then the one off with a day in the week is picked too.
+      await waitFor(async () => expect((await getRecord(t.db, 'week_pick', weekPickId('2026-11-02', 'o1')))?.minutes).toBe(90));
+      await userEvent.click(screen.getByRole('button', { name: 'Save and exit' }));
+      await waitFor(() => expect(close).toHaveBeenCalled());
+      expect(await getRecord(t.db, 'week_plan', weekPlanId('2026-11-02'))).toMatchObject({ planning_min: 3 });
+      cleanup();
+      expect(localStorage.getItem(STEP)).toBe('1');
+    });
+  });
+
   describe('the time spent planning', () => {
     it('counts the minutes you were active, and closing the flow adds them to the week with when it began', async () => {
       const close = vi.fn();

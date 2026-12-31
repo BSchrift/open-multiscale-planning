@@ -11,21 +11,23 @@ import { flushSync } from 'react-dom';
 import { nowInstant } from '../../../core/dates';
 import { getMeta, META } from '../../../core/db';
 import { reached } from '../../../core/reached';
-import { newId, updateSettings } from '../../../core/records';
+import { updateSettings } from '../../../core/records';
 import { isSignedIn, syncStatus } from '../../../core/sync';
 import { start } from '../../app/nav';
 import { browserBack } from '../../app/goBack';
-import type { ScreenProps } from '../../app/registry';
+import type { Layout, ScreenProps } from '../../app/registry';
 import { useApp, useMutation, useQuery, useStickyState } from '../../app/store';
 import { Pill } from '../../components/Pill';
 import { useToast } from '../../components/Toast';
 import { EraseButton, notSynced } from '../settings/SignOut';
 import { Button } from '../../components/ds/Button';
-import { ListRow } from '../../components/ds/Layout';
 import { Tour } from '../../tour/load';
 import { setupFinished } from '../../tour/progress';
+import { SetupAgain } from './Again';
 import { CalendarHours } from './CalendarHours';
-import { AT, linesOf, saveLeft, saveThoughts, TYPED, TYPING } from './thoughts';
+import { Mind, useMind } from './Mind';
+import type { Then } from './Mind';
+import { AT, saveThoughts } from './thoughts';
 import type { Thought } from './thoughts';
 import './setup.css';
 
@@ -74,8 +76,12 @@ function useSigningOut(state: 'pressed' | 'done' | null, left: number, signingIn
 }
 
 export default function Screen(props: ScreenProps) {
+  return props.params.again ? <SetupAgain layout={props.layout} close={props.close} /> : <FirstRun layout={props.layout} />;
+}
+
+function FirstRun(props: { layout: Layout }) {
   const { layout } = props;
-  const { db, clock, sync, platform } = useApp();
+  const { clock, sync, platform } = useApp();
   // The web app keeps its data in one browser, so it signs in first. Dev builds keep Skip: the browser tests stand in for
   // the apps there.
   const canSkip = platform.kind !== 'web' || import.meta.env.DEV;
@@ -102,11 +108,7 @@ export default function Screen(props: ScreenProps) {
   const index = STEPS.indexOf(step);
   const page = useRef<HTMLDivElement>(null);
   useBrowserBack(page, index, () => setStep(STEPS[index - 1]!));
-  // Kept too, as connecting Google Calendar can leave the page and come back to it.
-  const [title, setTitle] = useStickyState(TYPING, '');
-  const [items, setItems] = useStickyState<Thought[]>(TYPED, []);
-  const [said, setSaid] = useState('');
-  const field = useRef<HTMLInputElement>(null);
+  const thoughts = useMind();
   const heading = useRef<HTMLHeadingElement>(null);
   const moved = useRef(false);
   // Focus follows the step, so keyboards and screen readers land on the new one. The last step focuses its field.
@@ -124,31 +126,13 @@ export default function Screen(props: ScreenProps) {
     await updateSettings(w, { setup_done_at: nowInstant(clock) });
     return true;
   });
-  const withLines = (text: string): Thought[] => [...items, ...linesOf(text).map((line) => ({ id: newId(clock), text: line }))];
-  const addLines = (text: string) => {
-    const lines = linesOf(text);
-    if (!lines.length) return;
-    setItems(withLines(text));
-    setSaid(lines.length === 1 ? `Added ${lines[0]}` : `${lines.length} added`);
-  };
-  const add = () => {
-    addLines(title);
-    setTitle('');
-    field.current?.focus();
-  };
-  // What's typed goes to the Inbox whichever way they leave. It's all kept here until it's saved, the line being typed with
-  // the rest. The app can come without a press here, as when signing in brings an account set up before.
-  useEffect(() => {
-    start.flow = start.route = undefined;
-    return () => void saveLeft(db, clock);
-  }, [db, clock]);
+  // The app after this one opens where this says, once.
+  useEffect(() => void (start.flow = start.route = undefined), []);
   const saving = useRef(false);
-  const done = async (then: 'planning' | 'goals' | null) => {
+  const done = async (then: Then) => {
     if (saving.current) return;
     saving.current = true;
-    const all = withLines(title);
-    setItems(all);
-    setTitle('');
+    const all = thoughts.take();
     start.flow = then === 'planning' ? { area: 'planning', params: {} } : undefined;
     start.route = then === 'goals' ? { area: 'plan', params: {} } : undefined;
     setupFinished(true);
@@ -214,91 +198,7 @@ export default function Screen(props: ScreenProps) {
           </>
         )}
         {step === 'hours' && <CalendarHours layout={layout} heading={heading} onBack={() => setStep('welcome')} onDone={() => setStep('mind')} />}
-        {step === 'mind' && (
-          <form
-            className="stack"
-            onSubmit={(event) => {
-              event.preventDefault();
-              add();
-            }}
-          >
-            {/* The last step focuses its field, which the question names. */}
-            <h1 id="mind-q">
-              What's on your mind?
-            </h1>
-            <div className="mindadd" data-tour="mind-add">
-              <input
-                ref={field}
-                className="field"
-                aria-labelledby="mind-q"
-                value={title}
-                enterKeyHint="enter"
-                onChange={(event) => setTitle(event.target.value)}
-                // Return in an empty field starts planning, as the filled button suggests; the form's Add is disabled then.
-                onKeyDown={(event) => {
-                  if (event.key !== 'Enter' || event.nativeEvent.isComposing || title.trim() || !items.length) return;
-                  event.preventDefault();
-                  done('planning');
-                }}
-                onPaste={(event) => {
-                  const text = event.clipboardData.getData('text');
-                  if (!text.includes('\n')) return;
-                  event.preventDefault();
-                  addLines(text);
-                }}
-                autoFocus
-              />
-              <Button type="submit" disabled={!title.trim()}>
-                Add
-              </Button>
-            </div>
-            {items.length > 0 && (
-              // WebKit drops a list's role when its bullets are hidden, so the role is given back.
-              <ul className="card mindlist" role="list" aria-label="On your mind">
-                {items.map((item) => (
-                  <li key={item.id}>
-                    <ListRow
-                      title={item.text}
-                      trailing={
-                        <Button
-                          variant="icon"
-                          className="plain"
-                          icon="close"
-                          type="button"
-                          label={`Remove ${item.text}`}
-                          onClick={() => {
-                            setItems(items.filter((x) => x.id !== item.id));
-                            setSaid(`Removed ${item.text}`);
-                            field.current?.focus();
-                          }}
-                        />
-                      }
-                    />
-                  </li>
-                ))}
-              </ul>
-            )}
-            <div className="sr" role="status" aria-live="polite">
-              {said}
-            </div>
-            <div className="row">
-              <Button {...btn} type="button" onClick={() => setStep('hours')}>
-                Back
-              </Button>
-              <Button {...btn} variant="primary" type="button" disabled={!items.length && !title.trim()} onClick={() => done('planning')}>
-                Start planning
-              </Button>
-            </div>
-            <div className="row mindother">
-              <Button variant="quiet" type="button" onClick={() => done(null)}>
-                Skip
-              </Button>
-              <Button variant="quiet" type="button" onClick={() => done('goals')}>
-                Set up goals myself
-              </Button>
-            </div>
-          </form>
-        )}
+          {step === 'mind' && <Mind {...thoughts} layout={layout} ready={!!thoughts.items.length || !!thoughts.title.trim()} onBack={() => setStep('hours')} onDone={(then) => void done(then)} />}
       </div>
       <Tour setup />
     </>

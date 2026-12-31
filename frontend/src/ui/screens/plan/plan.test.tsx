@@ -5,6 +5,7 @@ import { getRecord, getSettings, setWeekPick, transact, updateSettings, weekPick
 import type { Writer } from '../../../core/records';
 import { renderApp, renderScreen, timesReached, typeTime } from '../../app/testing';
 import type { Harness } from '../../app/testing';
+import { start } from '../../app/nav';
 import { EST_STEPS } from '../../components/EstimateSlider';
 import { goToStep, readFlow, writeFlow } from './flowState';
 import type { StepKey } from './flowState';
@@ -1312,6 +1313,47 @@ describe('Planning ahead', () => {
       await userEvent.click(within(changed).getByRole('button', { name: 'Undo: Added Share a loaf to this plan, by Mar 31.' }));
       await waitFor(async () => expect(await getRecord(t.db, 'milestone', 'm3')).toMatchObject({ due: '2027-05-01', stretch: null }));
       expect(await within(changed).findByText('You kept everything as it was.')).toBeVisible();
+    });
+
+    describe('opened by its tutorial, to be looked at', () => {
+      afterEach(() => void (start.flow = undefined));
+      const look = async () => {
+        writeFlow({ begun: true });
+        goToStep('projects');
+        writeFlow({ done: ['goals', 'practices'], note: 'Less, better' });
+        const was = localStorage.getItem('multiscale.plan.flow');
+        start.flow = { area: 'plan', params: { tour: 'yes' } };
+        const t = await renderApp({ layout, seed, initial: { area: 'plan', params: {} } });
+        await screen.findByRole('heading', { name: /^Step 1 of 5, Goals/ });
+        expect(screen.queryByText(/^Welcome back/)).toBeNull();
+        return { t, was };
+      };
+
+      it('starts at its first step, and leaves planning as it was', async () => {
+        const { t, was } = await look();
+        const written = await t.db.all('SELECT * FROM outbox');
+        await userEvent.click(tab('Finish'));
+        await screen.findByRole('heading', { name: /^Step 5 of 5/ });
+        await userEvent.click(screen.getByRole('button', { name: 'Save and exit' }));
+        await userEvent.click(await screen.findByRole('button', { name: 'Keep planning the stretch' }));
+        expect(await screen.findByText('Welcome back. Goals and Practices are done. You were on Projects.', { selector: ':not(.sr)' })).toBeVisible();
+        expect(JSON.parse(localStorage.getItem('multiscale.plan.flow')!)).toMatchObject({ note: 'Less, better', changes: [] });
+        expect(was).toContain('Less, better');
+        expect((await t.db.all('SELECT * FROM outbox')).slice(0, written.length)).toEqual(written);
+      });
+
+      it('is planning as ever from the first thing they change, with its Undo', async () => {
+        const { t } = await look();
+        await userEvent.click(tab('Projects'));
+        await userEvent.click(await screen.findByRole('button', { name: 'Add milestone Share a loaf to this plan' }));
+        await waitFor(async () => expect((await getRecord(t.db, 'milestone', 'm3'))?.stretch).toBe('2027-01-01'));
+        await userEvent.click(screen.getByRole('button', { name: 'Save and exit' }));
+        await userEvent.click(await screen.findByRole('button', { name: 'Keep planning the stretch' }));
+        await userEvent.click(tab('Finish'));
+        const changed = await screen.findByRole('region', { name: 'What changed' });
+        await userEvent.click(within(changed).getByRole('button', { name: 'Undo: Added Share a loaf to this plan, by Mar 31.' }));
+        await waitFor(async () => expect(await getRecord(t.db, 'milestone', 'm3')).toMatchObject({ due: '2027-05-01', stretch: null }));
+      });
     });
 
     it('adds a goal, practice, project or Inbox task from Add, with the step’s own kind first', async () => {

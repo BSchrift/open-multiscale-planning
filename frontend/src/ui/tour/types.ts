@@ -1,7 +1,7 @@
 // The guided tour's parts. A tour is data (tours.ts): pages of the app, each with a few steps, and a step lights one part of
 // its page and says what it's for (words.ts).
 
-import type { TabId } from '../app/registry';
+import type { AreaId, TabId } from '../app/registry';
 import type { StepId } from './tours';
 
 /** One part of a page to light. */
@@ -26,7 +26,9 @@ export interface Page {
   id: string;
   /** The data-tour name whose part says the page is on show. Its first step's, unless given. */
   at?: string;
-  /** Only in setup, which is behind anyone who asks to see the tour again. */
+  /** What says so when the tutorial is asked for, which has nothing to wait for, `unless` included. */
+  asked?: string;
+  /** Only in setup, which is behind anyone who has finished it. */
   setup?: boolean;
   /** Not while this part is on the page, such as Today's card that asks to plan the week. */
   unless?: string;
@@ -43,7 +45,7 @@ export interface Page {
   /** The step that opens it, shown again if it closes with nothing chosen. */
   back?: string;
   /** The tab to go to first, in a tour that travels. */
-  go?: TabId;
+  go?: TabId & AreaId;
   steps: readonly Step[];
 }
 

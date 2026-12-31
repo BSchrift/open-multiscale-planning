@@ -41,7 +41,7 @@ const around = {
   after: 'first-week',
   travels: 'today',
   pages: [
-    { id: 'today', at: 'today-day', unless: 'plan-week', go: 'today', steps: [{ id: 'today-now' }, { id: 'capture' }] },
+    { id: 'today', at: 'today-day', unless: 'plan-week', asked: 'today-page', go: 'today', steps: [{ id: 'today-now' }, { id: 'capture' }] },
     { id: 'inbox', go: 'inbox', steps: [{ id: 'inbox-list', together: true }] },
     { id: 'plan', go: 'plan', steps: [{ id: 'plan-cards', together: true }] },
     { id: 'oneoffs', go: 'oneoffs', steps: [{ id: 'oneoffs-list' }] },

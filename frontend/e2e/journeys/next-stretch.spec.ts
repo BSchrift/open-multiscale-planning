@@ -186,7 +186,7 @@ test('plans the next stretch from what the last one held', async ({ page }, info
   await next('Finish and plan the week');
   await expect(page.getByText('Your plan for Jan 1 to Mar 31 is set.')).toBeVisible();
   // Nothing new has reached the Inbox since its step, so weekly planning starts on Pick tasks.
-  await expect(steps.getByRole('button', { name: phone ? 'Pick' : '2. Pick tasks' })).toHaveAttribute('aria-current', 'step');
+  await expect(steps.getByRole('button', { name: phone ? 'Pick' : '3. Pick tasks' })).toHaveAttribute('aria-current', 'step');
   // It opens on this week, not planned yet, with the item added to it in the stretch's Inbox step.
   await expect(page.getByRole('button', { name: /^1h this week: Buy a banneton/ })).toBeVisible();
   await page.getByRole('button', { name: 'Save and exit' }).click();

@@ -764,7 +764,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
           >
             {phone ? (
               <>
-                <span className="stepname">{NAMES[key]}</span>
+                <span className="stepname">{NAMES[key]}</span>{' '}
                 <span className="stepmark" aria-hidden="true">
                   {done ? <Icon name="done" size={16} /> : (n?.short.split(' ')[0] ?? '')}
                 </span>

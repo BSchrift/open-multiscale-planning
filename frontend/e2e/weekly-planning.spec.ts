@@ -51,13 +51,13 @@ test('the step arrows and tabs move between the steps, and each main button name
     await steps(page).getByRole('button', { name: 'Inbox' }).click();
     await expect(current(page)).toHaveText('Inbox 1');
     await steps(page).getByRole('button', { name: 'Schedule' }).click();
-    await expect(current(page)).toHaveText(/^Schedule\d$/);
+    await expect(current(page)).toHaveText(/^Schedule \d$/);
     await expect(next).toHaveText('Continue to review');
     await next.click();
     await expect(current(page)).toHaveText('Review');
     await expect(next).toHaveText('Finish plan');
     await steps(page).getByRole('button', { name: 'Schedule' }).click();
-    await expect(current(page)).toHaveText(/^Schedule\d$/);
+    await expect(current(page)).toHaveText(/^Schedule \d$/);
   } else {
     const nav = page.locator('.stepsnav');
     const back = nav.getByRole('button', { name: 'Previous step' });
@@ -68,13 +68,13 @@ test('the step arrows and tabs move between the steps, and each main button name
     await next.click();
     await expect(current(page)).toHaveText('2. Pick tasks');
     await next.click();
-    await expect(current(page)).toHaveText(/^3\. Schedule\d$/);
+    await expect(current(page)).toHaveText(/^3\. Schedule \d$/);
     await next.click();
     await expect(current(page)).toHaveText('4. Review');
     await expect(next).toBeDisabled();
     await expect(page.getByRole('button', { name: 'Finish plan' })).toBeVisible();
     await back.click();
-    await expect(current(page)).toHaveText(/^3\. Schedule\d$/);
+    await expect(current(page)).toHaveText(/^3\. Schedule \d$/);
     await steps(page).getByRole('button', { name: '1. Inbox' }).click();
     await expect(current(page)).toHaveText('1. Inbox 1');
   }

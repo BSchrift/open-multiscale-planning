@@ -103,7 +103,8 @@
 [data-layout] .lkname {
   flex: 1 1 0;
   min-width: 0;
-  overflow-wrap: break-word;
+  /* Its button too, whose width is otherwise its longest word's. */
+  overflow-wrap: anywhere;
 }
 
 [data-layout] .lksum {

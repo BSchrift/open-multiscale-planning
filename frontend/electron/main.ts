@@ -160,9 +160,9 @@ function lockDown(window: BrowserWindow) {
 }
 
 /**
- * --ground in each theme, the same in every set of colours, so a resize or a reload never shows white around a dark page. A
- * copy, since this process can't read the stylesheet: tokens.test.ts keeps it the same as tokens.css. Settings › Appearance reaches it through
- * nativeTheme.themeSource, which shouldUseDarkColors follows.
+ * --ground in each theme, the same in every set of colours, so a resize or a reload never shows white around a dark
+ * page. A copy, since this process can't read the stylesheet: tokens.test.ts keeps it the same as tokens.css. Settings
+ * › Appearance reaches it through nativeTheme.themeSource, which shouldUseDarkColors follows.
  */
 const pageBackground = () => (nativeTheme.shouldUseDarkColors ? '#16130f' : '#efece8');
 

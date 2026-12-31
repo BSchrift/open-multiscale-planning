@@ -68,7 +68,7 @@ h3,.subhead{font-size:var(--fs-caption);font-weight:var(--fw-strong);color:var(-
 .mfill{position:absolute;left:0;top:0;bottom:0;border-radius:var(--radius-block);background:var(--warn)}
 .mfill.met{background:var(--ok)}
 .mfill.off{background:var(--line)}
-.mtick{position:absolute;top:-2px;bottom:-2px;width:2px;margin-left:-1px;background:var(--ink)}
+.mtick{position:absolute;top:-2px;bottom:-2px;width:2px;margin-left:-1px;background:var(--ink);box-shadow:0 0 0 1px var(--card)}
 .checkcircle:checked{border-color:var(--accent-mark);background-color:var(--accent-mark);background-image:var(--check)}
 .checkcircle:disabled{opacity:.35;cursor:default}
 input[type='radio']{accent-color:var(--accent-mark)}

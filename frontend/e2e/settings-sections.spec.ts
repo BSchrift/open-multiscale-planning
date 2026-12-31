@@ -47,7 +47,7 @@ test('Settings has each section in order, Keyboard and Tags on desktop alone, an
   const phone = info.project.name === 'phone';
   const errors = await open(page, phone);
   // Capture shortcut is the Mac app's, and Updates a signed app's.
-  const sections = ['Account', 'Unavailable hours', 'Planning cadence', 'Google Calendar', 'Away dates', 'Reminders', 'Appearance', ...(phone ? [] : ['Keyboard', 'Tags']), ...(onMac ? ['Capture shortcut'] : []), 'Data retention', 'Diagnostics'];
+  const sections = ['Account', 'Unavailable hours', 'Planning cadence', 'Google Calendar', 'Away dates', 'Reminders', 'Appearance', 'Tutorials', ...(phone ? [] : ['Keyboard', 'Tags']), ...(onMac ? ['Capture shortcut'] : []), 'Data retention', 'Diagnostics'];
   await expect(settings(page).getByRole('heading', { level: 2 })).toHaveText(sections);
   expect(errors).toEqual([]);
 });

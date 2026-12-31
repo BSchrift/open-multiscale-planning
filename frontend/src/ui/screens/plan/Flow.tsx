@@ -40,6 +40,9 @@ import {
   beginFlow,
   goToStep,
   logChange,
+  goOn,
+  looked,
+  lookRound,
   markDone,
   progressOf,
   readFlow,
@@ -223,7 +226,7 @@ function PracticesStep(props: { data: PlanData; phone: boolean; head: Head; act:
         <StepHead head={props.head}>Your practices</StepHead>
         {/* Stays while the form is open, so closing it has somewhere to give focus back to. */}
         <div>
-          <Button ref={addRef} {...btn} icon="plus" type="button" onClick={() => setAdding(true)}>
+          <Button ref={addRef} {...btn} icon="plus" type="button" data-tour="stretch-practices" onClick={() => setAdding(true)}>
             Add practice
           </Button>
         </div>
@@ -259,7 +262,7 @@ function PracticesStep(props: { data: PlanData; phone: boolean; head: Head; act:
             />
           </div>
         ) : (
-          <div key={p.id} className="card between">
+          <div key={p.id} className="card between" data-tour="stretch-practices">
             <div className="grow">
               <div>
                 <span className="strong">{p.title}</span> {p.state === 'paused' && <Pill tone="grey">Paused</Pill>}
@@ -339,6 +342,7 @@ function FinishStep(props: {
   onGo(step: StepKey): void;
   onUndo(key: string): void;
   /** The note is shared with your other devices once you leave it. */
+  onNote(note: string): void;
   onNoteDone(): void;
   onFinish(week: boolean): void;
 }) {
@@ -453,17 +457,17 @@ function FinishStep(props: {
           className="field"
           rows={2}
           value={flow.note}
-          onChange={(event) => writeFlow({ note: event.target.value })}
+          onChange={(event) => props.onNote(event.target.value)}
           onBlur={props.onNoteDone}
         />
       </div>
       <p className="small quiet">{data.settings.plan_cadence ? `Next planning: ${formatDate(planningOpens(st))}.` : 'Plan again whenever you like.'}</p>
       {!phone && (
         <div className="row">
-          <Button variant="primary" type="button" onClick={() => props.onFinish(true)}>
+          <Button variant="primary" type="button" data-tour="stretch-finish" onClick={() => props.onFinish(true)}>
             Finish and plan the week
           </Button>
-          <Button type="button" onClick={() => props.onFinish(false)}>
+          <Button type="button" data-tour="stretch-finish" onClick={() => props.onFinish(false)}>
             Finish
           </Button>
         </div>
@@ -472,7 +476,8 @@ function FinishStep(props: {
   );
 }
 
-export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void }) {
+/** `tour`: opened by its tutorial, to be looked at. It then changes nothing by being opened, gone through or left, until they change something. */
+export function PlanFlow(props: { data: PlanData; tour: boolean; layout: Layout; close(): void }) {
   const { layout, close } = props;
   const phone = layout === 'phone';
   // At the accessibility text sizes, Does it fit pinned would leave a step too little room, so on phone it scrolls with it.
@@ -482,9 +487,27 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
   const overlay = useOverlay();
   const toast = useToast();
   const on = useToday();
+  // Before anything reads where planning is.
+  const lookAt = () => lookRound(withProgress(readFlow(), props.data.settings, on));
+  const [looking, setLooking] = useState(() => {
+    if (props.tour) lookAt();
+    return props.tour;
+  });
+  const watching = useRef(looking);
+  useEffect(() => {
+    // Again as this can run twice, in development.
+    if (watching.current) lookAt();
+    return looked;
+  }, []);
+  /** They've begun to plan: from here on it's kept, on every device, as ever. */
+  const begin = () => {
+    goOn(props.data.settings, on);
+    watching.current = false;
+    setLooking(false);
+  };
   // Another device's progress is taken up as the flow opens, not while it's open, so the step never moves underfoot.
   // Once taken up, this device's own goes on from it, whatever either device's clock says.
-  const [opened, setOpened] = useState<typeof props.data.settings | null>(() => props.data.settings);
+  const [opened, setOpened] = useState<typeof props.data.settings | null>(() => (looking ? null : props.data.settings));
   const own = usePlanFlow();
   const flow = opened ? withProgress(own, opened, on) : own;
   const where = whereNow(props.data.settings, on, flow);
@@ -498,7 +521,9 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
     : props.data;
   const ctx = planContext(data, clock, true);
   const st = planStretch(data.settings, on, true);
-  const steps: StepKey[] = where.first ? ['start', ...STEPS] : STEPS;
+  // How often they plan is asked first, but the tutorial begins at the goals.
+  const starting = where.first && !props.tour;
+  const steps: StepKey[] = starting ? ['start', ...STEPS] : STEPS;
   const step = stepOf(flow, steps);
   const at = steps.indexOf(step);
   // A first plan's stretch is only starting, so there's nothing to look back on; your pace still sizes the plan.
@@ -509,28 +534,27 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
   const write = useMutation((w, build: (w: Writer) => Promise<PlanChange>) => build(w));
   // The stretch's planning task is the plan being made: the stretch under way for a first plan, else the next.
   const planning = { stretch: first && cur ? cur : st, first };
-  const time = usePlanningTime((w, minutes, began) => addStretchMinutes(w, planning.stretch.start, minutes, began));
+  const time = usePlanningTime((w, minutes, began) => (watching.current ? Promise.resolve() : addStretchMinutes(w, planning.stretch.start, minutes, began)));
   const stop = useMutation((w) => stopPlanning(w, planning, clock));
-  const exit = () => void time.flush().then(() => stop.run()).then(close);
+  const leave = async () => {
+    if (looking) return;
+    await time.flush();
+    await stop.run();
+  };
+  const exit = () => void leave().then(close);
   // A project's page is outside planning, so going there saves planning as Save and exit does, to continue later.
   const openGoal = (id: string) =>
-    void time
-      .flush()
-      .then(() => stop.run())
-      .then(() => {
-        close();
-        nav.go('plan', { show: id });
-        toast.show('Planning saved.');
-      });
+    void leave().then(() => {
+      close();
+      nav.go('plan', { show: id });
+      if (!looking) toast.show('Planning saved.');
+    });
   const openProject = (id: string) =>
-    void time
-      .flush()
-      .then(() => stop.run())
-      .then(() => {
-        close();
-        nav.go('plan', { project: id });
-        toast.show('Planning saved.');
-      });
+    void leave().then(() => {
+      close();
+      nav.go('plan', { project: id });
+      if (!looking) toast.show('Planning saved.');
+    });
   // Finishing saves the plan and finishes its planning task, freeing what's left of its block; Undo puts both back.
   const save = useMutation(async (w, fields: Fields<'settings'>, andWeek: boolean) => {
     const pinned = held ? await applyPlanChange(w, held.change) : { writes: [] };
@@ -586,7 +610,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
   // Opened again after an earlier visit: say where planning was.
   const [welcome, setWelcome] = useState(() => {
     const was = withProgress(readFlow(), props.data.settings, on);
-    if (!was.seen.length) return null;
+    if (looking || !was.seen.length) return null;
     const done = steps.filter((s) => was.done.includes(s)).map((s) => NAMES[s]);
     const verb = done.length > 1 || done[0]?.endsWith('s') ? 'are' : 'is';
     return `Welcome back.${done.length ? ` ${andList(done)} ${verb} done.` : ''} You were on ${NAMES[stepOf(was, steps)]}.`;
@@ -619,11 +643,11 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
   const shared = progress && JSON.stringify([progress.for, progress.step, progress.done, progress.seen, progress.begun_on]);
   const shareNow = () => {
     const now = progressOf(readFlow());
-    if (now) void share.run(now);
+    if (now && !watching.current) void share.run(now);
   };
   useEffect(() => {
     if (shared) shareNow();
-  }, [shared]);
+  }, [shared, looking]);
 
   // Each step starts at its top, with focus on its heading. Opening it writes its key, which also maps a released
   // app's step number once, and notes it as looked at.
@@ -659,6 +683,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
     watchFit();
     const reverse = await write.run(build);
     if (!reverse) return false;
+    begin();
     const text = typeof words === 'function' ? words(reverse) : words;
     logChange(key, text, reverse, goingOn);
     setSession((s) => (goingOn && s.at(-1) === key ? s : [...s, key]));
@@ -669,6 +694,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
     const entry = readFlow().changes.find((c) => c.key === key);
     watchFit();
     if (!entry?.reverse || !(await write.run((w) => applyPlanChange(w, entry.reverse!)))) return;
+    begin();
     unlogChange(key);
     setSession((s) => {
       const i = s.lastIndexOf(key);
@@ -684,6 +710,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
     // plan's held dates are already in data.settings, and save writes its milestones.
     const pinnedStretch = data.settings.plan_cadence ? data.settings.plan_stretch : pinStretch(data.settings, [], st, st).settings.plan_stretch;
     const note = savedNote(flow.note);
+    begin();
     await time.flush();
     const done = await save.run(
       {
@@ -818,6 +845,7 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
         unseen={unseen}
         onGo={go}
         onUndo={undo}
+        onNote={(note) => (begin(), writeFlow({ note }))}
         onNoteDone={() => (settleNote(), shareNow())}
         onFinish={finish}
       />
@@ -875,13 +903,15 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
   );
 
   const datesLabel = first ? 'Your first stretch' : data.settings.plan_cadence ? 'Next stretch' : 'Planning for';
-  const dates = !where.first && (
+  const dates = !starting && (
     <>
-      <span className={phone ? 'small quiet grow' : undefined}>{`${datesLabel}: ${range(st)} `}</span>
+      <span className={phone ? 'small quiet grow' : undefined} data-tour={phone ? undefined : 'stretch-dates'}>{`${datesLabel}: ${range(st)} `}</span>
+      {/* The tour lights both on desktop. On phone it's this alone, as Save and exit is between them. */}
       {/* In place on desktop, under it, where pressing it again leaves the dates as Esc does; in a sheet on phone. */}
       <button
         className="link small"
         type="button"
+        data-tour="stretch-dates"
         {...(phone ? { 'aria-haspopup': 'dialog' } : { 'aria-expanded': changing, 'aria-controls': datesId })}
         onClick={() => (changing ? leaveDates.current?.() : setChanging(true))}
       >
@@ -966,14 +996,14 @@ export function PlanFlow(props: { data: PlanData; layout: Layout; close(): void 
         )}
         {step === 'finish' && (
           <div className="flowdock" data-dock>
-            <Button className="wide100" type="button" onClick={() => finish(false)}>
+            <Button className="wide100" type="button" data-tour="stretch-finish" onClick={() => finish(false)}>
               Finish
             </Button>
           </div>
         )}
         <div className="flowbot" data-dock>
           <Button variant="icon" icon="chevron-left" label="Previous step" type="button" disabled={at === 0} onClick={() => go(steps[at - 1]!)} />
-          <Button variant="primary" className="grow" type="button" label={mainProcesses ? startWords.name : undefined} onClick={main}>
+          <Button variant="primary" className="grow" type="button" data-tour={step === 'finish' ? 'stretch-finish' : undefined} label={mainProcesses ? startWords.name : undefined} onClick={main}>
             {mainLabel}
           </Button>
           <button ref={addRef} className="flowcap" type="button" aria-haspopup="dialog" aria-label="Add a goal, practice, project or Inbox task" onClick={() => setMenu(true)}>

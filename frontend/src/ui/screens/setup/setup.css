@@ -1,0 +1,75 @@
+/* What's on your mind?: the field with its Add, and the list below it. */
+.mindadd {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.mindadd .field {
+  flex: 1;
+  min-width: 0;
+}
+
+.mindlist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* Rows run edge to edge in the card, as the Inbox's do: ListRow pads them. */
+[data-layout] .setup .card.mindlist {
+  padding: 0;
+}
+
+/* The list grows down from the question, so the field being typed in stays put. */
+[data-layout] .setup.mindstep {
+  justify-content: flex-start;
+}
+
+.mindlist li + li {
+  border-top: var(--border-hairline) solid var(--hairline);
+}
+
+/* Calendar and hours: each section a card under a small label, as Settings has them. */
+[data-layout] .calhours {
+  gap: var(--space-6);
+}
+
+[data-layout] .calhours h2 {
+  padding: 0 var(--space-1);
+  color: var(--ink-2);
+  font-size: var(--fs-label);
+}
+
+[data-layout='phone'] .calhours h2 {
+  padding: 0;
+}
+
+[data-layout='desktop'] .calhours h2 {
+  font-size: var(--fs-meta);
+}
+
+[data-layout] .calhours .card {
+  padding: var(--space-4);
+}
+
+/* Both pages again, as a flow: on phone under a header, as planning is, and all of it scrolls at the accessibility sizes. */
+[data-layout='phone'] .setupagain {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+[data-layout='phone'] .setupagain > .scroll {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  padding: var(--space-4) var(--space-4) max(var(--space-4), var(--home));
+  overflow-y: auto;
+}
+
+[data-layout='phone'] .flowpane.big :is(.setupagain, .setupagain > .scroll) {
+  flex: none;
+  overflow: visible;
+}

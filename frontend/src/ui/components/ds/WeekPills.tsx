@@ -19,6 +19,7 @@ export function WeekPills(props: {
   /** W and N toggle each while a pill has focus, where no screen around handles them, as in planning. */
   letterKeys?: boolean;
   className?: string;
+  'data-tour'?: string;
 }) {
   const keys = props.keys ?? (props.letterKeys ? { this: 'W', next: 'N' } : undefined);
   const toggle = (week: 'this' | 'next') => props.onChange(props.value === week ? null : week);
@@ -42,6 +43,7 @@ export function WeekPills(props: {
     <div
       className={`weekpills${props.className ? ` ${props.className}` : ''}`}
       role="group"
+      data-tour={props['data-tour']}
       aria-label="Add to a week"
       onKeyDown={(event) => {
         const week = { w: 'this', n: 'next' }[event.key.toLowerCase()] as 'this' | 'next' | undefined;

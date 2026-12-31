@@ -47,6 +47,8 @@ createPlatform(__APP_CONFIG__.env).then(
             for (const r of records) await w.create(r.type, r.fields, r.id);
           }),
         multiscaleRecord: (type: RecordType, id: string) => getRecord(platform.db, type, id),
+        // What this device has written and not sent, which for one that isn't signed in is all it ever wrote.
+        multiscaleWritten: () => platform.db.all('SELECT type, record_id, field, clock FROM outbox ORDER BY clock, record_id, field'),
         // A history straight into the database, as a sync would apply it, clocks and all (core/history-testing.ts).
         multiscaleApply: async (changes: readonly RecordChange[]) => {
           await applyRemote(platform.db, changes);

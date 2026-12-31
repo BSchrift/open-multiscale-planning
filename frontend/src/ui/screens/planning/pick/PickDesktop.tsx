@@ -44,7 +44,7 @@ export function PickList(props: ListProps & { descId: string }) {
           <PastEnd plan={plan} status={status} ctx={model.ctx} onSkip={() => props.skipPastEnd(plan.project.id)} />
         </div>
       ))}
-      <div className="card plist">
+      <div className="card plist" data-tour="pick-list">
         <ProjectSections {...props} projects={view.projects.filter((s) => s.listed && !underOther(props, s))} />
         <BacklogsSection {...props} />
         <OneOffsSection {...props} />

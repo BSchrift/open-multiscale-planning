@@ -46,7 +46,7 @@ export function PlanCard(props: { card: Card }) {
   );
   if (card.state === 'skipped') {
     return (
-      <section className="plancard planskip" aria-label={card.title}>
+      <section className="plancard planskip" data-tour="plan-week" aria-label={card.title}>
         <span>{card.title}</span>
         {start}
       </section>
@@ -63,7 +63,7 @@ export function PlanCard(props: { card: Card }) {
     </p>
   );
   return (
-    <section className={big ? 'plancard big' : 'plancard'} aria-labelledby={titleId}>
+    <section className={big ? 'plancard big' : 'plancard'} data-tour="plan-week" aria-labelledby={titleId}>
       <h2 id={titleId}>{card.title}</h2>
       {!big && counts}
       <div className="row planacts">

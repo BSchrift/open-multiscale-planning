@@ -139,15 +139,19 @@ export function screenMotion(was: NavState, now: NavState, tabs: readonly TabId[
   return place(now.tab) > place(was.tab) ? 'next' : 'previous';
 }
 
+/** Where the app opens as setup makes way for it (screens/setup): planning the week, with what was typed, or Plan. Otherwise Today. */
+export const start: { route?: Route | undefined; flow?: Overlay | undefined } = {};
+
 export function NavProvider(props: { layout: Layout; initial?: Route; children: ReactNode }) {
   const { layout, initial, children } = props;
   const [state, setState] = useState<NavState>(() => {
-    const opened = initial && { ...initial, area: areaOn(initial.area, layout) };
+    const first = start.route ?? initial;
+    const opened = first && { ...first, area: areaOn(first.area, layout) };
     const tab = opened ? tabForArea(opened.area, layout) : 'today';
     return {
       tab,
       stacks: { [tab]: opened && opened.area !== tab ? [root(tab), opened] : [opened ?? root(tab)] },
-      flow: null,
+      flow: start.flow ?? null,
       topSignal: 0,
     };
   });

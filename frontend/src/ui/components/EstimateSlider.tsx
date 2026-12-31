@@ -51,6 +51,7 @@ export function EstimateSlider(props: {
   label: string;
   /** Hides the label visually, for when the row already says what it's for. */
   hideLabel?: boolean;
+  'data-tour'?: string;
   /** What the leftmost position reads as. */
   noneLabel?: string;
   /** How a number typed on its own reads: an estimate's is hours under 10 and minutes from 10, an aim's always hours. */
@@ -257,7 +258,7 @@ export function EstimateSlider(props: {
 
   const name = props.label.charAt(0).toLowerCase() + props.label.slice(1);
   return (
-    <div className="estslider">
+    <div className="estslider" data-tour={props['data-tour']}>
       <label id={`${id}-label`} className={props.hideLabel ? 'sr' : 'small'} htmlFor={id}>
         {props.label}
       </label>

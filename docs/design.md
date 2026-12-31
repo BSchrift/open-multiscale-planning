@@ -345,7 +345,7 @@ Close or No with `data-esc`, and Esc presses that button. On the web the browser
 popup or menu at a time: whatever opens over the page calls `useOver`, as `useDialogFocus` and `Menu` do for theirs, and
 `components/over.test.ts` finds one that doesn't. A list under a field in a page closes first; in a popup, Capture and
 Process included, it goes with the popup. Process closes as its Exit does, but from Later's choices or the backlogs,
-which go back to the card.
+which go back to the card. In setup Back goes back a page of setup.
 
 ### Hours and zoom on desktop
 
@@ -737,6 +737,38 @@ Everything is imported from `components/ds`. **The reference page** draws every 
 only page is `index.html`. `e2e/reference.spec.ts` screenshots it in both themes at both sizes and CI compares the
 screenshots, so a change to how anything looks shows in review. After a deliberate change, `scripts/reference-shots.sh`
 redraws them on Linux, as CI runs; other systems skip the comparison.
+
+## The tour
+
+Somebody new is shown round by three short tutorials: the first week, which begins in setup; around the app, once a week
+is planned; and the first stretch. They're in `src/ui/tour`: what's lit and in what order in `tours.ts`, every word in
+`words.ts`. Its code and Mosa's colours load only while there's something left to show. The app's first load
+has only what says whether there is (`needed.ts`, `load.tsx`), and none of the names the tour finds the shell's buttons by.
+
+- **One part of the page is lit** and the rest dims. A card by it says what it's for and why. A press on Next goes on, and
+  at a page's last step the tour steps aside for the person to do the page.
+- **Nothing it draws covers what's lit, its own words or a button**, and all of the card is on the screen, at every size
+  and text (`e2e/tour/sizes.spec.ts`). Where the words don't fit, they scroll and the buttons stay.
+- **Something being used isn't covered or held up.** Beside an open menu the words go on the menu's own rows, the menu
+  keeps its keys and every press, and choosing a row is what goes on. On a phone the card has focus there, so the keyboard
+  waits until the field is pressed. Closed with nothing chosen, the menu is pointed out once more, then that item is left
+  alone.
+- **Nothing is lost under it.** A toast it comes over keeps its time until it can be read. If the tour can't load or fails,
+  the app goes on without it, and what it has shown stays as it was.
+- **Mosa, a cat, stands between the card and what's lit** and shows by what she does where to look. She comes up over an
+  edge, does one thing in under five seconds, keeps still, and drops behind the edge as the person goes on. She never
+  holds up a press, never speaks, and is hidden from screen readers. No two steps running have the same move. With
+  reduced motion she's a held pose, and at the accessibility text sizes the words have her room.
+- **Skip is always there** and asks first, saying what's missed. Escape and the browser's Back ask it too.
+- **Settings, Tutorials, shows any of them again, or starts all three over, as often as somebody likes.** Each opens where it
+  starts, setup's two pages, Today or planning a stretch, and begins at once. One shown again is kept in memory only: left
+  part way, nothing of it comes back another day. Started over, they come in turn on that device, as for somebody new.
+- **Looking round changes nothing.** Planning opened by a tutorial starts at its first step, and keeps no step, no time and no
+  automatic pick until the person changes something in it themselves. A step with nothing to point at is passed over.
+- **It's never shown to somebody who was here before it**, unless they ask: not on a second device, nor to somebody who
+  signs in part way through setup.
+- **Its colours are the app's** (`styles/tokens.css`), so it goes with whichever are chosen. Mosa's coat is her own
+  (`tour/tokens.css`).
 
 ## Words
 

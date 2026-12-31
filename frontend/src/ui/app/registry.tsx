@@ -78,7 +78,7 @@ export const AREAS: Record<AreaId, { label: string; Screen: ComponentType<Screen
   analytics: { label: 'Analytics', Screen: lazyScreen(() => import('../screens/analytics')) },
   done: { label: 'Done', Screen: lazyScreen(() => import('../screens/done')) },
   settings: { label: 'Settings', Screen: lazyScreen(() => import('../screens/settings')) },
-  setup: { label: 'Welcome', Screen: lazyScreen(() => import('../screens/setup')) },
+  setup: { label: 'Setup', Screen: lazyScreen(() => import('../screens/setup')) },
 };
 
 export type TabId = AreaId | 'more';

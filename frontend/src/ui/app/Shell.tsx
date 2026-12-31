@@ -35,6 +35,7 @@ import type { ReactNode } from 'react';
 import { Icon } from '../components/ds/Icon';
 import type { IconName } from '../components/ds/Icon';
 import { Button } from '../components/ds/Button';
+import { Tour } from '../tour/load';
 
 // Shown only in the Mac app, which carries its code.
 const HowToUpdate = lazy(() => import('../components/HowToUpdate').then((m) => ({ default: m.HowToUpdate })));
@@ -616,6 +617,7 @@ function Frame() {
       {layout === 'phone' && <PhoneNav />}
       <OverlayScreen />
       <OutOfSight />
+      <Tour />
       {(platform.widgets || platform.onAppLink) && (
         <Suspense fallback={null}>
           <WidgetSync />

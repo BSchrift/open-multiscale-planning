@@ -81,7 +81,7 @@ const CHILDREN: Partial<Record<RecordWrite['type'], readonly (readonly [RecordTy
  * Whether applying these writes would delete a record that a live record now points at, one they neither delete too
  * nor move elsewhere.
  */
-async function wouldOrphan(sql: Sql, writes: readonly RecordWrite[]): Promise<boolean> {
+export async function wouldOrphan(sql: Sql, writes: readonly RecordWrite[]): Promise<boolean> {
   const deleting = writes.filter((w) => w.fields.deleted_at != null);
   const gone = new Set(deleting.map((w) => w.id));
   for (const { type, id } of deleting) {

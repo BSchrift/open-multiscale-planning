@@ -460,7 +460,7 @@ export function GoalsStep(props: {
     const time = behind ? hours(g.id) : 0;
     const titleId = `goal-${g.id}`;
     return (
-      <section key={g.id} className="card stack8 goalcard" aria-labelledby={titleId}>
+      <section key={g.id} className="card stack8 goalcard" data-tour="stretch-goals" aria-labelledby={titleId}>
         <div className="between">
           {renaming === g.id ? (
             <Rename

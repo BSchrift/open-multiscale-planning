@@ -100,6 +100,14 @@ const walks: [name: string, records: Seed[], stops: Stop[]][] = [
     ['Analytics', (page) => more(page, 'Analytics')],
     ["a practice's popup", (page) => press(page, /^Strength, Partly kept/)],
   ]],
+  ['planning with weeks behind', [...unplanned, ...keptSample('2026-11-09')], [
+    ['Look back', async (page) => (await startPlanningOnToday(page), await expect(page.getByRole('heading', { name: 'Look back' })).toBeVisible()), ['Set a time…', /^Partly|^Strength, /, /^Last four weeks, /]],
+    ['one dealt with', (page) => press(page, 'Keep it as it is, Stretching')],
+  ]],
+  ["a stretch's practices, with weeks behind them", [...planned, ...keptSample('2026-11-09')], [
+    ['Practices', async (page) => (await tab(page, 'Plan'), await planStretch(page), await step(page, 'Practices'), await expect(page.getByText(/^\d+ practices, /)).toBeVisible()), [/^Pause or drop… /, /^Last four weeks, /]],
+    ['one dealt with', (page) => press(page, 'Keep it as it is, Stretching')],
+  ]],
   ['planning a week', unplanned, [
     ['Today, the week not planned', async () => {}],
     ['Inbox', async (page) => (await startPlanningOnToday(page), await step(page, 'Inbox'))],

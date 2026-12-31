@@ -1,54 +1,20 @@
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { addDays, localToInstant } from '../../../core/dates';
-import { EVERY_DAY, LA, NOW, on, times, WEEKS } from '../../../test/kept-world';
-import { getRecord, outcomeId, practiceSessionId } from '../../../core/records';
+import { EVERY_DAY, LA, NOW, on, times } from '../../../test/kept-world';
+import { getRecord } from '../../../core/records';
 import type { Writer } from '../../../core/records';
-import type { Fields, Practice } from '../../../core/types';
 import { AREAS } from '../../app/registry';
 import type { Layout } from '../../app/registry';
 import { renderScreen } from '../../app/testing';
 import { moreLine } from '../analytics/moreLine';
+import { MONEY, practice, rep, SCALES, some, STRENGTH } from './testing';
 
 beforeAll(() => Promise.all((['analytics', 'plan', 'practice'] as const).map((area) => AREAS[area].Screen.preload?.())));
 afterEach(() => {
   cleanup();
   localStorage.clear();
 });
-
-const LOGGED = { D: 45, S: 20, K: 0 } as const;
-
-/**
- * A practice there for a long time, and its sessions in the weeks to Nov 9, as test/kept-world writes them: D did it, S
- * some, K skipped, ? no answer. The lowest clock stands for long ago.
- */
-async function practice(w: Writer, id: string, fields: Partial<Practice>, weeks: readonly string[]) {
-  await w.automatic.create('practice', { title: id, state: 'active', ...fields } as Fields<'practice'>, id);
-  for (const [i, days] of weeks.entries()) {
-    for (const [d, mark] of [...days].entries()) {
-      if (mark === '.') continue;
-      const date = addDays(WEEKS.at(-1)!, 7 * (i - weeks.length + 1) + d);
-      const block = practiceSessionId(id, date);
-      await w.create('time_block', { practice_id: id, start: localToInstant(date, 540, LA), end: localToInstant(date, 585, LA), tz: LA }, block);
-      if (mark !== '?') await w.create('block_outcome', { result: mark === 'K' ? 'not' : 'done', logged_min: LOGGED[mark as keyof typeof LOGGED], answered_at: localToInstant(date, 585, LA) }, outcomeId(block));
-    }
-  }
-}
-const rep = (week: string) => Array<string>(4).fill(week);
-const STRENGTH = (w: Writer) => practice(w, 'Strength', { ...times(3), objective_id: 'fit' }, rep('DDK....'));
-const SCALES = (w: Writer) => practice(w, 'Scales', { ...on(1, 3), preferred_times: [540] }, ['.D.K...', '.D.K...', '.D.K...', '.D.D...', '.K.K...', '.D.K...']);
-const READ = (w: Writer) => practice(w, 'Read', EVERY_DAY, ['DDDDDDK', 'DDDDDDK', 'DDDDDD?', 'DDDDDDS']);
-const MONEY = (w: Writer) => practice(w, 'Money', { title: 'Money review', ...times(1) }, ['D......', '?......', '?......', '?......']);
-async function some(w: Writer) {
-  await w.create('objective', { title: 'Keep fit', state: 'active' }, 'fit');
-  await STRENGTH(w);
-  await SCALES(w);
-  await READ(w);
-  await MONEY(w);
-  await practice(w, 'Stretch', EVERY_DAY, rep('D......'));
-  await practice(w, 'Swim', { ...on(5), state: 'paused' }, []);
-}
 
 const open = (area: 'analytics' | 'plan', seed: (w: Writer) => Promise<unknown>, layout: Layout = 'desktop', now = NOW) => renderScreen(area, { layout, now, zone: LA, seed });
 const rows = () => [...document.querySelectorAll<HTMLElement>('.kopen')];

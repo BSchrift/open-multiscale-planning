@@ -87,23 +87,24 @@ test('plans the next stretch from what the last one held', async ({ page }, info
   await expect(page.getByRole('button', { name: 'Undo: Added goal Keep fit.' })).toBeVisible();
   await next('Goals look right');
 
-  // Practices: each a summary, whose Edit opens its fields in place until Save or Cancel. Read in the flow: the Plan
-  // page stays in the page, hidden under it, and its practice row reads the same until its week's time has loaded,
+  // Practices: each a line that opens its popup, and what was saved there is said on it, with Undo. Read in the flow: the
+  // Plan page stays in the page, hidden under it, and its practice row reads the same until its week's time has loaded,
   // which the flow opening can cut off.
   const flow = page.locator('.flowpane');
   await expect(page.getByRole('heading', { name: 'Step 2 of 5, Practices. Your practices' })).toBeFocused();
   await expect(steps.getByRole('button', { name: /Goals, done$/ })).toBeVisible();
   await expect(flow.getByText('15m every day, around 7:30am', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Edit Read about baking' }).click();
-  const editor = page.getByRole('group', { name: /^Edit Read about/ });
+  await flow.getByRole('button', { name: /^Read about baking, / }).click();
+  const editor = page.getByRole('dialog', { name: /^Read about/ });
+  await editor.getByRole('button', { name: 'Rename Read about baking' }).click();
   await editor.getByLabel('Name', { exact: true }).fill('Read about bread');
   const target = editor.getByRole('slider', { name: 'Each session' });
   await target.fill('20');
   await expect(target).toHaveAttribute('aria-valuetext', '20 minutes');
   await editor.getByRole('button', { name: 'Save' }).click();
-  await expect(flow.getByText('20m every day, around 7:30am', { exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Edit Read about bread' })).toBeFocused();
-  await next('Practices look right');
+  await expect(flow.getByText(/^20m every day, around 7:30am, from /)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Undo, Read about bread' })).toBeFocused();
+  await next('Keep 1, 2h 20m a week');
 
   // Projects: the timeline, with one milestone added by name and one dated by typing, each with Undo.
   await expect(page.getByRole('heading', { name: 'Step 3 of 5, Projects. What will you reach by Mar 31?' })).toBeFocused();

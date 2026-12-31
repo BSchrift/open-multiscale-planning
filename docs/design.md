@@ -658,8 +658,21 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   quiet words for Kept on a goal's card, so what needs a look stands out. A week's bar is filled in `--practice` for done,
   striped in ink for not answered, an outline for this week, which isn't counted, and has its count under it. The bars go
   at the accessibility text sizes and on a phone 350px wide or less. In the popup the same weeks are a table of the
-  calendar's answer badges, with a dash for no time, and a list at the accessibility text sizes. A suggestion's button that
-  says exactly what it does acts at once, with Undo; one that ends in … opens the popup with the change filled in.
+  calendar's answer badges, with a dash for no time and a line over this week, and a list at the accessibility text sizes
+  (`KeptWeeks`). A suggestion's button that says exactly what it does acts at once, with Undo; one that ends in … opens the
+  popup with the change filled in.
+- **A practice to look at, while planning** (`LookRows` in `screens/kept/Look.tsx`): Look back, the first step of planning a
+  week, and the Practices step of planning a stretch. A row is one button in a heading, the practice's name, schedule,
+  verdict and count, and one is open at a time, the first to begin with. Open, it has what to do about it, then its last
+  weeks by day (`KeptWeeks`): under the words on phone, so the buttons stay near the name and near the next row's, and
+  beside them on desktop. At the accessibility text sizes the weeks are a list longer than the screen, so they open from Last
+  four weeks. One dealt with keeps its place as a tick, what it is now and Undo, which has focus, with no toast; the next
+  one opens, and both are brought into sight. The row pressed stays under the finger as the one over it closes.
+  - Look back is there once a practice has a verdict, and planning opens on it only with something to change. It asks about
+    three at most, what helps keep the plan first, and the rest are behind N more practices. One left as it is as two weeks
+    running are planned isn't asked about for the next three.
+  - In a stretch each row has its goal and Pause or drop… as well, and the step's button says what's kept, Keep 10, 13h 30m
+    a week, under what's done of it. Pressing it is Keep it as it is for each one still asked about.
 - **Plan's cards** (`screens/plan/cards`): one for the current plan, a button over the whole card that opens it in full,
   and one a goal, its name a button that opens the goal in full, with its open projects by name under it, each a button to
   its page, then its practices, each a button to its popup with its verdict at the line's end. A project's row is the project mark, its name and, at the line's end, its state's pill where something's wrong,

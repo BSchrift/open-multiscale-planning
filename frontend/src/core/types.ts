@@ -253,6 +253,8 @@ export interface WeekPlan extends BaseRecord {
   /** Single practice sessions skipped this week, as `${practiceId}:${date}` (skippedSessionKey). */
   skipped_sessions?: string[];
   skipped_past_end?: string[];
+  /** The practices Look back asked about as this week was planned, and nothing was done about. Written whole. */
+  passed_practices?: string[] | null;
   /** Days Shift days keeps free for the rest of this week, so no suggestion puts work there. Written whole. */
   kept_free_days?: LocalDate[] | null;
   /** Skip for now on this week's prompt to plan, on every device. */

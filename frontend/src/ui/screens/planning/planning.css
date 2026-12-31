@@ -102,3 +102,5 @@
 :where([data-layout='desktop']) .planning .steptab{min-height:44px}
 :where([data-layout='phone']) .planning .flowsteps{gap:0}
 :where([data-layout='phone']) .planning .flowstep{flex:1 1 0;min-width:max-content}
+/* With Look back they're five, which fit a phone 350 wide or less without their counts. Each one's name says its count. */
+@media (max-width:350px){:where([data-layout='phone']) .planning .flowsteps.five .stepcount{display:none}}

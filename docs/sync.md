@@ -24,6 +24,9 @@ What a feature has to read back is kept on the records the change touched, where
   theirs resumed here, whose first day `state`'s clock gives.
 - **`kept_as_is_at`** on a practice is when Keep it as it is was last pressed. Weeks before it no longer argue for a
   change, as with `estimates_raised_at` on a project.
+- **`passed_practices`** on a week plan is the practices Look back asked about and nothing was done about, written whole
+  as the plan is finished. Two weeks running with one in both, and it isn't asked about for the next three
+  (`src/core/lookBack.ts`). Older apps keep the field and finish a week without it, so there a week passes nothing by.
 - **`paused_at`** and **`paused_min`** on a time block are the pause under way and the pauses already over. Resume
   writes `paused_min` and the block's `end` as values, never as increments, so two devices resuming the same pause
   agree to within a minute rather than adding it twice. A block that has ended or been answered never shows as paused,

@@ -247,7 +247,7 @@ function keptPractice(
     added,
     changed,
     asking: asking.map((s) => s.id),
-    suggestion: suggestionFor({ practice, verdict, weeks: finished, covers: KEPT.weeks, sessions, since: suggestFrom(history, past, clock.zone()), before: last?.sessions ?? null }),
+    suggestion: suggestionFor({ practice, verdict, weeks: finished, covers: KEPT.weeks, now: now!, sessions, since: suggestFrom(history, past, clock.zone()), before: last?.sessions ?? null }),
   };
 }
 

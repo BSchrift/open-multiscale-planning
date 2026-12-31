@@ -74,6 +74,8 @@ export function suggestionFor(input: {
   /** The finished weeks read, oldest first, and how many of the last of them the verdict covers. */
   weeks: readonly KeptWeek[];
   covers: number;
+  /** This week so far, whose sessions already answered are the last of their days. */
+  now: KeptWeek;
   sessions: readonly KeptSession[];
   /** The day of the last change to the schedule, resume or Keep it as it is. */
   since: LocalDate;
@@ -120,6 +122,9 @@ export function suggestionFor(input: {
         const mark = set ? set.answer : w.silent ? null : w.marks[day];
         return mark === 'did' || mark === 'some' ? [true] : mark === 'skipped' || mark === 'untimed' ? [false] : [];
       });
+      // "The last 6 Thursdays" has this week's among them, once it's been answered.
+      const latest = input.now.week >= input.since && input.sessions.find((s) => s.due === addDays(input.now.week, day));
+      if (latest && latest.answer) known.push(turnedUp(latest));
       const last = known.slice(-SUGGEST.dayLast);
       return { day, known: last.length, missed: last.filter((done) => !done).length };
     });

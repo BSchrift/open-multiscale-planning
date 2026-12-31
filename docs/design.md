@@ -385,6 +385,12 @@ One offs sit among projects, as in planning's Planned and Review's Aims, theirs 
 goal's card, and on Analytics, a practice's is the round arrow, the `practice` icon in `--practice`, so its shape alone
 tells it from a project.
 
+**The app's icon** is a tick over three patches, in Brown's near-white, ink, orange and `--line`, whichever set is
+picked. `site/logo.svg` is it, with its corners. It has two simpler drawings, with a heavier tick and smaller patches,
+for 29 to 40pt and for 16 and 20pt, so the iPhone's catalog and the Mac's `icon.icns` hold every size rather than one to
+scale down. The iPhone has dark and tinted ones too. The Mac's menu bar has it in one colour, without the smallest
+patch.
+
 ## Components
 
 The shared components live in `frontend/src/ui/components/ds`. Use them rather than building the same thing again.

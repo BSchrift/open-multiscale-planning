@@ -99,6 +99,12 @@ export const misfits = (page: Page) =>
       const sideways = e.scrollWidth - e.clientWidth;
       if (sideways > 1 && (e === document.documentElement || (/auto|scroll/.test(style(e).overflowX) && !strip(e)))) found.add(`${name(e)} scrolls sideways by ${sideways}px`);
     }
+    // A list's bullet, or its number, is drawn before its words, in the room they leave: about one letter's height.
+    for (const e of all.filter((el) => style(el).display === 'list-item' && style(el).listStyleType !== 'none' && style(el).listStylePosition === 'outside')) {
+      const clip = up(e, (p) => style(p).overflowX !== 'visible')?.getBoundingClientRect().left ?? 0;
+      const room = e.getBoundingClientRect().left - Math.max(0, clip);
+      if (room < parseFloat(style(e).fontSize)) found.add(`the bullet of “${e.textContent!.trim().slice(0, 30)}” has ${Math.round(room)}px`);
+    }
     // A short word, such as Filter or Until, split over two lines: what it's in is squeezed. A word longer than half the
     // screen may have no line it fits.
     for (const w of words) {

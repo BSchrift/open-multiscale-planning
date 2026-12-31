@@ -9,7 +9,7 @@ import { fits, HOUSE, opens, planned, press, reviewDrawn, start, unplanned } fro
 import { addTo, openCurrentPlan, openGoal, openInGoal, pane, planStretch, startPlanningOnToday, textSize } from './seed';
 import type { Seed } from './seed';
 import { keptSample } from './kept-sample';
-import { openStrip, pressDay } from './today';
+import { openStrip, phoneView, pressDay } from './today';
 
 test.use({ timezoneId: 'America/Chicago' });
 test.beforeEach(({}, info) => test.skip(info.project.name !== 'phone', "the phone's layout"));
@@ -56,6 +56,7 @@ const walks: [name: string, records: Seed[], stops: Stop[]][] = [
     ['Capture, its details open', async (page) => (await press(page, 'Capture a task'), await press(page, 'Add details'))],
     ["Capture's list of places", async (page) => (await press(page, 'Capture a task'), await press(page, 'Add details'), await press(page, /^Send to, /))],
     ['what Capture can make', async (page) => (await press(page, 'Capture a task'), await press(page, /^Make it a…/))],
+    ["the week's plan reset, asked first", (page) => phoneView(page, "Reset this week's plan")],
     ['a project from Capture', async (page) => (await press(page, 'Capture a task'), await press(page, /^Make it a…/), await press(page, 'Project'), await press(page, 'Change dates'))],
   ]],
   ['a block not started', planned.map((s) => (s.id === 'x1' ? { ...s, fields: { ...s.fields, start: '2026-11-16T19:50:00Z', started_at: null } } : s)), [

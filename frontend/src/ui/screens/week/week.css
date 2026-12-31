@@ -62,7 +62,8 @@
 [data-layout] .wkbusy { display: flex; align-items: center; }
 [data-layout] .wkstats { width: 100%; margin-top: var(--space-3); }
 /* Reset's confirm: what goes and what stays, each a short list under its line. */
-[data-layout] .resetlist { margin: 0; padding-left: var(--space-6); }
+/* Room for the bullets, which grow with the text. */
+[data-layout] .resetlist { margin: 0; padding-left: max(var(--space-6), 1.3em); }
 [data-layout] .wkgroup { margin-bottom: var(--space-1); }
 [data-layout] .wkrow { padding: 0; }
 /* A line each hour, however tall a pinch draws them (--hour). */

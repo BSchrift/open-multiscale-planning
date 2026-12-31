@@ -1,0 +1,1 @@
+A tap on a page or popup that's still sliding in is no longer lost.

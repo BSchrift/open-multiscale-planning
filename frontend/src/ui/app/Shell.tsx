@@ -26,6 +26,7 @@ import { lazyScreen, preloadScreens, ScreenBoundary } from './screenLoad';
 import { useApp, useMedia, useQuery } from './store';
 import { useTextScale } from './textSize';
 import { asksFirst } from '../components/editors/useLeave';
+import { holdStill } from '../components/holdStill';
 import { useCaptureShortcut } from './captureShortcut';
 import { useCalendarConnectToast } from '../screens/settings/useCalendarCall';
 import { DEFAULT_SHORTCUT, shortcutLabel } from '../../platform/shortcut';
@@ -608,7 +609,7 @@ function Frame() {
     <>
       {layout === 'desktop' && <SkipLink />}
       {layout === 'desktop' && <DesktopNav />}
-      <main id="main" className="mainarea" tabIndex={-1}>
+      <main id="main" className="mainarea" tabIndex={-1} onPointerDown={(event) => holdStill(event, event.currentTarget.querySelectorAll('.pane:is([data-enter], [data-leave])'))}>
         <Panes />
       </main>
       {layout === 'phone' && <PhoneNav />}

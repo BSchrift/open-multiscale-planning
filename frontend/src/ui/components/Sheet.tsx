@@ -10,6 +10,7 @@ import { useApp } from '../app/store';
 import { dragToClose } from './dragToClose';
 import { Button } from './ds/Button';
 import { asksFirst } from './editors/useLeave';
+import { holdStill } from './holdStill';
 import { useDialogFocus } from './useDialogFocus';
 import { useWholeWords } from './wholeWords';
 
@@ -89,7 +90,11 @@ export function Sheet(props: Partial<Heading> & {
       tabIndex={-1}
       style={hide}
       onClick={(event) => event.stopPropagation()}
-      onPointerDown={phone ? (event) => dragToClose(event, leave) : undefined}
+      onPointerDown={(event) => {
+        // Its top is caught where it is to be dragged.
+        if (phone) dragToClose(event, leave);
+        holdStill(event, [event.currentTarget]);
+      }}
       onScroll={(event) => event.target === event.currentTarget && event.currentTarget.toggleAttribute('data-scrolled', event.currentTarget.scrollTop > 0)}
     >
       {phone && !props.ownTop && <div className="sheetgrab" aria-hidden="true" />}

@@ -584,6 +584,51 @@ test('between tabs the new page slides in from the side its tab is on, pushing t
   expect((await screens()).filter((s) => s.sideways)).toEqual([]);
 });
 
+/**
+ * A press as a finger makes it on something still moving: down on the control where it's drawn, a quarter of the way
+ * through, then the rest of the motion's time gone by before it's let go.
+ */
+async function pressMoving(page: Page, moving: Locator, control: Locator) {
+  await moving.evaluate((e) => e.getAnimations().forEach((a) => (a.pause(), (a.currentTime = Number(a.effect!.getComputedTiming().duration) / 4))));
+  const at = (await control.boundingBox())!;
+  await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+  await moving.evaluate((e) => e.getAnimations().forEach((a) => a.play()));
+  await page.mouse.down();
+  await moving.evaluate((e) => e.getAnimations().forEach((a) => a.playState === 'running' && a.finish()));
+  await page.mouse.up();
+  // Let go, it goes on to where it was going.
+  await expect.poll(() => moving.evaluate((e) => e.getAnimations().filter((a) => a.playState === 'paused').length)).toBe(0);
+}
+/** Motions long enough that a test is always part way through one. */
+const slowly = (page: Page) => page.evaluate(() => document.documentElement.style.setProperty('--dur-slow', '20s'));
+
+test('a press on a page still sliding in lands on what it began on, and the page goes on in', async ({ page }) => {
+  await page.clock.install({ time: NOW });
+  await openSeeded(page, [...records, { type: 'task', id: 'o1', fields: { kind: 'one_off', title: 'Pay the water bill' } }]);
+  await slowly(page);
+  await waitForPages(page);
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'One offs' }).click();
+  await expect(page.locator(".pane[aria-label='One offs'][data-enter]")).toBeVisible();
+  const oneOffs = pane(page, 'One offs');
+  await pressMoving(page, oneOffs, oneOffs.getByRole('checkbox', { name: 'Pay the water bill done' }));
+  await expect(page.locator('.toast')).toContainText('Pay the water bill done');
+  await oneOffs.evaluate((e) => e.getAnimations().forEach((a) => a.finish()));
+  await expect(page.locator('.pane:is([data-enter], [data-leave])')).toHaveCount(0);
+});
+
+test('on phone, a press on a popup still coming up lands on what it began on, and the popup goes on up', async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone', "a computer's fades in where it stays");
+  await page.clock.install({ time: NOW });
+  await openSeeded(page, records);
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /^Inbox/ }).click();
+  await slowly(page);
+  await pane(page, 'Inbox').getByText('Book the car service').click();
+  const popup = page.getByRole('dialog', { name: 'Book the car service' });
+  await expect(popup).toBeVisible();
+  await pressMoving(page, popup, popup.getByRole('button', { name: 'Mark done', exact: true }));
+  await expect(page.locator('.toast')).toContainText('Book the car service done');
+});
+
 test('into a page the new one pushes in from the right over the page left, which moves a third of the way left and dims under it, and back reverses it', async ({ page }) => {
   await openPlan(page);
   const screens = () => page.evaluate(() => window.motion.screens);

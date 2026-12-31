@@ -209,6 +209,8 @@ at the usual size in two narrower, and opens each menu, popup and note at both s
       tabs' order. Neither dims, so a tab change never looks like going into a page.
     - The new page is the live page from its first frame, so it takes a tap straight away. Focus, the scroll and what a
       screen reader hears change with the screen, never after the motion.
+    - A press on a page still sliding, or on a popup or sheet still coming up, holds it where it is until the press is
+      done (`components/holdStill.ts`), so the tap lands on what it began on. Then it goes on in.
     - The page left stays drawn until the new one has come in, on its own layer, with what it floats, such as Inbox's
       Process button, moving with it. It's out of reach and read by nothing; a page that back takes away stays as a
       still copy.

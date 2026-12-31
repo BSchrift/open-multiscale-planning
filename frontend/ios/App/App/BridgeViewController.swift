@@ -58,6 +58,16 @@ class BridgeViewController: CAPBridgeViewController {
         // brought nothing can tell whether the page heard it, as WitnessWindow tells whether the app did.
         let witness = "for (const type of ['pointerdown', 'click']) addEventListener(type, () => webkit.messageHandlers.measured.postMessage('witness.' + type), { capture: true, passive: true });"
         content?.addUserScript(WKUserScript(source: witness, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        // Asked, the page says witness.still once no page or sheet in it is sliding and a frame has been drawn since, so a
+        // test taps a control where it stays (tapWitnessed). CI's Simulator has drawn a popup's slide ten seconds late, with
+        // the tree giving its buttons where they were at the start of it.
+        let askStill = "io.github.bschrift.multiscale.ask.still" as CFString
+        CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), Unmanaged.passUnretained(self).toOpaque(), { _, observer, _, _, _ in
+            guard let observer else { return }
+            let controller = Unmanaged<BridgeViewController>.fromOpaque(observer).takeUnretainedValue()
+            let still = "(function still() { requestAnimationFrame(() => [...document.querySelectorAll('.pane, .sheet')].some((e) => e.getAnimations().some((a) => a.playState === 'running')) ? still() : requestAnimationFrame(() => webkit.messageHandlers.measured.postMessage('witness.still'))); })()"
+            controller.webView?.evaluateJavaScript(still)
+        }, askStill, nil, .deliverImmediately)
         // The test page runs the checks a launch names as it opens (capacitor-checks.ts), so a test's setup needs no tap.
         if let names = ProcessInfo.processInfo.environment["MULTISCALE_CHECKS_RUN"]?.components(separatedBy: "\n"),
            let json = try? JSONSerialization.data(withJSONObject: names), let list = String(data: json, encoding: .utf8) {

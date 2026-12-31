@@ -135,14 +135,15 @@ extension XCUIApplication {
     }
 
     /**
-     * Taps an element that's there, then waits up to `patience` for `came`, what the tap brings. Once 5 s have passed
-     * without it, what the debug build saw of the tap tells a slow tap from a lost one (TapWitness). One the page heard as a
-     * click is waited on, never made again: a second tap would undo a box's tick or seed twice. One it never heard was
-     * lost, as CI's Simulator still loses one now and then, for a cause not yet found, so it's made again while the
-     * element is there to tap. Either way the log says so, with what the tap reached, so each one is counted: "Lost tap"
-     * or "Slow tap".
+     * Taps an element that's there once nothing is sliding, then waits up to `patience` for `came`, what the tap
+     * brings. Once 5 s have passed without it, what the debug build saw of the tap tells a slow tap from a lost one
+     * (TapWitness). One the page heard as a click is waited on, never made again: a second tap would undo a box's tick
+     * or seed twice. One it never heard was lost, as CI's Simulator still loses one now and then, for a cause not yet
+     * found, so it's made again while the element is there to tap. Either way the log says so, with what the tap
+     * reached, so each one is counted: "Lost tap" or "Slow tap".
      */
     func tapWitnessed(_ element: XCUIElement, until came: @escaping () -> Bool) -> Bool {
+        nothingSliding()
         let witness = TapWitness()
         element.tap()
         let waited = { (timeout: TimeInterval) in
@@ -152,12 +153,22 @@ extension XCUIApplication {
         let there = element.exists
         let name = there ? "\"\(element.label)\"" : "\(element)"
         if witness.clicked {
-            XCTContext.runActivity(named: "Slow tap on \(name), not made again: \(witness)") { _ in }
+            // Where it is now, to set beside where the tap went, which the failure's attachments have.
+            XCTContext.runActivity(named: "Slow tap on \(name), not made again: \(witness)\(there ? "; it's at \(element.frame)" : "")") { _ in }
         } else {
             XCTContext.runActivity(named: "Lost tap on \(name), made again: \(witness)") { _ in }
             if there, element.isHittable { element.tap() }
         }
         return waited(patience)
+    }
+
+    /// Waits for the page's word that no page or sheet in it is still sliding in (BridgeViewController.swift), so a tap goes
+    /// to where its control stays. A tap on a popup's button aimed while CI's Simulator had yet to draw its slide landed on
+    /// the popup beside the button, and nothing came of it. With no word in time the tap goes on, and what it brings tells.
+    func nothingSliding() {
+        let still = XCTDarwinNotificationExpectation(notificationName: measured + "witness.still")
+        CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), CFNotificationName("io.github.bschrift.multiscale.ask.still" as CFString), nil, nil, true)
+        _ = XCTWaiter.wait(for: [still], timeout: patience)
     }
 
     /// Taps a tab, then waits for the app's word that it shows that tab's screen (BridgeViewController.swift), without

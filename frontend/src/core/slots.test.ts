@@ -143,6 +143,13 @@ describe('offers', () => {
     expect(all.filter((o) => o.date > WED).every((o) => o.note === 'After due date' && o.late)).toBe(true);
   });
 
+  it("offers a task with a deadline the days up to it, and only then the days after", () => {
+    const due = { kind: 'one_off', due: WED, by: WED } as const;
+    expect(offers(60, due, ctx()).map((o) => o.date)).toEqual([MON, TUE, WED]);
+    const full = ctx({ busy: [allDay(MON), allDay(TUE), allDay(WED)] });
+    expect(offers(60, due, full)[0]).toMatchObject({ date: THU, late: true });
+  });
+
   it('a due date past this week does not rank the days', () => {
     const c = ctx({ placed: [span(MON, 600, 720)] });
     const all = offers(60, { kind: 'project', due: '2026-11-20' }, c);

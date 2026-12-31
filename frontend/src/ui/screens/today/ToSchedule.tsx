@@ -147,7 +147,7 @@ export function ToSchedule(props: {
         head={card}
         {...(props.tags ? { tags: props.tags } : {})}
         columns
-        onChoose={(x) => nav.go('week', { place: x.id })}
+        onChoose={(x, to) => nav.go('week', { place: x.id, ...(to ? { placeDay: to } : {}) })}
         onSession={(x) => setOpenId(openId === x.id ? null : x.id)}
         press={press}
       />

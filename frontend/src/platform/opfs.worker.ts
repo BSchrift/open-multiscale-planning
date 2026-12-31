@@ -11,7 +11,10 @@ import type { SqlDriver, SqlValue } from '../core/db';
 import { sqliteWasmDriver } from './sqlite-wasm-driver';
 import { FILE, get, remove } from './web-file';
 
-/** open answers false where this browser can't give SQLite synchronous access to OPFS, and nothing else is sent. */
+/**
+ * open answers false where this browser can't give SQLite synchronous access to OPFS, or where the copy in IndexedDB has
+ * still to sync, and nothing else is sent: the page then opens that one.
+ */
 export type OpfsCall = { op: 'open' } | { op: 'exec'; sql: string } | { op: 'all' | 'run'; sql: string; values: SqlValue[] } | { op: 'close' };
 export type OpfsRequest = OpfsCall & { id: number };
 /** Every request gets one, with its id. */
@@ -57,6 +60,17 @@ async function installPool(): Promise<SAHPoolUtil> {
   }
 }
 
+/** What to do with the copy in IndexedDB: 'leave' it, too, when it can't be read. */
+async function whatNext(file: Uint8Array): Promise<'go' | 'open' | 'leave'> {
+  try {
+    const [{ secondCopy }, { indexedDbFiles }] = await Promise.all([import('./second-copy'), import('./attachment-files')]);
+    return await secondCopy(sqlite3, file, await indexedDbFiles.ids(), !!(await get('token:auth.session')));
+  } catch (err) {
+    console.error('Reading the copy in IndexedDB failed:', err);
+    return 'leave';
+  }
+}
+
 async function open(): Promise<boolean> {
   if (!(await syncAccess())) return false;
   // The bundler's URL for the WebAssembly, which the library would otherwise look for beside itself.
@@ -67,12 +81,17 @@ async function open(): Promise<boolean> {
   // stays until it has moved.
   const file = await get<Uint8Array<ArrayBuffer>>(FILE).catch(() => undefined);
   if (file?.byteLength) {
+    let next: 'go' | 'open' | 'leave' = 'go';
     if (!pool.getFileNames().includes(NAME)) {
       // A journal an interrupted write left behind belongs to the database being replaced.
       pool.unlink(`${NAME}-journal`);
       await pool.importDb(NAME, file);
+    } else {
+      // Beside a database here, it's from a load where the browser refused OPFS, and goes only once all of it has synced.
+      next = await whatNext(file);
     }
-    await remove(FILE);
+    if (next === 'open') return false;
+    if (next === 'go') await remove(FILE);
   }
   driver = sqliteWasmDriver(new pool.OpfsSAHPoolDb(NAME));
   return true;

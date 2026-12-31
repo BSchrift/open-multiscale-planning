@@ -1,5 +1,5 @@
 import { expect, test } from './platform';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { deleteQuestion, expectTapTarget, openInGoal, openSeeded, sayDelete } from './seed';
 import { openBlock } from './today';
 import type { Seed } from './seed';
@@ -61,6 +61,17 @@ test('Delete task asks, then takes the task and its block off Today, and Undo, w
   await openProject(page);
   await expect(page.getByRole('button', { name: 'Draft the summary', exact: true })).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test("Belongs to's value reads in the title's ink, and its label is quieter", async ({ page }) => {
+  await open(page);
+  await openProject(page);
+  await page.getByRole('button', { name: 'Draft the summary', exact: true }).click();
+  const popup = popupOf(page, 'Draft the summary');
+  const colour = (of: Locator) => of.evaluate((e) => getComputedStyle(e).color);
+  const ink = await colour(popup.getByRole('heading', { name: 'Draft the summary' }));
+  await expect.poll(() => colour(popup.getByLabel('Belongs to'))).toBe(ink);
+  expect(await colour(popup.getByText('Belongs to', { exact: true }))).not.toBe(ink);
 });
 
 test('Cancel drops the popup’s changes, and Esc, the close button or a tap outside keep them until Save', async ({ page }, info) => {

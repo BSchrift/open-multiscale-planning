@@ -1,0 +1,1 @@
+Plan says when a project has no open tasks.

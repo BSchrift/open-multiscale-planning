@@ -183,6 +183,30 @@ describe('answering a block', () => {
     expect(await getRecord(t.db, 'block_outcome', outcomeId('now'))).toMatchObject({ result: 'partly', remaining_min: 90 });
   });
 
+  it('keeps where to start next time with the answer, and Undo puts back the old line with it', async () => {
+    const t = await setup((w) => w.set('task', 't', { start_with: 'The first verse', notes: 'Two pages.' }));
+    const line = async () => (await getRecord(t.db, 'task', 't'))?.start_with;
+    const undo = await t.run((w) => answerBlock(w, 'now', { result: 'partly', remaining_min: 90, start_with: 'The second verse' }, t.clock));
+    expect(await getRecord(t.db, 'task', 't')).toMatchObject({ start_with: 'The second verse', remaining_min: 90, notes: 'Two pages.' });
+    await t.run((w) => applyPlanChange(w, undo));
+    expect(await getRecord(t.db, 'task', 't')).toMatchObject({ start_with: 'The first verse', remaining_min: 180 });
+
+    // Left alone it stays, and cleared it goes.
+    await t.run((w) => answerBlock(w, 'now', { result: 'partly', remaining_min: 60 }, t.clock));
+    expect(await line()).toBe('The first verse');
+    await t.run((w) => answerBlock(w, 'now', { result: 'partly', remaining_min: 60, start_with: null }, t.clock));
+    expect(await line()).toBeNull();
+    // It's the task's, not the answer's.
+    expect(await getRecord(t.db, 'block_outcome', outcomeId('now'))).not.toHaveProperty('start_with');
+  });
+
+  it("a block has its task's line, and a practice's none", async () => {
+    const t = await setup((w) => w.set('task', 't', { start_with: 'The second verse' }));
+    const rows = await t.rows();
+    expect(rows.find((b) => b.id === 'now')?.start_with).toBe('The second verse');
+    expect(rows.find((b) => b.id === 'piano')?.start_with).toBeNull();
+  });
+
   it('Not done changes only the outcome', async () => {
     const t = await setup();
     await t.run((w) => answerBlock(w, 'now', { result: 'not' }, t.clock));

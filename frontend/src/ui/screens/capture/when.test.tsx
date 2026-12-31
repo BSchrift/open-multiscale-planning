@@ -56,7 +56,8 @@ const startTime = () => screen.getByLabelText<HTMLInputElement>('Start time');
 const endTime = () => screen.getByLabelText<HTMLInputElement>('End time');
 const slider = () => screen.getByRole('slider', { name: 'Time estimate' });
 const addEnd = () => screen.getByRole('button', { name: 'Add end time' });
-const deadline = () => screen.getByRole('switch', { name: 'Deadline' });
+const deadline = () => screen.getByLabelText<HTMLInputElement>('Deadline');
+const addDeadline = () => screen.getByRole('button', { name: 'Add deadline' });
 const addDay = () => screen.getByRole('button', { name: 'Add day' });
 const addTime = () => screen.getByRole('button', { name: 'Add time' });
 const clearDay = () => screen.getByRole('button', { name: 'Clear day' });
@@ -453,25 +454,76 @@ describe.each(['desktop', 'phone'] as const)('Capture with a day and time, on %s
       expect(await blocks(t.db)).toEqual([]);
     });
 
-    it('the day alone has a Deadline switch from Add day, which makes the day a deadline; a time takes it away', async () => {
+    it('a deadline is a field of its own, with no day, a day, a time that places a block, or a range', async () => {
       const t = await open();
-      expect(screen.queryByRole('switch', { name: 'Deadline' })).toBeNull();
-      await userEvent.click(addDay());
-      expect(deadline()).toHaveAttribute('aria-checked', 'false');
-      set(day(), '2026-12-04');
-      await userEvent.click(deadline());
-      expect(deadline()).toHaveAttribute('aria-checked', 'true');
+      expect(screen.queryByLabelText('Deadline')).toBeNull();
+      await userEvent.click(addDeadline());
+      expect(deadline()).toHaveFocus();
+      set(deadline(), '2026-12-04');
       expect(screen.getByText('Due Fri Dec 4')).toBeVisible();
-      await userEvent.click(addTime());
-      expect(screen.queryByRole('switch', { name: 'Deadline' })).toBeNull();
-      await userEvent.click(clearTime());
-      expect(deadline()).toHaveAttribute('aria-checked', 'true');
       await userEvent.type(field(), 'Renew the car insurance');
       await userEvent.click(save());
       expect(await screen.findByText('Saved to Inbox, due Fri Dec 4')).toBeVisible();
       const [task] = await tasks(t.db);
-      expect(task).toMatchObject({ kind: 'inbox', schedule: { type: 'once', from: '2026-12-04' }, deadline: true });
+      expect(task).toMatchObject({ kind: 'inbox', schedule: { type: 'once', from: '2026-12-04' }, next_due: '2026-12-04', deadline: true });
+      expect(task!.planned_for ?? null).toBeNull();
       expect(await blocks(t.db)).toEqual([]);
+    });
+
+    it('saves a day and a deadline apart, a one off with its start planned for it and its block placed', async () => {
+      const t = await open();
+      await userEvent.click(addDay());
+      set(day(), '2026-12-02');
+      await userEvent.click(addDeadline());
+      set(deadline(), '2026-12-04');
+      await userEvent.click(addTime());
+      set(starts(), '15:00');
+      expect(screen.getByText('Tomorrow, 3pm to 3:30pm, due Fri Dec 4')).toBeVisible();
+      await userEvent.click(screen.getByRole('button', { name: 'Add details' }));
+      await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Send to' }), 'One offs');
+      await userEvent.type(field(), 'Renew passport');
+      await userEvent.click(save());
+      expect(await screen.findByText('Saved to One offs, Tomorrow, 3pm to 3:30pm, due Fri Dec 4')).toBeVisible();
+      const [task] = await tasks(t.db);
+      expect(task).toMatchObject({ kind: 'one_off', next_due: '2026-12-04', deadline: true, planned_for: { from: '2026-12-02', time: 900 } });
+      expect(task!.time ?? null).toBeNull();
+      expect((await blocks(t.db)).map((b) => b.id)).toEqual([`due:${task!.id}:2026-12-02`]);
+    });
+
+    it('takes a day and then a deadline from the name, and puts each one’s words back as it is cleared', async () => {
+      await open();
+      await userEvent.type(field(), 'Call Sam tomorrow 3pm');
+      await userEvent.click(await screen.findByRole('button', { name: /^Add this day and time: / }));
+      await waitFor(() => expect(field()).toHaveValue('Call Sam'));
+      await userEvent.type(field(), ' by Friday');
+      await userEvent.click(await screen.findByRole('button', { name: /^Add this deadline: / }));
+      await waitFor(() => expect(deadline()).toHaveValue('2026-12-04'));
+      await userEvent.click(clearDay());
+      expect(field()).toHaveValue('Call Sam tomorrow 3pm');
+    });
+
+    it('goes to the name when Clear deadline brings its offer back in place of Add deadline', async () => {
+      await open();
+      await userEvent.type(field(), 'Renew the car insurance by Friday');
+      await userEvent.click(await screen.findByRole('button', { name: 'Add this deadline: Due Fri Dec 4' }));
+      await waitFor(() => expect(deadline()).toHaveValue('2026-12-04'));
+      await userEvent.click(screen.getByRole('button', { name: 'Clear deadline' }));
+      await waitFor(() => expect(field()).toHaveFocus());
+    });
+
+    it('warns of a day after the deadline and saves it, and Clear day leaves the deadline', async () => {
+      const t = await open();
+      await userEvent.click(addDay());
+      set(day(), '2026-12-05');
+      await userEvent.click(addDeadline());
+      set(deadline(), '2026-12-04');
+      expect(deadline()).toHaveAccessibleDescription('Planned after its deadline (Dec 4)');
+      await userEvent.click(clearDay());
+      expect(deadline()).toHaveValue('2026-12-04');
+      await userEvent.click(screen.getByRole('button', { name: 'Clear deadline' }));
+      expect(addDeadline()).toHaveFocus();
+      expect(addDay()).toBeVisible();
+      expect(await tasks(t.db)).toEqual([]);
     });
 
     it('a day gone by moves to today once the field is left', async () => {
@@ -644,7 +696,7 @@ describe.each(['desktop', 'phone'] as const)('Capture with a day and time, on %s
       expect(field()).toHaveValue('Dentist Dr Lee Thursday 3pm');
     });
 
-    it('a day alone fills Day only, focused, with Add time to give it a time', async () => {
+    it('a day alone fills Day only, with Add time to give it a time, which a phone goes on to', async () => {
       await open();
       await userEvent.type(field(), 'Call mum on Friday');
       expect(await screen.findByText('Fri Dec 4?')).toBeVisible();
@@ -654,7 +706,9 @@ describe.each(['desktop', 'phone'] as const)('Capture with a day and time, on %s
       expect(addTime()).toBeVisible();
       expect(slider()).toHaveAttribute('aria-valuetext', 'No estimate');
       expect(field()).toHaveValue('Call mum');
-      await waitFor(() => expect(day()).toHaveFocus());
+      // A phone opens its calendar over the sheet for a date field in focus, and this one is filled in already.
+      await waitFor(() => expect(layout === 'phone' ? addTime() : day()).toHaveFocus());
+      await waitFor(() => expect(heard()).toHaveTextContent('Name changed to Call mum. Day set to Fri Dec 4.'));
     });
 
     it('offers nothing for words it doesn’t know, nor for a repeat', async () => {
@@ -663,17 +717,21 @@ describe.each(['desktop', 'phone'] as const)('Capture with a day and time, on %s
       expect(screen.queryByRole('button', { name: /^Add this/ })).toBeNull();
     });
 
-    it('a deadline is offered as one, and taken fills Day with Deadline on and no time, saving the day as a deadline', async () => {
+    it('a deadline is offered as one, and taken fills Deadline alone; Clear deadline puts its words back', async () => {
       const t = await open();
       await userEvent.type(field(), 'Renew the car insurance by Friday');
       expect(await screen.findByText('Due Fri Dec 4?')).toBeVisible();
       await waitFor(() => expect(heard()).toHaveTextContent('Due Fri Dec 4? Add this deadline.'));
       await userEvent.click(screen.getByRole('button', { name: 'Add this deadline: Due Fri Dec 4' }));
-      await waitFor(() => expect(day().value).toBe('2026-12-04'));
-      expect(screen.queryByRole('combobox', { name: 'Time' })).toBeNull();
-      expect(deadline()).toHaveAttribute('aria-checked', 'true');
+      await waitFor(() => expect(deadline()).toHaveValue('2026-12-04'));
+      expect(screen.queryByLabelText('Day')).toBeNull();
       expect(screen.getByText('Due Fri Dec 4')).toBeVisible();
       expect(field()).toHaveValue('Renew the car insurance');
+      // On a phone the line, which VoiceOver reads, as a day and time's is: a date field in focus opens a calendar over Save.
+      await waitFor(() => expect(layout === 'phone' ? screen.getByText('Due Fri Dec 4').closest('p') : deadline()).toHaveFocus());
+      await userEvent.click(screen.getByRole('button', { name: 'Clear deadline' }));
+      expect(field()).toHaveValue('Renew the car insurance by Friday');
+      await userEvent.click(await screen.findByRole('button', { name: 'Add this deadline: Due Fri Dec 4' }));
       await userEvent.click(save());
       expect(await screen.findByText('Saved to Inbox, due Fri Dec 4')).toBeVisible();
       const [task] = await tasks(t.db);
@@ -689,7 +747,6 @@ describe.each(['desktop', 'phone'] as const)('Capture with a day and time, on %s
       await waitFor(() => expect(chosen()).toBe('Time range'));
       expect([day().value, startTime().value, endTime().value]).toEqual(['2026-12-01', '15:00', '17:00']);
       expect(screen.getByText('Today, between 3pm and 5pm')).toBeVisible();
-      expect(screen.queryByRole('switch', { name: 'Deadline' })).toBeNull();
       expect(field()).toHaveValue('Pick up the parcel');
       await userEvent.click(save());
       expect(await screen.findByText('Saved to Inbox, today, between 3pm and 5pm')).toBeVisible();

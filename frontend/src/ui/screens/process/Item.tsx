@@ -15,7 +15,7 @@ import { countLine } from '../../../core/attachments';
 import { answerOffer, tidyTitle } from '../../../core/linkOffers';
 import type { FoundLink } from '../../../core/linkOffers';
 import { MAX_NOTES } from '../../../core/notes';
-import { dayWhen, setOnceDates } from '../../../core/schedule';
+import { dayLine, dayWhen, deadlineOf, planOf } from '../../../core/schedule';
 import type { RecordWrite } from '../../../core/plan';
 import { taskAttachments } from '../../../core/queries';
 import { tagsOf } from '../../../core/tags';
@@ -131,14 +131,14 @@ export function Item(props: {
   // The open title or date form sets its own once it draws, after this.
   props.pending.current = editing === 'notes' && notes !== (task.notes ?? '') ? () => props.save({ notes: notes.trim() ? notes : null }) : null;
 
-  const once = task.schedule?.type === 'once' && task.schedule.from ? task.schedule : null;
-  const when = once ? dayWhen(task, once) : '';
+  const when = dayWhen(task);
+  const came = planOf(task) && deadlineOf(task) ? 'It came with these dates.' : 'It came with this date.';
   // A date cleared takes its chip, and the focus it may have had, with it: Add details takes it instead.
-  const hadDate = useRef(!!once);
+  const hadDate = useRef(!!when);
   useLayoutEffect(() => {
     const lost = !document.activeElement || document.activeElement === document.body;
-    if (hadDate.current && !once && lost) detailsRef.current?.focus({ preventScroll: true });
-    hadDate.current = !!once;
+    if (hadDate.current && !when && lost) detailsRef.current?.focus({ preventScroll: true });
+    hadDate.current = !!when;
   });
   // Tags this app can't read, such as an encrypted space's, show nothing and are never written over.
   const readable = task.tags == null || Array.isArray(task.tags);
@@ -148,7 +148,7 @@ export function Item(props: {
 
   // What Add details offers: whatever isn't set yet, and links, photos and files, which an item can have several of.
   const details: (MenuChoice & { id: Detail })[] = [
-    ...(once ? [] : [{ id: 'date' as const, label: 'Date', icon: 'calendar' as const }]),
+    ...(when ? [] : [{ id: 'date' as const, label: 'Date', icon: 'calendar' as const }]),
     ...(task.notes ? [] : [{ id: 'notes' as const, label: 'Description', icon: 'notes' as const }]),
     ...(readable && !tags.length ? [{ id: 'tags' as const, label: 'Tags', icon: 'tag' as const }] : []),
     { id: 'link', label: 'Link', icon: 'link' },
@@ -207,7 +207,7 @@ export function Item(props: {
   const offerLine = offer && editing !== 'title' && <LinkOffer found={offer} onTake={() => void takeLink(offer)} onDismiss={() => void dismissLink(offer)} />;
 
   const chip = { size: 'compact' as const, className: 'pxchip', type: 'button' as const };
-  const dateChip = once && (
+  const dateChip = when && (
     <Button
       ref={props.dateRef}
       {...chip}
@@ -218,7 +218,7 @@ export function Item(props: {
       aria-controls={ids.date}
       onClick={() => setEditing(editing === 'date' ? null : 'date')}
     >
-      {when}
+      {dayLine(task)}
     </Button>
   );
   const linksChip = rows.length > 0 && (
@@ -291,8 +291,8 @@ export function Item(props: {
   );
   const dateForm = (
     <Fold open={editing === 'date'} id={ids.date} className="pxdateform stack8">
-      <OneOffDateForm task={task} commit={(from, to) => props.save(setOnceDates(from, to))} pending={props.pending} onClose={(saved) => setEditing(null, saved)} />
-      {once && props.dated && <span className="pxdatenote">It came with this date.</span>}
+      <OneOffDateForm task={task} commit={(fields) => props.save(fields)} pending={props.pending} onClose={(saved) => setEditing(null, saved)} />
+      {when && props.dated && <span className="pxdatenote">{came}</span>}
     </Fold>
   );
 
@@ -323,9 +323,9 @@ export function Item(props: {
         Edit title
       </span>
       {/* Read with the date chip: where its date came from. */}
-      {once && props.dated && (
+      {when && props.dated && (
         <span id={ids.came} hidden>
-          It came with this date.
+          {came}
         </span>
       )}
     </div>

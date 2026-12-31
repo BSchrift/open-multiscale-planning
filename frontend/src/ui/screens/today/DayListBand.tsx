@@ -69,7 +69,7 @@ export function DayListBand(props: {
 
   const actions = useRowActions(day, blocks);
   const { listed, fading, done, focus, draw } = useDayRows(rows, today, band, head, actions, props.tags);
-  const noDay = useNoDay({ rows: noDayRows(laneShown(props.noDay, props.tags), blocks, day), day, today, head, actions, tags: props.tags, onOpen: opens, onGiven: (id) => setGiven((s) => new Set(s).add(id)) });
+  const noDay = useNoDay({ listed: rows, rows: noDayRows(laneShown(props.noDay, props.tags), blocks, day), day, today, head, actions, tags: props.tags, onOpen: opens, onGiven: (id) => setGiven((s) => new Set(s).add(id)) });
   if (!noDay.open && given.size) setGiven(new Set());
   const drawn = !empty || day === today || !!noDay.turn;
 

@@ -630,6 +630,12 @@ p {
   container: when / inline-size;
 }
 
+/* The deadline stands clear of the day and time over it, which it's apart from. */
+.stack8 > :is(.whenfield, .whenadd) + .whendue,
+.oowhen + :is(.whendue, .oospan:has(> .whendue)) {
+  margin-top: var(--space-4);
+}
+
 /* A field and its Clear button on one line at one height, the button at the line's end, so Clear day sits over Clear
    time. Two fields share the line evenly: a set time's Starts at and Ends at, each labelled above (labelled), or a
    range's two ends either side of "to" (to). */

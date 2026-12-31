@@ -27,7 +27,7 @@ import type { KeyboardEvent as ReactKeyboardEvent, RefObject } from 'react';
 import { flushSync } from 'react-dom';
 import { addWeeks, formatDate, formatMinutes, formatTime, formatWeekRange, isDay, localDate, nowInstant, thisWeek } from '../../../core/dates';
 import { backlogTitle, fileToBacklog } from '../../../core/backlog';
-import { setLater } from '../../../core/later';
+import { canWait, setLater } from '../../../core/later';
 import { applyPlanChange, dueAfter, effectiveDue, msReached, sortedMilestones } from '../../../core/plan';
 import type { PlanChange, RecordWrite, Stretch } from '../../../core/plan';
 import { inputNow, perf } from '../../../core/perf';
@@ -35,7 +35,7 @@ import type { InboxRow } from '../../../core/queries';
 import { reached } from '../../../core/reached';
 import { getRecord, setWeekPick, weekPickId } from '../../../core/records';
 import type { Writer } from '../../../core/records';
-import { isRepeating, onceWhen, projectDates } from '../../../core/schedule';
+import { dayWhen, isRepeating, planOf, projectDates, whenSet } from '../../../core/schedule';
 import { saveAsNote } from '../../../core/memos';
 import { colourOf, hereCounts, matchesFilter, setTags, tagsOf } from '../../../core/tags';
 import type { TagChange, TagFilter as Filter } from '../../../core/tags';
@@ -152,8 +152,8 @@ const LAST_KEY = 'processLast';
 const RUNS_KEY = 'processRuns';
 const FIRST_RUNS = 3;
 
-/** The date the item has, if it's set for a day or days. */
-const onceOf = (task: Task | undefined) => (task?.schedule?.type === 'once' && task.schedule.from ? task.schedule : null);
+/** When the item is planned for and due, as its chip says it, '' with neither. */
+const whenOf = (task: Task | undefined) => (task && !isRepeating(task) ? dayWhen(task) : '');
 
 const isField = (el: EventTarget | null): boolean =>
   el instanceof Element && (/^(TEXTAREA|SELECT)$/.test(el.tagName) || (el.tagName === 'INPUT' && (el as HTMLInputElement).type !== 'range'));
@@ -316,7 +316,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   const shown = note ? undefined : picked !== undefined ? picked : s.made ? placeOf(s.made.id) : carriedPlace;
   const carried = !note && picked === undefined && !s.made && carriedPlace !== undefined;
   // Later sends the item to One offs, so not while a project or a note is chosen for it.
-  const canLater = laterOn && !!item && !note && !shown;
+  const canLater = laterOn && !!item && !note && !shown && (!current || canWait(current, today));
   useEffect(() => setLatering(false), [item?.id]);
   // What's typed in the place field, which a new practice or goal from P or G is named by.
   const typedRef = useRef('');
@@ -655,11 +655,11 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   const lateFor = (dest: Destination) => {
     if (!current) return null;
     const ms = msFor(dest);
-    const late = dueAfter(dest.plan, { schedule: current.schedule ?? null, milestone_id: ms && 'id' in ms ? ms.id : null }, ctx);
+    const late = dueAfter(dest.plan, { ...current, milestone_id: ms && 'id' in ms ? ms.id : null }, ctx);
     return late && lateText(late);
   };
   // A date the item came with, rather than one set on the card this time.
-  const dated = !itemEdits.some((r) => r.id === item?.id && 'schedule' in r.fields);
+  const dated = !itemEdits.some((r) => r.id === item?.id && ('schedule' in r.fields || 'planned_for' in r.fields));
 
   /** Adds the item to a project, under the milestone chosen there, or to One offs as null. A new milestone is made with it. */
   const send = (dest: Place) => {
@@ -673,22 +673,21 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     let latest = current;
     const run = async (w: Writer): Promise<PlanChange> => {
       latest = (await getRecord(w.sql, 'task', item.id)) ?? current;
-      const once = onceOf(latest);
       // Undated, as any milestone named without a date: it goes by the stretch, or the project's end, until given one.
       if (dest && ms && 'name' in ms) madeMs = await w.create('milestone', { project_id: dest.plan.project.id, title: ms.name, stretch: stretch?.start ?? null, added_on: today });
       const milestone_id = madeMs ?? (ms && 'id' in ms ? ms.id : null);
       // Fields merge one by one, so each kind clears the other's: another device may have sent this item the other way.
       const fields: Fields<'task'> = dest
         ? { kind: 'project', project_id: dest.plan.project.id, milestone_id, ...projectDates(latest ?? {}), estimate_min: est || null }
-        : oneOffFields({ ...emptyDraft(today), ...dayDraft(latest ?? {}), title: latest?.title ?? name, estimate: est, ...(once ? { from: once.from ?? '', to: once.to ?? '', ranged: !!once.to } : {}) }, today);
+        : oneOffFields({ ...emptyDraft(today), ...dayDraft(latest ?? {}), title: latest?.title ?? name, estimate: est }, today, latest ?? null);
       const filed = await applyPlanChange(w, { writes: [{ type: 'task', id: item.id, fields }] });
       const reverse = madeMs ? { writes: [...filed.writes, { type: 'milestone' as const, id: madeMs, fields: { deleted_at: nowInstant(clock) } }] } : filed;
       return s.week ? addToWeek(w, minutes, reverse) : reverse;
     };
     const under = !dest || !ms ? '' : 'name' in ms ? `, under the new milestone ${ms.name}` : `, under ${dest.plan.milestones.find((m) => m.id === ms.id)?.title}`;
     const added = () => {
-      const once = onceOf(latest);
-      const where = `${placeName(dest)}${under}${once ? `, for ${onceWhen(once)}` : ''}`;
+      const when = whenOf(latest);
+      const where = `${placeName(dest)}${under}${when ? `, ${when.startsWith('due') ? '' : 'for '}${when}` : ''}`;
       return `Added ${latest?.title ?? name} to ${where}${s.week ? ` ${weekWords}` : ''}.`;
     };
     const says = () => {
@@ -715,7 +714,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     const pick = home.kind === 'goal' ? null : home.goal;
     const goal = pick ? ('title' in pick ? pick.title : (data.goals.find((g) => g.id === pick.id)?.title ?? null)) : null;
     const filing = home.kind === 'goal' && !!home.backlog;
-    const once = filing && current?.schedule?.type === 'once' && current.schedule.from;
+    const once = filing && whenOf(current);
     const run = closing(async (w: Writer): Promise<PlanChange> => {
       const result = await makeHome(w, item.id, home, clock, filing ? { estimate_min: est || null } : {});
       made = result.made;
@@ -762,7 +761,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     const goal = data.backlogs.find((g) => g.id === goalId);
     if (!item || !goal) return Promise.resolve(false);
     const minutes = est || 60;
-    const once = current?.schedule?.type === 'once' && current.schedule.from;
+    const once = whenOf(current);
     const run = async (w: Writer): Promise<PlanChange> => {
       const filed = await fileToBacklog(w, goalId, [item.id], clock, { estimate_min: est || null });
       return s.week ? addToWeek(w, minutes, filed) : filed;
@@ -781,13 +780,13 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     refocus.current = 'pick';
   };
 
-  /** Adds the item to One offs as Later, back on `until` or with no date. Later takes off a date it came with, and its block. */
+  /** Adds the item to One offs as Later, back on `until` or with no date. Later takes off a day it came with, and its block, and keeps its deadline. */
   const toLater = (until: LocalDate | null) => {
     if (!item) return;
     setLatering(false);
     const run = closing(async (w: Writer): Promise<PlanChange> => {
       const latest = (await getRecord(w.sql, 'task', item.id)) ?? current;
-      const filed = await applyPlanChange(w, { writes: [{ type: 'task', id: item.id, fields: oneOffFields({ ...emptyDraft(today), title: latest?.title ?? name, estimate: est }, today) }] });
+      const filed = await applyPlanChange(w, { writes: [{ type: 'task', id: item.id, fields: oneOffFields({ ...emptyDraft(today), ...dayDraft(latest ?? {}), title: latest?.title ?? name, estimate: est }, today, latest ?? null) }] });
       const marked = await setLater(w, [item.id], until, clock);
       return { writes: [...marked.writes, ...filed.writes] };
     });
@@ -983,8 +982,9 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     </Button>
   );
   // A goal's backlog takes no date, which its chooser says before a goal is picked.
-  const once = onceOf(current);
-  const dateOff = once ? onceWhen(once) : null;
+  const dateOff = whenOf(current) || null;
+  // Later takes off its day, and not its deadline.
+  const dayOff = (current && !isRepeating(current) && dayWhen({ ...current, ...whenSet(null, planOf(current), null), planned_for: null })) || null;
   const ownRow: HomeOption = { key: 'own', label: 'On its own', type: 'In Notes, no home', home: null };
   const attachList = item && homes && (
     <HomeList key={item.id} label="Attach note to" homes={homes} first={[ownRow]} value={note?.key} onChoose={chooseNote} onCancel={closeNoting} />
@@ -1004,7 +1004,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     <BacklogChooser key={item.id} goals={data.backlogs} dateOff={dateOff} keysOn={keysOn} cap={keycap} onAdd={(id) => void file(id)} onBack={closeChooser} />
   );
   const laterChooser = !phone && latering && item && (
-    <LaterChooser key={item.id} settings={data.settings} today={today} dateOff={dateOff} keysOn={keysOn} cap={keycap} onLater={toLater} onBack={closeLater} />
+    <LaterChooser key={item.id} settings={data.settings} today={today} dateOff={dayOff} keysOn={keysOn} cap={keycap} onLater={toLater} onBack={closeLater} />
   );
   const homeForm = form && item && (
     <HomeForm
@@ -1261,7 +1261,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
               )}
             </div>
             {choosing && <BacklogSheet goals={data.backlogs} dateOff={dateOff} last={lastBacklog} onAdd={(id) => void file(id)} onClose={closeChooser} />}
-            {latering && <LaterSheet settings={data.settings} today={today} dateOff={dateOff} onLater={toLater} onClose={closeLater} />}
+            {latering && <LaterSheet settings={data.settings} today={today} dateOff={dayOff} onLater={toLater} onClose={closeLater} />}
             {noting && attachList && (
               <Sheet label="Attach note to" tall className="pksheet" onClose={closeNoting}>
                 {attachList}

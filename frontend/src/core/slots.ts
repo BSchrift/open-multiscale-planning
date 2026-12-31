@@ -71,6 +71,8 @@ export interface SlotContext {
 export interface Work {
   kind: WorkKind;
   due?: LocalDate | null;
+  /** The task's own deadline: no time after it is offered while there's one up to it. */
+  by?: LocalDate | null;
   /** The first date it can be done. */
   opens?: LocalDate | null;
 }
@@ -214,7 +216,8 @@ export function dayOffer(date: LocalDate, minutes: Minutes, work: Work, ctx: Slo
 
 /**
  * The best open time on each day, best first. Days before a due date come first, and the earliest day leads
- * when a due date is set this week. Otherwise the emptiest day leads.
+ * when a due date is set this week. Otherwise the emptiest day leads. A task's own deadline is the last day offered,
+ * unless nothing is free up to it.
  */
 export function offers(minutes: Minutes, work: Work, ctx: SlotContext): Offer[] {
   const last = addDays(ctx.week, 6);
@@ -233,7 +236,8 @@ export function offers(minutes: Minutes, work: Work, ctx: SlotContext): Offer[] 
       late: isLate(date, work, ctx),
     });
   }
-  return found
+  const upTo = found.filter((o) => !work.by || o.date <= work.by);
+  return (upTo.length ? upTo : found)
     .sort(
       (a, b) =>
         Number(a.late) - Number(b.late) ||

@@ -93,6 +93,17 @@ describe('weekNumbers', () => {
     expect(n.days.find((d) => d.date === MON)!.total).toBe(0);
   });
 
+  it("counts a task with a deadline on the day it's planned for, and with none, on no day and not at all", () => {
+    const due = { ...on(FRI), deadline: true, estimate_min: 45 };
+    const count = (extra: Partial<Task>) => week(SUNDAY_BEFORE, { blocks: [], tasks: [task('card', 'one_off', { ...due, ...extra })], picks: [] });
+    expect(count({}).planned.total).toBe(0);
+    expect(count({}).days.every((d) => !d.dayTasks)).toBe(true);
+    const planned = count({ planned_for: { from: THU } });
+    expect(planned.planned.total).toBe(45);
+    expect(planned.days.find((d) => d.date === THU)).toMatchObject({ one_off: 45, dayTasks: 1 });
+    expect(planned.days.find((d) => d.date === FRI)).toMatchObject({ total: 0, dayTasks: 0 });
+  });
+
   it('counts a picked task given a day once, at what its pick has left, on its day', () => {
     const tasks = [task('card', 'one_off', { ...on(FRI), estimate_min: 45 })];
     const n = week(SUNDAY_BEFORE, { blocks: [], tasks, picks: [{ task_id: 'card', minutes: 90 }] });

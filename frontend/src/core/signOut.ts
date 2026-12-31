@@ -79,7 +79,11 @@ export function createSigningOut(deps: {
     const noted = await gone();
     const [account, user] = [(await getMeta(db, META.account)) ?? '', await auth.account()];
     const how = noted[account] ?? (user ? undefined : noted['']);
-    if (!how) return;
+    if (!how) {
+      // Nobody's gone, so a press noted here is from before they came back, on the other.
+      if (shared && (await getMeta(db, META.signingOut))) await db.run('DELETE FROM meta WHERE key = :key', { key: META.signingOut });
+      return;
+    }
     if (how === 'out' && (!user || user === account || (await unsynced()).length)) {
       if (!(await getMeta(db, META.signingOut))) await setMeta(db, META.signingOut, 'pressed');
       return;

@@ -305,8 +305,69 @@ describe('dayList', () => {
 });
 
 // Week's band shows each task on its own days only, so a leftover or a deadline's lead isn't drawn twice.
+describe('a day planned apart from the deadline', () => {
+  const due = (day: string, planned_for: Task['planned_for'] = null): Partial<Task> => ({ ...on(day), deadline: true, planned_for });
+
+  it('lists it on its planned day, saying when it is due, and not on the deadline or its lead days', () => {
+    const report = task('report', due(FRI, { from: THU }));
+    for (const [day, rows] of [[WED, []], [THU, [['report', 'own', THU]]], [FRI, []]] as const) expect(brief([report], { day })).toEqual(rows);
+    expect(rows([report], { day: THU })[0]).toMatchObject({ due: FRI });
+    expect(rows([task('trip', due('2026-12-20', { from: TUE, to: THU }))])[0]).toMatchObject({ reason: 'run', from: TUE, day: THU, due: '2026-12-20' });
+    expect(rows([task('call', due(FRI, { from: WED, between_from: 900, between_to: 1020 }))])[0]).toMatchObject({ reason: 'range', between: { from: 900, to: 1020 }, due: FRI });
+  });
+
+  it('says it is due on the day it is planned for when that is the deadline too', () => {
+    expect(rows([task('report', due(WED, { from: WED }))])[0]).toMatchObject({ reason: 'deadline', day: WED });
+    expect(rows([task('report', due(WED, { from: WED }))])[0]!.unplanned).toBeUndefined();
+  });
+
+  it("with its planned day gone by, is From that day on Today, or due once that's near", () => {
+    expect(rows([task('report', due('2026-12-20', { from: MON }))])[0]).toMatchObject({ reason: 'carried', day: MON, due: '2026-12-20' });
+    expect(rows([task('report', due(FRI, { from: MON }))])[0]).toMatchObject({ reason: 'deadline', day: FRI });
+    expect(brief([task('report', due(TUE, { from: MON }))])).toEqual([['report', 'overdue', TUE]]);
+  });
+
+  it('with no planned day, is here for three days before it is due, its time not counted', () => {
+    const [gas] = rows([task('gas', due(FRI))]);
+    expect(gas).toMatchObject({ reason: 'deadline', day: FRI, unplanned: true });
+    expect(brief([task('gas', due('2026-12-20'))])).toEqual([]);
+  });
+
+  it('planned after its deadline, is on that day, and Overdue there once the deadline has gone', () => {
+    const late = task('late', due(THU, { from: FRI }));
+    expect(brief([late], { day: FRI })).toEqual([['late', 'own', FRI]]);
+    expect(brief([late], { day: FRI, clock: clockAt('09:00', FRI) })).toEqual([['late', 'overdue', THU]]);
+  });
+
+  it('waits for a new time once its planned day was in an earlier week, whatever the deadline', () => {
+    const clock = clockAt();
+    expect(beforeThisWeek([task('report', due('2026-12-20', { from: LAST_FRI })), task('gas', due('2026-12-20'))], [], clock)).toMatchObject([{ task: { id: 'report' }, reason: 'carried', day: LAST_FRI }]);
+    expect(beforeThisWeek([task('gas', due(LAST_FRI))], [], clock)).toMatchObject([{ reason: 'overdue', day: LAST_FRI, unplanned: true }]);
+  });
+
+  it('sends a missed block back to Needs a new time, however far off the deadline is', () => {
+    expect(backOnList(task('report', due('2026-12-28')), at(MON, '10:00'), clockAt())).toBe(false);
+    expect(backOnList(task('report', due('2026-12-28', { from: THU })), at(MON, '10:00'), clockAt())).toBe(true);
+  });
+
+  it("is on Week's band once, on its planned day, else on the day it's due", () => {
+    const days = (t: Task) => [MON, TUE, WED, THU, FRI].filter((d) => bandRows([t], [], d, clockAt()).length);
+    expect(days(task('report', due(FRI, { from: THU })))).toEqual([THU]);
+    expect(days(task('report', due(FRI)))).toEqual([FRI]);
+  });
+});
+
 describe('bandRows', () => {
   const band = (tasks: Task[], day: string, blocks: DayBlock[] = []) => bandRows(tasks, blocks, day, clockAt()).map((r) => [r.task.id, r.reason, r.day]);
+
+  it("keeps a task on the day it's planned for once its deadline has gone, and counts none that's only due once its plan has", () => {
+    const due = (day: string, from: string): Partial<Task> => ({ ...on(day), deadline: true, planned_for: { from } });
+    const now = clockAt();
+    // Planned for today, it was due yesterday.
+    expect(bandRows([task('late', due(TUE, WED))], [], WED, now).map((r) => [r.reason, r.day, r.unplanned])).toEqual([['overdue', TUE, undefined]]);
+    // Planned for Monday, which has gone, and due on Friday: only due then.
+    expect(bandRows([task('missed', due(FRI, MON))], [], FRI, now).map((r) => [r.reason, r.unplanned])).toEqual([['deadline', true]]);
+  });
 
   it("keeps each task to its own days: no leftovers on Today, no deadline's lead days, no ticked rows", () => {
     const tasks = [
@@ -359,12 +420,16 @@ describe('rangesOn', () => {
 
 // What a day's list shows somewhere this week or later, Unscheduled and Needs a new time leave out.
 describe('onDayList', () => {
-  it("is an open task with a day, a run, a deadline or a range from this week on, a day before it counting as none", () => {
+  it("is an open task planned for a day, a run or a range from this week on, a day before it counting as none, and a deadline never", () => {
     const clock = clockAt();
     expect(onDayList(task('a', on(FRI)), clock)).toBe(true);
     expect(onDayList(task('b', on(MON)), clock)).toBe(true);
     expect(onDayList(task('c', on(LAST_FRI, MON)), clock)).toBe(true);
-    expect(onDayList(task('d', { ...on('2026-12-21'), deadline: true }), clock)).toBe(true);
+    for (const due of ['2026-12-21', FRI, WED]) expect(onDayList(task('d', { ...on(due), deadline: true }), clock)).toBe(false);
+    expect(onDayList(task('d', { ...on('2026-12-21'), deadline: true, planned_for: { from: FRI } }), clock)).toBe(true);
+    expect(onDayList(task('d', { ...on('2026-12-21'), deadline: true, planned_for: { from: LAST_FRI } }), clock)).toBe(false);
+    // Each date of a repeat with a deadline is still its own.
+    expect(onDayList(task('d', { ...repeat({ type: 'float', every: 2, unit: 'week' }, FRI), deadline: true }), clock)).toBe(true);
     expect(onDayList(task('e', { kind: 'project', ...on(WED) }), clock)).toBe(true);
     expect(onDayList(task('f', on(LAST_FRI)), clock)).toBe(false);
     expect(onDayList(task('g', { schedule: { type: 'once' } }), clock)).toBe(false);

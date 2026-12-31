@@ -280,6 +280,7 @@ export function startAppSync(
     openExternal(url: string): Promise<void>;
     goTo?(url: string): void;
     saveNow?(): Promise<void>;
+    copyLeft?: boolean;
     signInRedirectUri: string;
     onDeepLink(listener: (url: string) => void): () => void;
     onWake?(listener: () => void): () => void;
@@ -462,7 +463,8 @@ export function startAppSync(
     onOnline,
     send,
     afterSync: () => files.run(),
-    afterExpiry: () => files.sweep(),
+    // A file with no record here can be that other copy's.
+    afterExpiry: async () => (platform.copyLeft ? undefined : files.sweep()),
     onWake: platform.onWake,
     onAccountDeleted: eraseDeleted,
   });

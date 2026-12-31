@@ -49,8 +49,8 @@ export interface RowTimes {
   of(row: DayListRow): string | undefined;
   /** Places it there. undone: once Undo has put it back. */
   place(row: DayListRow, undone: () => void): void;
-  /** Places it by hand. */
-  choose(row: DayListRow): void;
+  /** Places it by hand, on a day when one was chosen. */
+  choose(row: DayListRow, day?: LocalDate): void;
 }
 
 /** What ends a row that takes a time but no day, such as a repeat's or a practice's: placed by hand. */
@@ -135,7 +135,7 @@ export function useWaitingRows(props: {
             today={today}
             day={day}
             timeOnly={!canHaveDay}
-            {...(times ? { onChoose: () => times.choose(row) } : {})}
+            {...(times ? { onChoose: (to?: LocalDate) => times.choose(row, to) } : {})}
             {...(row.picked ? { onTakeOut: () => void takeOut(task, () => moveOn(row, 'giveday'), back) } : {})}
             onUndone={back}
             onGive={(to) => {

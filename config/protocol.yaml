@@ -35,6 +35,10 @@ records:
   # The longest a note's title may be, in characters, as the server counts them for a memo record. The apps cut every
   # title at the same number of UTF-16 units (MAX_TITLE in frontend/src/core/captureTitle.ts), which is never fewer.
   maxTitleChars: 2000
+  # The longest a task's line on where to start next time, its start_with field, may be, in characters as the server
+  # counts them. The apps cut theirs shorter (MAX_START_WITH in frontend/src/core/startWith.ts), so a later app can allow
+  # more without a server release.
+  maxStartWithChars: 300
   # A task's or a note's tags, as the server counts them: a list of up to maxTags names of up to maxTagChars characters
   # each. The apps write fewer and shorter ones (MAX_TAGS and MAX_TAG_CHARS in frontend/src/core/tags.ts), so a later
   # app can allow more without a server release. The server checks no characters for the same reason.

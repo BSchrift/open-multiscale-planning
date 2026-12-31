@@ -65,12 +65,8 @@
 :where([data-layout='desktop']) .pxtitle{margin:0;font-size:clamp(var(--fs-title), 4vw, var(--fs-display));line-height:1.2;font-weight:var(--fw-strong);outline:none}
 :where([data-layout='desktop']) .pxopts{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2) var(--space-4);padding-top:var(--space-3);border-top:1px solid var(--hairline)}
 :where([data-layout='desktop']) .pxstart{width:100%;min-height:64px;font-size:var(--fs-heading)}
-:where([data-layout='desktop']) .mband{padding:var(--space-3);border:1px solid var(--hairline);border-left:4px solid var(--oneoff);border-radius:var(--radius-control);background:var(--oneoff-tint)}
-:where([data-layout='desktop']) .mbandhead{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-1) var(--space-3)}
-:where([data-layout='desktop']) .mbandhead .mrow{flex:1 1 200px;padding-left:0}
-:where([data-layout='desktop']) .mband .pcard{margin:0;background:var(--card)}
-:where([data-layout='desktop']) .planitem.is-maint,:where([data-layout='desktop']) .schedrow.is-maint{padding-left:var(--space-2);border-left:4px solid var(--oneoff)}
-:where([data-layout='desktop']) .mhead{padding-left:var(--space-3);border-left:4px solid var(--oneoff)}
+:where([data-layout='desktop']) .planitem.is-maint,:where([data-layout='desktop']) .schedrow.is-maint{padding-left:var(--space-2);border-left:4px dotted var(--oneoff)}
+:where([data-layout='desktop']) .mhead{padding-left:var(--space-3);border-left:4px dotted var(--oneoff)}
 :where([data-layout='desktop']) .hbar.mnt{margin-top:var(--space-1);padding-top:var(--space-2);border-top:1px solid var(--hairline)}
 :where([data-layout='desktop']) .hbar.mnt .fill{background:var(--oneoff)}
 :where([data-layout='desktop']) .between.mnt{margin-top:var(--space-1);padding-top:var(--space-2);border-top:1px solid var(--hairline)}
@@ -129,7 +125,7 @@
 :where([data-layout='desktop']) :is(.toast,.toastgone){position:fixed;left:50%;transform:translateX(-50%);bottom:24px;max-width:calc(100vw - 32px);padding:var(--space-3) var(--space-4);border-radius:var(--radius-control);background:var(--ink);color:var(--card);font-size:var(--fs-label);z-index:var(--z-toast)}
 :where([data-layout='desktop']) .overlay{position:fixed;inset:0;overflow-y:auto;background:var(--scrim);display:flex;justify-content:center;align-items:flex-start;padding:calc(var(--space-16) + var(--space-8)) var(--space-4);z-index:var(--z-overlay)}
 :where([data-layout='desktop']) .sheet{width:100%;max-width:560px;background:var(--raised);border-radius:var(--radius-card);padding:var(--space-4)}
-:where([data-layout='desktop']) .field{width:100%;min-height:44px;padding:var(--space-2) var(--space-3);border:1px solid var(--line);border-radius:var(--radius-control);background:var(--card)}
+:where([data-layout='desktop']) .field{width:100%;min-height:44px;padding:var(--space-2) var(--space-3);border:1px solid var(--line);border-radius:var(--radius-control);background:var(--card);color:var(--ink)}
 :where([data-layout='desktop']) .panel{border:1px solid var(--hairline);border-radius:var(--radius-control);padding:var(--space-4);background:var(--card)}
 :where([data-layout='desktop']) .qrow{display:flex;flex-wrap:wrap;justify-content:space-between;gap:var(--space-2) var(--space-4);align-items:center;padding:var(--space-3) 0;border-top:1px solid var(--hairline)}
 :where([data-layout='desktop']) .steps{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-1);color:var(--ink-3);font-size:var(--fs-label)}

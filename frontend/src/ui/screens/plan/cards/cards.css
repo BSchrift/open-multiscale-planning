@@ -103,6 +103,11 @@
   white-space: nowrap;
 }
 
+/* None open may be waiting on somebody, so it's said, not warned of. */
+[data-layout] :is(.pccounts, .pcwrong > span) > .quiet {
+  font-weight: var(--fw-regular);
+}
+
 [data-layout] .pccta {
   padding: var(--space-1) var(--space-4) var(--space-3);
 }
@@ -299,17 +304,13 @@
   line-height: var(--lh-caption);
 }
 
+/* Room to press each: 24px, the least a target may be. 44 would make a card of ten projects taller than a phone. */
 [data-layout] .pcqrows {
-  --rowgap: var(--space-1);
+  --rowgap: var(--space-2);
   display: flex;
   flex-direction: column;
   gap: var(--rowgap);
   line-height: var(--lh-caption);
-}
-
-/* Room for a finger on each: 24px, the least a target may be. 44 would make a card of ten projects taller than a phone. */
-[data-layout='phone'] .pcqrows {
-  --rowgap: var(--space-2);
 }
 
 [data-layout] .pcqrow {
@@ -416,13 +417,13 @@
 /* Pointed at or reached on a computer, a cut name stands out whole where it is. */
 [data-layout='desktop'] .pcqname.cut {
   z-index: calc(var(--z-raised) + 1);
+  margin-block: calc(-1 * var(--space-1));
+  padding-block: var(--space-1);
   cursor: pointer;
 }
 
 [data-layout='desktop'] .pcqname.cut:is(:hover, :focus-visible) {
   z-index: calc(var(--z-raised) + 2);
-  margin-block: calc(-1 * var(--space-1));
-  padding-block: var(--space-1);
   border-radius: var(--radius-block);
   outline-offset: 0;
   background: var(--raised);

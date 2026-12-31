@@ -398,6 +398,40 @@ describe('the Now card', () => {
     expect((await getRecord(t.db, 'time_block', 'b1'))?.started_at).toBeNull();
   });
 
+  for (const layout of ['desktop', 'phone'] as const) {
+    it(`says where to start until Start is pressed (${layout})`, async () => {
+      await open(async (w) => {
+        await day(w);
+        await w.set('task', 't1', { start_with: 'The second page' });
+      }, { layout });
+      if (layout === 'phone') {
+        await userEvent.click(await raisedCard());
+        await waitFor(() => expect(document.querySelector('.cev.raised:not(.settling)')).not.toHaveClass('inlane'));
+      }
+      const now = layout === 'phone' ? await raisedCard() : await screen.findByRole('region', { name: 'Current block' });
+      const line = within(now).getByText('Start with: The second page');
+      expect(line).toBeVisible();
+      // Not in the block's own name, so the card reads it.
+      expect(line.closest('[aria-hidden="true"]')).toBeNull();
+      await userEvent.click(within(now).getByRole('button', { name: 'Start' }));
+      await waitFor(() => expect(within(now).queryByText(/Start with/)).toBeNull());
+    });
+  }
+
+  it('says where to start on the next block, beside Start early', async () => {
+    const seed = async (w: Writer) => {
+      await w.create('task', { kind: 'one_off', title: 'Paint the fence', start_with: 'The gate end' }, 't2');
+      await block(w, 'b2', 't2', '14:30', '15:00');
+    };
+    await open(seed);
+    const next = await screen.findByRole('region', { name: 'Current block' });
+    expect(await within(next).findByText('Start with: The gate end')).toBeVisible();
+    cleanup();
+    await open(seed, { layout: 'phone' });
+    await userEvent.click(await raisedCard());
+    expect(await within(await raisedCard()).findByText('Start with: The gate end')).toBeVisible();
+  });
+
   it('on phone, the block in progress keeps to its own times until a tap selects it; Mark done now and Stop for now appear once it is started', async () => {
     await open(day, { layout: 'phone' });
     let now = await raisedCard();
@@ -471,6 +505,42 @@ describe('the Now card', () => {
       expect(await screen.findByText('Stopped after 40m. Added to Unscheduled.')).toBeVisible();
       expect(await getRecord(t.db, 'time_block', 'b1')).toMatchObject({ ended_at: NOW, paused_at: null, paused_min: 20 });
       expect((await getRecord(t.db, 'block_outcome', outcomeId('b1')))?.result).toBe('not');
+    });
+
+    it('asks where to start next time, and Undo puts back the answer and the old line together', async () => {
+      const t = await open(async (w) => {
+        await running(w);
+        await w.set('task', 't1', { start_with: 'The first page' });
+      });
+      await userEvent.click(within(await screen.findByRole('region', { name: 'Current block' })).getByRole('button', { name: 'Stop for now' }));
+      const field = within(await dialog('How much is left?')).getByRole('textbox', { name: 'Next time, start with' });
+      expect(field).toHaveValue('The first page');
+      await userEvent.clear(field);
+      await userEvent.type(field, 'The second page');
+      await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+      await waitFor(async () => expect((await getRecord(t.db, 'task', 't1'))?.start_with).toBe('The second page'));
+      await userEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+      await waitFor(async () => expect((await getRecord(t.db, 'time_block', 'b1'))?.ended_at).toBeNull());
+      expect((await getRecord(t.db, 'task', 't1'))?.start_with).toBe('The first page');
+    });
+
+    it('Not done leaves the line as it was, and keeps one typed before it', async () => {
+      const t = await open(async (w) => {
+        await running(w);
+        await w.set('task', 't1', { start_with: 'The first page' });
+      });
+      const stop = async () => userEvent.click(within(await screen.findByRole('region', { name: 'Current block' })).getByRole('button', { name: 'Stop for now' }));
+      await stop();
+      await userEvent.click(within(await dialog('How much is left?')).getByRole('button', { name: 'Not done' }));
+      await waitFor(async () => expect((await getRecord(t.db, 'block_outcome', outcomeId('b1')))?.result).toBe('not'));
+      expect((await getRecord(t.db, 'task', 't1'))?.start_with).toBe('The first page');
+      await userEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+      await waitFor(async () => expect((await getRecord(t.db, 'time_block', 'b1'))?.ended_at).toBeNull());
+      await stop();
+      const question = await dialog('How much is left?');
+      await userEvent.type(within(question).getByRole('textbox', { name: 'Next time, start with' }), ', again');
+      await userEvent.click(within(question).getByRole('button', { name: 'Not done' }));
+      await waitFor(async () => expect((await getRecord(t.db, 'task', 't1'))?.start_with).toBe('The first page, again'));
     });
 
     it('closed without an answer, leaves the block going', async () => {

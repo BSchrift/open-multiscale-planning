@@ -18,7 +18,7 @@ import type { CalendarTags } from '../../components/blocks/BlockTags';
 import { dayName } from '../../components/blocks/describe';
 import { Button } from '../../components/ds/Button';
 import { useFocusLanding } from '../../components/useFocusLanding';
-import { noDayRows } from '../week/data';
+import { landOn, noDayRows } from '../week/data';
 import type { LaneItem } from '../week/data';
 import { useWeekActions } from '../week/useWeekActions';
 
@@ -78,6 +78,10 @@ export function startOf(x: LaneItem, slot: Slot | undefined, day: LocalDate, clo
   return { date: day, start, end: start + x.length };
 }
 
+/** The same on another day chosen for it: as near that time as fits there. */
+export const startOn = (at: Slot, to: LocalDate | undefined, x: LaneItem, ctx: SlotContext, clock: Clock): Slot =>
+  !to || to === at.date ? at : landOn(to, at, x.work.kind, ctx, to === today(clock) ? Math.ceil(localMinutes(clock.now(), clock.zone()) / GRID) * GRID : DRAWN_DAY.from);
+
 /** What a row says beside its name and under it: how long it takes, and why it's here where that's news. */
 function rowLines(x: LaneItem, day: LocalDate | null): { meta: string; why: string } {
   if (x.carried?.result === 'partly') return { meta: `${formatMinutes(x.left)} left`, why: x.carried.reason.split(',')[0]! };
@@ -106,7 +110,7 @@ export function Unscheduled(props: {
    * calendar at the end, and six tasks, two lines of them on most windows, before Show more.
    */
   columns?: boolean;
-  onChoose(item: LaneItem): void;
+  onChoose(item: LaneItem, day?: LocalDate): void;
   onSession(item: LaneItem): void;
   /** The tag filter, for each row's pills. */
   tags?: CalendarTags;
@@ -125,7 +129,8 @@ export function Unscheduled(props: {
   const waiting = useWaitingRows({
     rows: noDayRows(tasks, props.blocks, day ?? props.today).map((r, i) => {
       const { meta, why } = rowLines(tasks[i]!, day);
-      return { ...r, news: meta, why };
+      // Its deadline goes on from why it's here: "Not done Nov 3, due Nov 23".
+      return { ...r, news: meta, why: why && r.why ? `${why}, ${r.why.charAt(0).toLowerCase()}${r.why.slice(1)}` : why || r.why };
     }),
     day,
     week: props.week,
@@ -142,7 +147,7 @@ export function Unscheduled(props: {
         return slot && timeSaid(slot, day, props.week);
       },
       place: (row, undone) => void act.place(of(row)!, times.get(row.task.id)!, undone),
-      choose: (row) => props.onChoose(of(row)!),
+      choose: (row, to) => props.onChoose(of(row)!, to),
     },
   });
   const Sub = props.sub;

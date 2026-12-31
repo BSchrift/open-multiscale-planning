@@ -20,7 +20,7 @@ import {
 import type { PlanChange, PlanContext, ProjectPlan } from '../../../core/plan';
 import { tasksOfProject } from '../../../core/queries';
 import type { NoteRow } from '../../../core/queries';
-import { onceWhen } from '../../../core/schedule';
+import { dayLine, isRepeating, pastDeadline } from '../../../core/schedule';
 import { status } from '../../../core/status';
 import { colourOf, hereCounts, matchesFilter, tagsOf, tagsShown } from '../../../core/tags';
 import type { TagColour, TagFilter as Filter } from '../../../core/tags';
@@ -33,7 +33,7 @@ import { useShowCompleted } from '../../app/showCompleted';
 import { useApp, useMutation, useQuery } from '../../app/store';
 import { CloseProject, diamondFor, doneDiamond, isClosed, MilestoneEditor, OverdueFix, TaskEditor, useCloseProject, usePlanChange, useProjectChanges } from '../../components/editors';
 import { UnmarkDone } from '../../components/blocks/BlockSection';
-import { LateWarning, lateText } from '../../components/LateWarning';
+import { LateWarning, lateText, plannedLateText } from '../../components/LateWarning';
 import { MilestoneDiamond } from '../../components/MilestoneDiamond';
 import { Pill } from '../../components/Pill';
 import { useOpenProject } from '../../components/ProjectName';
@@ -226,9 +226,11 @@ export function ProjectBody(props: {
 
   const taskRow = (t: Task, locked: boolean) => {
     const from = t.moved_from ? plan.milestones.find((m) => m.id === t.moved_from)?.title : undefined;
-    // Its own date, a day or a range, before its estimate, with a warning when it falls after its deadline.
-    const when = t.schedule?.type === 'once' ? onceWhen(t.schedule) : '';
+    // Its own date, a day or a run, and its deadline before its estimate, with a warning when it's planned after that, or
+    // after its milestone's date.
+    const when = isRepeating(t) ? '' : dayLine(t);
     const live = !t.done_at && !t.cancelled_at;
+    const past = live ? pastDeadline(t) : null;
     const lateBy = when && live ? dueAfter(plan, t, ctx) : null;
     const words = (minutes: (min: number) => string) =>
       [when, t.cancelled_at ? 'Dropped' : t.estimate_min && minutes(t.estimate_min), from && `from ${from}`].filter(Boolean).join(', ');
@@ -253,7 +255,7 @@ export function ProjectBody(props: {
           void tickAway(box, t.title, () => tick.run(t, true));
         }}
       >
-        {lateBy && <LateWarning text={lateText(lateBy)} />}
+        {past ? <LateWarning text={plannedLateText(past)} /> : lateBy && <LateWarning text={lateText(lateBy)} />}
       </TaskRow>
     );
   };

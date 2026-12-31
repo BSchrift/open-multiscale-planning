@@ -30,14 +30,15 @@ const fade = (region: HTMLElement) => {
 };
 
 describe("Today's list on phone", () => {
+  // The passport is only due Wednesday, so its half hour isn't today's.
   it('lists the day under its day row, two rows then "3 more", counting what they add up to', async () => {
     await open(day, { layout: 'phone' });
     const list = await band();
     expect(names(list)).toEqual(['Pay the electricity bill done', 'Email Sam the figures done']);
     const fold = within(list).getByRole('button', { name: /^For today/ });
     expect(fold).toHaveAttribute('aria-expanded', 'true');
-    expect(fold).toHaveAccessibleName('For today, 5 tasks, 1 hour 15 minutes, 1 not estimated');
-    expect(within(list).getByText('5 · 1h 15m+')).toBeVisible();
+    expect(fold).toHaveAccessibleName('For today, 5 tasks, 45 minutes, 1 not estimated');
+    expect(within(list).getByText('5 · 45m+')).toBeVisible();
     expect(within(list).getByRole('button', { name: 'Pay the electricity bill, One off, 15 minutes' })).toBeVisible();
     // The day's tasks are here, not as chips above the day.
     expect(screen.queryByRole('group', { name: 'Due today' })).toBeNull();
@@ -46,7 +47,9 @@ describe("Today's list on phone", () => {
     expect(names(list)).toEqual(['Pay the electricity bill done', 'Email Sam the figures done', 'Book a haircut done', 'Buy stamps done', 'Renew the passport done']);
     expect(within(list).getByRole('checkbox', { name: 'Book a haircut done' })).toHaveFocus();
     expect(within(list).getByRole('button', { name: 'Book a haircut, Inbox' })).toBeVisible();
-    expect(within(list).getByRole('button', { name: 'Renew the passport, One off, due Wednesday' })).toBeVisible();
+    expect(within(list).getByRole('button', { name: 'Renew the passport, One off, 30 minutes, due Wednesday' })).toBeVisible();
+    // It isn't planned for today, so it ends in Add day, and nothing planned does.
+    expect(within(list).getAllByRole('button', { name: /^Add day: / }).map((b) => b.getAttribute('aria-label'))).toEqual(['Add day: Renew the passport']);
     expect(within(list).queryByRole('button', { name: /more$/ })).toBeNull();
   });
 
@@ -59,7 +62,7 @@ describe("Today's list on phone", () => {
     act(() => fade(list));
     await waitFor(() => expect(names(list)).toEqual(['Email Sam the figures done', 'Book a haircut done']));
     expect(within(list).getByRole('checkbox', { name: 'Email Sam the figures done' })).toHaveFocus();
-    expect(within(list).getByText('4 · 1h+')).toBeVisible();
+    expect(within(list).getByText('4 · 30m+')).toBeVisible();
 
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(async () => expect((await getRecord(t.db, 'task', 'a1'))?.done_at).toBeNull());
@@ -111,7 +114,7 @@ describe("Today's list on phone", () => {
     expect(within(list).getByRole('button', { name: /^For today/ })).toHaveAttribute('aria-expanded', 'false');
     expect(within(list).queryAllByRole('checkbox')).toEqual([]);
     expect(within(list).queryByRole('button', { name: /^Add task/ })).toBeNull();
-    expect(within(list).getByText('5 · 1h 15m+')).toBeVisible();
+    expect(within(list).getByText('5 · 45m+')).toBeVisible();
     cleanup();
     await open(day, { layout: 'phone' });
     expect(within(await band()).getByRole('button', { name: /^For today/ })).toHaveAttribute('aria-expanded', 'false');
@@ -255,7 +258,7 @@ describe("Today's list on desktop", () => {
     const list = await band();
     expect(names(list)).toEqual(['Pay the electricity bill done', 'Email Sam the figures done', 'Book a haircut done', 'Buy stamps done', 'Renew the passport done']);
     expect(within(list).getByRole('heading', { name: 'For today' })).toBeVisible();
-    expect(within(list).getByText('5 · 1h 15m+')).toBeVisible();
+    expect(within(list).getByText('5 · 45m+')).toBeVisible();
     expect(within(list).queryByRole('button', { name: /more$/ })).toBeNull();
     expect(screen.queryByRole('heading', { name: 'One offs today' })).toBeNull();
 

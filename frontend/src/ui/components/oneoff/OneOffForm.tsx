@@ -13,6 +13,7 @@ import { NotesField } from '../notes/NotesField';
 import { draftDays, draftError, draftSchedule, emptyDraft, oneDay, oneOffFields, REPEAT_TYPES } from './draft';
 import { hasOneDate } from '../../../core/schedule';
 import type { OneOffDraft, RepeatType, RuleDay, RuleOf, RulePos, TimeOfDayChoice } from './draft';
+import { AddDeadline, DeadlineField } from '../DeadlineField';
 import { Switch } from '../ds/Controls';
 import { TimeFields } from '../TimeFields';
 import './oneoff.css';
@@ -111,11 +112,13 @@ export function RepeatFields(props: {
   // The day starts hidden behind Add day, as does the time behind Add time, until there's one to show. Whatever a press
   // adds or clears takes focus next, so a keyboard carries on from the button it pressed.
   const [dayAdded, setDayAdded] = useState(false);
+  const [dueAdded, setDueAdded] = useState(false);
   // After each add, the form's next one off starts with Add day again.
   const [added, setAdded] = useState(props.added);
   if (added !== props.added) {
     setAdded(props.added);
     setDayAdded(false);
+    setDueAdded(false);
   }
   const focusNext = useRef<string | null>(null);
   const focusOn = (name: string) => (el: HTMLElement | null) => {
@@ -125,8 +128,6 @@ export function RepeatFields(props: {
     }
   };
   const dayShown = dayAdded || !!draft.from || draft.ranged;
-  /** A once draft's day, being added or chosen, that's one day rather than a run: where the deadline goes. */
-  const oneDayShown = draft.type === 'once' && dayShown && !(draft.ranged && draft.to && draft.to !== draft.from);
   const timeable = draft.type === 'once' ? oneDay(draft) : hasOneDate(draftSchedule(draft));
   // A time range is only on one day, and a set time only a one off's: what the draft holds beyond those saves as no time.
   const tod = (draft.type !== 'once' && draft.tod === 'between') || (props.onceOnly && draft.tod === 'at') ? 'none' : draft.tod;
@@ -139,7 +140,7 @@ export function RepeatFields(props: {
       onClick={() => {
         focusNext.current = 'addDay';
         setDayAdded(false);
-        put({ from: '', to: '', ranged: false, deadline: false, ...NO_TIME });
+        put({ from: '', to: '', ranged: false, ...NO_TIME });
       }}
     />
   );
@@ -292,54 +293,79 @@ export function RepeatFields(props: {
         </div>
       )}
 
-      {/* A deadline and a time of day go on one day at a time: a range, a window or months have no one day for them. A
-          time range is on one date only, and a must already, so the switch goes with it; a set time is a one off's. The
-          deadline shows as soon as a day is being added; a time waits for the day itself. As in Capture, Add time or the
-          time comes first, then the switch. */}
-      {(oneDayShown || timeable) && (
+      {/* A time of day goes on one day at a time: a run, a window or months have no one day for it. A time range is on one
+          date only, and a set time is a one off's. A repeat's switch makes each of its dates a deadline. */}
+      {timeable && (
         <div className="oospan stack8 oowhen">
-          {timeable &&
-            (tod === 'none' ? (
-              <div className="whenadd">
-                <Button
-                  ref={focusOn('addTime')}
-                  variant="quiet"
-                  size="compact"
-                  type="button"
-                  icon="plus"
-                  onClick={() => {
-                    const added = draft.type === 'once' ? 'between' : 'at';
-                    focusNext.current = added === 'between' ? 'bfrom' : 'time';
-                    put({ tod: added });
-                  }}
-                >
-                  Add time
-                </Button>
-              </div>
-            ) : (
-              <TimeFields
-                kind={tod}
-                // Only a one off has a set time, and only on one day does it choose between the two.
-                {...(!props.onceOnly && draft.type === 'once' ? { onKind: (chosen: Exclude<TimeOfDayChoice, 'none'>) => put({ tod: chosen }) } : {})}
-                fields={{
-                  start: { ref: focusOn('time'), value: draft.time, onChange: (e) => put({ time: e.target.value }) },
-                  from: { ref: focusOn('bfrom'), value: draft.betweenFrom, onChange: (e) => put({ betweenFrom: e.target.value }) },
-                  to: { value: draft.betweenTo, onChange: (e) => put({ betweenTo: e.target.value }) },
+          {tod === 'none' ? (
+            <div className="whenadd">
+              <Button
+                ref={focusOn('addTime')}
+                variant="quiet"
+                size="compact"
+                type="button"
+                icon="plus"
+                onClick={() => {
+                  const added = draft.type === 'once' ? 'between' : 'at';
+                  focusNext.current = added === 'between' ? 'bfrom' : 'time';
+                  put({ tod: added });
                 }}
-                end={endField(start, estimate)}
-                onEnd={(value) => {
-                  const length = lengthTo(start, value);
-                  if (length !== null) setEstimate(length);
-                }}
-                onClear={() => {
-                  focusNext.current = 'addTime';
-                  put(NO_TIME);
-                }}
-              />
-            ))}
-          {tod !== 'between' && <Switch checked={draft.deadline} onChange={(deadline) => put({ deadline })} label="Deadline" />}
+              >
+                Add time
+              </Button>
+            </div>
+          ) : (
+            <TimeFields
+              kind={tod}
+              // Only a one off has a set time, and only on one day does it choose between the two.
+              {...(!props.onceOnly && draft.type === 'once' ? { onKind: (chosen: Exclude<TimeOfDayChoice, 'none'>) => put({ tod: chosen }) } : {})}
+              fields={{
+                start: { ref: focusOn('time'), value: draft.time, onChange: (e) => put({ time: e.target.value }) },
+                from: { ref: focusOn('bfrom'), value: draft.betweenFrom, onChange: (e) => put({ betweenFrom: e.target.value }) },
+                to: { value: draft.betweenTo, onChange: (e) => put({ betweenTo: e.target.value }) },
+              }}
+              end={endField(start, estimate)}
+              onEnd={(value) => {
+                const length = lengthTo(start, value);
+                if (length !== null) setEstimate(length);
+              }}
+              onClear={() => {
+                focusNext.current = 'addTime';
+                put(NO_TIME);
+              }}
+            />
+          )}
+          {draft.type !== 'once' && <Switch checked={draft.deadline} onChange={(deadline) => put({ deadline })} label="Deadline" />}
         </div>
       )}
+      {draft.type === 'once' &&
+        (dueAdded || draft.due ? (
+          <div className="oospan">
+            <DeadlineField
+              value={draft.due}
+              planned={draft.ranged && draft.to ? draft.to : draft.from}
+              inputRef={focusOn('due')}
+              onChange={(due) => {
+                // Being typed again it's empty for a moment, and stays.
+                setDueAdded(true);
+                put({ due });
+              }}
+              onClear={() => {
+                focusNext.current = 'addDue';
+                setDueAdded(false);
+                put({ due: '' });
+              }}
+            />
+          </div>
+        ) : (
+          <AddDeadline
+            buttonRef={focusOn('addDue')}
+            onClick={() => {
+              focusNext.current = 'due';
+              setDueAdded(true);
+            }}
+          />
+        ))}
     </>
   );
 }
@@ -379,7 +405,7 @@ export function OneOffForm(props: {
     const problem = draftError(named);
     if (problem) return setError(problem);
     if ((await props.onSave({ ...oneOffFields(named, today), ...tagged.fields })) === false) return;
-    setDraft((d) => ({ ...d, title: '', from: '', to: '', ranged: false, deadline: false, betweenFrom: '', betweenTo: '', tod: 'none', time: '', notes: undefined }));
+    setDraft((d) => ({ ...d, title: '', from: '', to: '', ranged: false, due: '', deadline: false, betweenFrom: '', betweenTo: '', tod: 'none', time: '', notes: undefined }));
     setAdded((n) => n + 1);
   };
 

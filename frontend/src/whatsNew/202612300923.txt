@@ -1,0 +1,1 @@
+Adding a day found in a task's name no longer opens the iPhone's calendar over Capture.

@@ -33,6 +33,8 @@ var (
 	MaxNotesChars = config.Protocol.Records.MaxNotesChars
 	// MaxTitleChars is the longest a note's title may be, in code points.
 	MaxTitleChars = config.Protocol.Records.MaxTitleChars
+	// MaxStartWithChars is the longest a task's line on where to start may be, in code points.
+	MaxStartWithChars = config.Protocol.Records.MaxStartWithChars
 	// MaxTags is the most tags a task or a note may have, and MaxTagChars the longest a tag may be, in code points.
 	MaxTags     = config.Protocol.Records.MaxTags
 	MaxTagChars = config.Protocol.Records.MaxTagChars
@@ -158,6 +160,9 @@ func validateChange(change Change, latestClock int64) error {
 	if err := validateNotes(change); err != nil {
 		return err
 	}
+	if err := validateStartWith(change); err != nil {
+		return err
+	}
 	if err := validateMemo(change); err != nil {
 		return err
 	}
@@ -171,6 +176,9 @@ func validateChange(change Change, latestClock int64) error {
 		return err
 	}
 	if err := validateDayFields(change); err != nil {
+		return err
+	}
+	if err := validatePlannedFor(change); err != nil {
 		return err
 	}
 	if err := validateLater(change); err != nil {
@@ -198,6 +206,23 @@ func validateNotes(change Change) error {
 	}
 	if utf8.RuneCountInString(notes) > MaxNotesChars {
 		return rejected("notes_too_long")
+	}
+	return nil
+}
+
+// validateStartWith checks a task's line on where to start next time. Like validateNotes, its code names the problem and
+// never carries the text.
+func validateStartWith(change Change) error {
+	field, ok := change.Fields["start_with"]
+	if change.Type != "task" || !ok || field.V == nil {
+		return nil
+	}
+	line, isText := field.V.(string)
+	if !isText {
+		return rejected("invalid_value")
+	}
+	if utf8.RuneCountInString(line) > MaxStartWithChars {
+		return rejected("start_with_too_long")
 	}
 	return nil
 }
@@ -304,14 +329,45 @@ func validateDayFields(change Change) error {
 		}
 	}
 	for _, name := range []string{"between_from", "between_to"} {
-		field, ok := change.Fields[name]
-		if !ok || field.V == nil {
-			continue
-		}
-		number, isNumber := field.V.(json.Number)
-		minutes, err := strconv.ParseInt(string(number), 10, 64)
-		if !isNumber || err != nil || minutes < 0 || minutes > minutesPerDay {
+		if field, ok := change.Fields[name]; ok && !minuteOrNone(field.V) {
 			return rejected("invalid_between")
+		}
+	}
+	return nil
+}
+
+// minuteOrNone is whether value is none or a whole number of minutes after midnight, up to the day's end.
+func minuteOrNone(value any) bool {
+	if value == nil {
+		return true
+	}
+	number, isNumber := value.(json.Number)
+	minutes, err := strconv.ParseInt(string(number), 10, 64)
+	return isNumber && err == nil && minutes >= 0 && minutes <= minutesPerDay
+}
+
+// realDay is whether value is a calendar day as the apps write one, exactly YYYY-MM-DD.
+func realDay(value any) bool {
+	day, isText := value.(string)
+	_, err := time.Parse(time.DateOnly, day)
+	return isText && err == nil
+}
+
+// validatePlannedFor checks when a task with a deadline is planned for: none, or a real day, with the last day of a run, a
+// set time and a time range's ends each none or real. It's one value, so its parts arrive together. The apps read a run
+// that ends before it starts as its first day.
+func validatePlannedFor(change Change) error {
+	field, ok := change.Fields["planned_for"]
+	if change.Type != "task" || !ok || field.V == nil {
+		return nil
+	}
+	plan, isObject := field.V.(map[string]any)
+	if !isObject || !realDay(plan["from"]) || (plan["to"] != nil && !realDay(plan["to"])) {
+		return rejected("invalid_planned_for")
+	}
+	for _, name := range []string{"time", "between_from", "between_to"} {
+		if !minuteOrNone(plan[name]) {
+			return rejected("invalid_planned_for")
 		}
 	}
 	return nil
@@ -328,8 +384,7 @@ func validateLater(change Change) error {
 		if !ok || field.V == nil {
 			continue
 		}
-		day, isText := field.V.(string)
-		if _, err := time.Parse(time.DateOnly, day); !isText || err != nil {
+		if !realDay(field.V) {
 			return rejected("invalid_later")
 		}
 	}

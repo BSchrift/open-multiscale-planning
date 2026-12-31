@@ -215,6 +215,8 @@ describe.each(['desktop', 'phone'] as const)('The projects named on the goals’
     await project('empty', 'Learn to score', '2026-10-20', '2026-12-10');
     await project('fine', 'Buy a stone', '2026-10-28', '2026-12-20');
     await task('fine');
+    await project('waiting', 'Talk at the library', '2026-10-28', '2026-12-22');
+    await task('waiting', { done_at: '2026-10-30T14:00:00Z' });
     await project('paused', 'Build an oven', '2026-10-01', '2026-12-24', { state: 'paused' });
     await project('future', 'Open a stall', '2027-01-11', '2027-03-20');
     await project('loose', 'Sort the shed', '2026-10-28', '2026-12-20', { objective_id: null });
@@ -230,6 +232,7 @@ describe.each(['desktop', 'phone'] as const)('The projects named on the goals’
       ['Bake for the fair Behind', 'Bake for the fair, Behind'],
       ['Learn to score No tasks', 'Learn to score, No tasks'],
       ['Buy a stone', 'Buy a stone, On track'],
+      ['Talk at the library No open tasks', 'Talk at the library, No open tasks'],
       ['Build an oven Paused', 'Build an oven, Paused'],
       ['Open a stall Jan 11', 'Open a stall, Jan 11, Not started'],
     ]);
@@ -310,7 +313,7 @@ describe.each(['desktop', 'phone'] as const)('The projects named on the goals’
     await userEvent.type(within(form).getByLabelText('Name'), 'Choose the colours');
     await userEvent.selectOptions(within(form).getByLabelText('Goal'), 'Paint the house');
     await userEvent.click(within(form).getByRole('button', { name: 'Add project' }));
-    await waitFor(() => expect(named('g3').map((b) => b.getAttribute('aria-label'))).toEqual(['Choose the colours, On track']));
+    await waitFor(() => expect(named('g3').map((b) => b.getAttribute('aria-label'))).toEqual(['Choose the colours, No open tasks']));
     expect(screen.queryByRole('form', { name: 'Add project' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Undo' }).closest('.toast')).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Add project' }));
@@ -339,6 +342,33 @@ describe.each(['desktop', 'phone'] as const)('The current plan in full on %s', (
     ]);
     expect(projects.querySelector('.pcchart')).toHaveAttribute('aria-hidden', 'true');
     expect(projects.querySelector('.pckeys')).toHaveAttribute('aria-hidden', 'true');
+  });
+
+  it('names a milestone that’s in the plan and due after it, with its date, and none that isn’t, is done or is dropped', async () => {
+    const projects = async (fields: Record<string, object>) => {
+      await inFull(layout, {
+        seed: async (w) => {
+          await seed(w);
+          for (const [id, f] of Object.entries(fields)) await w.set('milestone', id, f);
+        },
+      });
+      const all = await section('Projects');
+      return { name: names(all)[0], line: rows(all)[0]!.querySelector('.pcrowline + .pcrowline')!.textContent!.replace(/\s+/g, ' ') };
+    };
+    const early = { stretch: '2026-10-01' };
+    expect(await projects({ m2: early })).toEqual({
+      name: 'Bake a sourdough loaf, Overdue. Make a starter, 8 days late. First loaf, due Wed Jan 20. 3 tasks. Runs past Dec 31',
+      line: 'Make a starter, 8 days late. First loaf, due Wed Jan 20 3 tasks',
+    });
+    // Only what's late is red.
+    expect(rows(await section('Projects'))[0]!.querySelector('.latetext')).toHaveTextContent(/^Make a starter, 8 days late$/);
+    expect(misnamed()).toEqual([]);
+    cleanup();
+    // Next itself, it's named once; two are both named, the sooner first.
+    const met = { met_at: '2026-10-20T15:00:00Z' };
+    expect((await projects({ m1: met, m2: early, m3: early })).name).toMatch(/^Bake a sourdough loaf, [^.]+\. First loaf, due Wed Jan 20\. Share a loaf, due Sat May 1\. /);
+    cleanup();
+    expect((await projects({ m1: met, m2: { ...early, dropped_at: '2026-10-20T15:00:00Z' }, m3: { ...early, ...met } })).name).toMatch(/^Bake a sourdough loaf, [^.]+\. Project end, [^.]+\. \d/);
   });
 
   it('says the tasks done, not hours, for a project past its end with nothing estimated', async () => {

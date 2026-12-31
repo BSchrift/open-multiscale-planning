@@ -5,6 +5,7 @@
 import type { CSSProperties, KeyboardEvent, MouseEvent, PointerEvent as ReactPointerEvent, ReactNode } from 'react';
 import type { DayListRow } from '../../../core/dayList';
 import { rowWords, timesSaid } from '../../../core/dayWords';
+import { pastDeadline } from '../../../core/schedule';
 import type { TaskKind } from '../../../core/types';
 import { useOpenTask } from '../task/TaskName';
 import { Icon } from '../ds/Icon';
@@ -44,12 +45,13 @@ export function DayRow(props: {
   const open = useOpenTask();
   const kind = KIND[task.kind] ?? KIND.one_off!;
   const words = rowWords(row, props.today);
+  const end = props.actions?.end?.(row);
   // Ticked, it shows as done for a moment, then fades into "N done".
   const done = row.done || !!props.leaving;
   const cls = ['dlrow', kind.cls, done ? 's-done' : 's-planned', props.leaving ? 'leaving' : ''].filter(Boolean).join(' ');
   return (
     <li
-      className={`${cls}${props.actions?.press ? ' dldrag' : ''}`}
+      className={`${cls}${props.actions?.press ? ' dldrag' : ''}${row.unplanned && end ? ' dldue' : ''}`}
       data-row={task.id}
       onAnimationEnd={props.leaving ? props.onLeft : undefined}
       onPointerDown={props.actions?.press && ((e) => own(e) && props.actions!.press!(e, row))}
@@ -85,14 +87,15 @@ export function DayRow(props: {
         {props.pills && <span className="dlmeta">{props.pills}</span>}
         {row.why && (
           <span className="dlwhy" aria-hidden="true">
-            {row.why}
+            {/* It wraps between its parts, never inside a date. */}
+            {row.why.replace(/ (?=\d)/g, '\u00a0')}
           </span>
         )}
       </span>
       {/* It stays while a ticked row fades, out of use, so nothing in the row moves. */}
-      {props.actions?.end && (
+      {end && (
         <div className="dlend" inert={done}>
-          {props.actions.end(row)}
+          {end}
         </div>
       )}
     </li>
@@ -140,7 +143,7 @@ export function SessionRow(props: {
 
 /**
  * A day's row as a chip on Week's band, one line across the days it's for: the kind's edge, the circle and the name,
- * with Due on a deadline's day. Missed, it's drawn gone by, as a block whose time passed is.
+ * with Due on a deadline's day, and the warning icon on a day after it. Missed, it's drawn gone by, as a block whose time passed is.
  */
 export function DayChip(props: {
   row: DayListRow;
@@ -164,10 +167,12 @@ export function DayChip(props: {
         {task.kind === 'inbox' && <Icon name="inbox" size={16} className="dlinbox" />}
         {task.title}
       </button>
-      {row.reason === 'deadline' && (
+      {row.reason === 'deadline' ? (
         <span className="dlmeta" aria-hidden="true">
           Due
         </span>
+      ) : (
+        pastDeadline(task) && <Icon name="warning" size={16} className="dlwarn" />
       )}
     </div>
   );

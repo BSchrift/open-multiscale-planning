@@ -6,6 +6,8 @@ import { arrivalOrder, isBacklog } from './backlog';
 import type { Clock } from './clock';
 import { addDays, addMonths, blockMinutes, dayNumber, diffDays, formatDate, instantMs, localDate, nowInstant, quarterEnd, quarterStart, thisWeek, today } from './dates';
 import type { Writer } from './records';
+import { deadlineOf, isRepeating, planOf } from './schedule';
+import type { WhenFields } from './schedule';
 import type { Work } from './slots';
 import type {
   AwayPeriod,
@@ -257,15 +259,17 @@ export function effectiveDue({ project }: ProjectPlan, m: Milestone, ctx: PlanCo
 }
 
 /**
- * What a project task dated after its deadline is due by: its milestone's date, or with none the project's end. A range
- * goes by its last day. Null when it isn't late, or has no date. It only warns: nothing is blocked by it.
+ * What a project task planned after is due by: its milestone's date, or with none the project's end. A run goes by its
+ * last day, and a task with no plan by its own deadline. Null when it isn't late, or has no date. It only warns: nothing
+ * is blocked by it.
  */
-export function dueAfter(plan: ProjectPlan, task: Pick<Task, 'schedule' | 'milestone_id'>, ctx: PlanContext): { milestone: Milestone | null; due: LocalDate } | null {
-  const s = task.schedule;
-  if (s?.type !== 'once' || !s.from) return null;
+export function dueAfter(plan: ProjectPlan, task: WhenFields & Pick<Task, 'milestone_id'>, ctx: PlanContext): { milestone: Milestone | null; due: LocalDate; planned: boolean } | null {
+  const own = planOf(task);
+  const last = own ? (own.to ?? own.from) : deadlineOf(task);
+  if (!last) return null;
   const milestone = (task.milestone_id && plan.milestones.find((m) => m.id === task.milestone_id)) || null;
   const due = milestone ? effectiveDue(plan, milestone, ctx) : plan.project.end;
-  return (s.to ?? s.from) > due ? { milestone, due } : null;
+  return last > due ? { milestone, due, planned: !!own } : null;
 }
 
 /** Undated means by the stretch's end, so it can't be overdue until that stretch has passed. */
@@ -404,8 +408,10 @@ export interface TaskDue {
   opensDay?: number;
   /** The milestone that sets its date. */
   milestone?: Milestone;
-  /** A one off's own dates, rather than a milestone's. */
+  /** The task's own dates or deadline, rather than a milestone's. */
   dated?: boolean;
+  /** Its own deadline, which times are offered up to. */
+  by?: LocalDate;
   label: string;
   /** Why a time is suggested for it. */
   why: string;
@@ -413,17 +419,18 @@ export interface TaskDue {
 
 const EMPTIEST_DAY = 'on your emptiest day';
 
-/** A one off's dates: a once rule's range, or a repeating one's next date. */
-function oneOffDates({ schedule, next_due }: Task): { from: LocalDate; to: LocalDate | null } | null {
-  if (schedule?.type === 'once') return schedule.from ? { from: schedule.from, to: schedule.to ?? null } : null;
-  return next_due ? { from: next_due, to: null } : null;
+/** When a task is planned for: its day or run, or a repeating one's next date. Never its deadline (schedule.ts, planOf). */
+function oneOffDates(t: Task): { from: LocalDate; to: LocalDate | null } | null {
+  if (!isRepeating(t) && t.schedule) return planOf(t);
+  return t.next_due ? { from: t.next_due, to: null } : null;
 }
 
 const hasOwnEnd = (d: { from: LocalDate; to: LocalDate | null }) => !!d.to && d.to !== d.from;
 
 function oneOffDue(t: Task, weekStart: LocalDate): TaskDue {
   const dates = oneOffDates(t);
-  if (!dates) return { label: '', why: EMPTIEST_DAY };
+  const by = deadlineOf(t);
+  if (!dates) return by ? ownDue(by, weekStart) : { label: '', why: EMPTIEST_DAY };
   const opens = diffDays(weekStart, dates.from);
   const closes = diffDays(weekStart, dates.to ?? dates.from);
   return {
@@ -432,7 +439,15 @@ function oneOffDue(t: Task, weekStart: LocalDate): TaskDue {
     why: dates.to ? 'between its dates' : 'on its date',
     ...(opens > 0 ? { opensDay: opens } : {}),
     ...(closes <= 6 ? { dueDay: closes } : {}),
+    ...(by ? { by } : {}),
   };
+}
+
+/** What a task's own deadline makes it due by: any day up to it, never only the day itself. */
+function ownDue(by: LocalDate, weekStart: LocalDate): TaskDue {
+  const days = diffDays(weekStart, by);
+  const label = `due ${formatDate(by)}`;
+  return { dated: true, by, label, why: days <= 6 ? `before it's ${label}` : `${EMPTIEST_DAY}. It's ${label}`, ...(days <= 6 ? { dueDay: days } : {}) };
 }
 
 /** The dates core/slots ranks a task's suggested times by, from its taskDue in the week starting weekStart. */
@@ -441,6 +456,7 @@ export function taskWork(t: Task, due: TaskDue, weekStart: LocalDate): Work {
     kind: t.kind === 'one_off' ? 'one_off' : 'project',
     due: due.dueDay != null ? addDays(weekStart, due.dueDay) : null,
     opens: due.opensDay != null ? addDays(weekStart, due.opensDay) : null,
+    ...(due.by ? { by: due.by } : {}),
   };
 }
 
@@ -451,7 +467,11 @@ export function taskWork(t: Task, due: TaskDue, weekStart: LocalDate): Work {
 export function taskDue(t: Task, plan: ProjectPlan | null, weekStart: LocalDate, ctx: PlanContext): TaskDue {
   if (!plan) return oneOffDue(t, weekStart);
   const opens = diffDays(weekStart, plan.project.start);
-  return { ...milestoneDue(t, plan, weekStart, ctx), ...(opens > 0 ? { opensDay: opens } : {}) };
+  const of = milestoneDue(t, plan, weekStart, ctx);
+  // Its own deadline, when that's before its milestone's date.
+  const by = deadlineOf(t);
+  const own = by && (of.dueDay == null || diffDays(weekStart, by) <= of.dueDay) ? ownDue(by, weekStart) : by ? { by } : {};
+  return { ...of, ...own, ...(opens > 0 ? { opensDay: opens } : {}) };
 }
 
 function milestoneDue(t: Task, plan: ProjectPlan, weekStart: LocalDate, ctx: PlanContext): TaskDue {
@@ -559,6 +579,8 @@ export function projectCandidates(plan: ProjectPlan, week: WeekInput, ctx: PlanC
   const key = (c: Candidate) => {
     if (c.carried) return -1;
     const due = taskDue(c.task, plan, week.weekStart, ctx);
+    // Its own deadline, when that's what it's due by: taskDue leaves out one after its milestone's date.
+    if (due.by && due.dueDay != null && diffDays(week.weekStart, due.by) <= due.dueDay) return dayNumber(due.by);
     if (due.milestone) {
       const inPlan = msInPlan(plan, due.milestone, st) || due.dueDay != null;
       return (inPlan ? 0 : 2e9) + dayNumber(effectiveDue(plan, due.milestone, ctx));
@@ -588,20 +610,27 @@ const inWeek = (dates: { from: LocalDate; to: LocalDate | null }, weekStart: Loc
   dates.from <= addDays(weekStart, 6) && (dates.to ?? dates.from) >= weekStart;
 
 /**
- * Tasks that start picked: a one off dated in the week, and a project task or an Inbox item given a day in it. Nothing
- * else is picked until you add it. One with no estimate is picked like one added by hand.
+ * Tasks that start picked: a one off planned for a day in the week, and a project task or an Inbox item given a day in
+ * it. Nothing else is picked until you add it: one only due in the week is suggested. One with no estimate is picked like
+ * one added by hand.
  */
 export function autoPickedOneOffs(tasks: readonly Task[], weekStart: LocalDate): Task[] {
   return tasks.filter((t) => {
-    const dates = t.schedule?.type === 'once' ? oneOffDates(t) : null;
+    if (isRepeating(t) || !t.schedule) return false;
+    const dates = oneOffDates(t);
     return (t.kind === 'one_off' || t.kind === 'project' || t.kind === 'inbox') && isOpen(t) && !t.deleted_at && (minutesLeft(t) > 0 || unestimated(t)) && !!dates && inWeek(dates, weekStart);
   });
 }
 
-/** Repeating ones count while their next date isn't past the week. A dated or undated one counts only when its dates fall in it. */
+/**
+ * Repeating ones count while their next date isn't past the week. Any other counts only when it's planned for a day in the
+ * week, or due by its end.
+ */
 function oneOffDueThisWeek(c: Candidate, weekStart: LocalDate): boolean {
   if (c.carried) return true;
   const dates = oneOffDates(c.task);
+  const by = deadlineOf(c.task);
+  if (by && by <= addDays(weekStart, 6)) return true;
   if (c.task.schedule?.type === 'once') return !!dates && inWeek(dates, weekStart);
   return !dates || dates.from <= addDays(weekStart, 6);
 }

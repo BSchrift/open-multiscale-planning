@@ -189,13 +189,35 @@ describe('GiveDay', () => {
     expect(await screen.findByText('Moved Fix the gate to today, no set time')).toBeVisible();
   });
 
-  it('keeps a deadline as its day moves, and says both ends of a run', async () => {
-    const t = await row({ ...on('2026-11-05'), deadline: true });
-    await userEvent.click(radio(await open('Thursday, change day: Fix the gate'), 'Friday, November 6'));
-    await userEvent.click(button('Move to Friday'));
-    expect(await screen.findByRole('button', { name: 'Friday, change day: Fix the gate' })).toBeVisible();
-    expect((await getRecord(t.db, 'task', 't1'))?.deadline).toBe(true);
-    await t.write((w) => w.set('task', 't1', { ...on('2026-11-05', '2026-11-07'), deadline: null }));
+  it('says the deadline of a task that has one, and leaves it where it is as the day is given, moved and taken off', async () => {
+    const t = await row({ ...on('2026-11-06'), deadline: true });
+    const task = () => getRecord(t.db, 'task', 't1');
+    // With only a deadline it has no day yet.
+    let cal = await open('Add day: Fix the gate');
+    expect(screen.getByRole('dialog')).toHaveTextContent('Due Fri');
+    await userEvent.click(radio(cal, 'Thursday, November 5'));
+    await userEvent.click(button('Add to tomorrow'));
+    expect(await screen.findByText('Added Fix the gate to tomorrow, no set time')).toBeVisible();
+    expect(await task()).toMatchObject({ ...on('2026-11-06'), deadline: true, planned_for: { from: '2026-11-05' } });
+
+    // After it, it's warned of, and allowed.
+    cal = await open('Thursday, change day: Fix the gate');
+    await userEvent.click(radio(cal, 'Saturday, November 7'));
+    expect(screen.getByText('Planned after its deadline (Nov 6)')).toBeVisible();
+    await userEvent.click(button('Move to Saturday'));
+    expect(await screen.findByText('Moved Fix the gate to Saturday, after its deadline')).toBeVisible();
+    expect(await task()).toMatchObject({ ...on('2026-11-06'), deadline: true, planned_for: { from: '2026-11-07' } });
+
+    await open('Saturday, change day: Fix the gate');
+    await userEvent.click(button('Remove from Saturday'));
+    await screen.findByRole('button', { name: 'Add day: Fix the gate' });
+    expect(await task()).toMatchObject({ ...on('2026-11-06'), deadline: true, planned_for: null });
+    await userEvent.click(button('Undo'));
+    await waitFor(async () => expect(await task()).toMatchObject({ planned_for: { from: '2026-11-07' } }));
+  });
+
+  it('says both ends of a run', async () => {
+    await row(on('2026-11-05', '2026-11-07'));
     expect(await screen.findByRole('button', { name: 'Thu to Sat, change day: Fix the gate' })).toBeVisible();
   });
 

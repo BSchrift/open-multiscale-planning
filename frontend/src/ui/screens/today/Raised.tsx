@@ -2,7 +2,7 @@
 // tap each. The block in progress shows its time left, the ring (a tap pauses) and Mark done now and Stop for now; one
 // that ended unanswered asks how it went; the next shows Start early; any other offers Move. Details opens the one
 // popup every block opens. The card's text repeats its block's name, which screen readers have already heard from the
-// block just before it, so only its buttons are read.
+// block just before it, so only its buttons are read, and where to start, which the block's name leaves out.
 // Only a tap grows a block into the card. One Today selects by itself keeps to its own times and lane, with one line:
 // the block in progress its time left, the next block Start early, and one that ended How did it go?, which grows it.
 // It grows from the lane, its contents fading in, and the one selected before settles back into its lane: 200ms on the
@@ -19,6 +19,7 @@ import { useApp, useNow } from '../../app/store';
 import { formatRange, KIND_WORD } from '../../components/blocks/describe';
 import type { BlockKind } from '../../components/blocks/describe';
 import { answerFor, WORDS } from '../../components/blocks/MissedSheet';
+import { StartLine } from '../../components/blocks/StartWith';
 import { useBlockActions } from '../../components/blocks/useBlockActions';
 import { BlockMarks } from '../../components/ds/Block';
 import type { BlockLook, BlockState } from '../../components/ds/Block';
@@ -197,6 +198,7 @@ export function CardBody(props: CardProps) {
           <span className="nexttag">Next</span> in {minutesWords(until)}, {range}
         </div>
         {title}
+        <StartLine block={block} />
         <div className="rcacts">
           <Button variant="primary" type="button" className="grow" disabled={actions.pending} onClick={() => void actions.startEarly(block)}>
             Start early
@@ -212,6 +214,7 @@ export function CardBody(props: CardProps) {
         {range}, {KIND_WORD[props.kind]}
       </div>
       {title}
+      <StartLine block={block} />
       <div className="rcacts">
         {props.onMove && (
           <Button type="button" className="grow" aria-haspopup="menu" onClick={(e) => props.onMove!(e.currentTarget)}>
@@ -327,6 +330,7 @@ function NowBody(props: Parts) {
         </div>
         {started && <SpentRing block={block} now={now} phone onToggle={toggle} />}
       </div>
+      <StartLine block={block} />
       <div className="rcacts">
         {started ? (
           <>

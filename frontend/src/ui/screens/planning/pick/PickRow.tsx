@@ -5,7 +5,9 @@
 import { useRef, useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import { formatMinutes } from '../../../../core/dates';
+import { pastDeadline } from '../../../../core/schedule';
 import { tagsOf, tagsShown } from '../../../../core/tags';
+import { LateWarning, plannedLateText } from '../../../components/LateWarning';
 import { NoteMark } from '../../../components/notes/NoteMark';
 import { useOpenTask } from '../../../components/task/TaskName';
 import { CheckCircle } from '../../../components/TaskRow';
@@ -97,6 +99,7 @@ function Line(props: { pills: ReactNode; children: ReactNode }) {
 export function PickRow(props: PickProps & { row: PickTask; phone: boolean; select?: Selection; describedBy?: string; source?: string; revealed?: boolean }) {
   const { row: r, phone } = props;
   const source = props.source ?? '';
+  const late = r.done ? null : pastDeadline(r.c.task);
   const selecting = !!props.select?.on;
   const chosen = !!props.select?.has(r);
   const openTask = useOpenTask();
@@ -172,6 +175,7 @@ export function PickRow(props: PickProps & { row: PickTask; phone: boolean; sele
           {r.c.task.notes && <NoteMark />}
         </button>
         <Why row={r} selecting={selecting} pills={pills} />
+        {late && <LateWarning text={plannedLateText(late)} />}
       </span>
       {done || (selecting && r.c.picked) ? (
         <span />

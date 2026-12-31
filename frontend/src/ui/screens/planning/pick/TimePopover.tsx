@@ -9,12 +9,14 @@
 
 import { useId, useState } from 'react';
 import { addDays, formatMinutes, today } from '../../../../core/dates';
-import { betweenOf, validateBetween } from '../../../../core/dayList';
+import { validateBetween } from '../../../../core/dayList';
 import type { Between } from '../../../../core/dayList';
 import { minutesLeft } from '../../../../core/plan';
-import { isRepeating } from '../../../../core/schedule';
+import { dueWords } from '../../../../core/dayWords';
+import { deadlineOf, isRepeating, planOf } from '../../../../core/schedule';
 import type { LocalDate, Minutes } from '../../../../core/types';
 import { useApp } from '../../../app/store';
+import { LateStatus, plannedLateText } from '../../../components/LateWarning';
 import { WeekCalendar } from '../../../components/day/WeekCalendar';
 import { useLeave } from '../../../components/editors';
 import { EstimateSlider } from '../../../components/EstimateSlider';
@@ -25,7 +27,7 @@ import { Button } from '../../../components/ds/Button';
 import { WeekPills } from '../../../components/ds/WeekPills';
 
 /** The day a task has, or '' for none: a run's first day, which a choice here makes its only one. */
-const dayOf = (row: PickTask): LocalDate | '' => (row.c.task.schedule?.type === 'once' ? (row.c.task.schedule.from ?? '') : '');
+const dayOf = (row: PickTask): LocalDate | '' => planOf(row.c.task)?.from ?? '';
 
 /** A time range's ends as <input type="time"> values, '' for an open end, and back. */
 const hhmm = (t: number | null) => (t === null ? '' : `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`);
@@ -59,7 +61,7 @@ export function TimePopover(props: {
   const day = ownDay ?? had;
   // Add day shows the calendar before one is chosen, and it stays when the chosen day is tapped again.
   const [dayOpen, setDayOpen] = useState(false);
-  const hadBetween = betweenOf(row.c.task);
+  const hadBetween = planOf(row.c.task)?.between ?? null;
   // null for no time, until Add time, then each end as typed.
   const [ownRange, setRange] = useState<{ from: string; to: string } | null>();
   const range = ownRange !== undefined ? ownRange : hadBetween && { from: hhmm(hadBetween.from), to: hhmm(hadBetween.to) };
@@ -90,6 +92,7 @@ export function TimePopover(props: {
   const { saveRef, leave } = useLeave(changed, props.onClose, setSaid);
   const id = useId();
   const todayDate = today(useApp().clock);
+  const due = deadlineOf(row.c.task);
   const btn = { size: 'compact' as const, className: props.phone ? 'grow' : undefined };
   const save = () => {
     const wrong = between && validateBetween(between);
@@ -183,6 +186,8 @@ export function TimePopover(props: {
                 edit();
               }}
             />
+            {due && day <= due && <span className="small quiet">{dueWords(due, todayDate).shown}</span>}
+            <LateStatus text={due && day > due ? plannedLateText(due) : null} />
           </div>
         ) : (
           <Button variant="quiet" size="compact" icon="plus" className="pickadd" type="button" autoFocus={cleared === 'day'} onClick={() => setDayOpen(true)}>

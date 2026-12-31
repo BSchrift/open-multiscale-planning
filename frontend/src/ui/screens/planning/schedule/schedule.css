@@ -64,8 +64,9 @@
 [data-layout='desktop'] .schedx:hover { background: var(--wash); color: var(--ink); }
 /* Practices, with the double edge Week draws them with, and a mark of their own rather than a number. */
 [data-layout='desktop'] .schedrow.is-practice { border-left: 4px double var(--practice); border-radius: 0 var(--radius-control) var(--radius-control) 0; }
+[data-layout='desktop'] .schedrow.is-maint { border-radius: 0 var(--radius-control) var(--radius-control) 0; }
 [data-layout='desktop'] .schednow.is-practice { border-left: 4px double var(--practice); }
-[data-layout='desktop'] .schednow.is-maint { border-left: 4px solid var(--oneoff); }
+[data-layout='desktop'] .schednow.is-maint { border-left: 4px dotted var(--oneoff); }
 [data-layout] .is-practice :is(.schedmark, .schmark) { color: var(--practice); }
 [data-layout='phone'] .schsheet { margin: 0; padding: 0; list-style: none; }
 [data-layout='phone'] .schsheet > li { display: flex; align-items: center; border-top: 1px solid var(--hairline); }

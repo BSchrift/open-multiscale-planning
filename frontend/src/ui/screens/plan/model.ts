@@ -26,7 +26,7 @@ import type { Writer } from '../../../core/records';
 import { missedBlocks } from '../../../core/reminders';
 import { spansAhead } from '../../../core/slots';
 import { aimMinutes } from '../../../core/weekNumbers';
-import { onceOverlaps, onceWhen } from '../../../core/schedule';
+import { dayWhen, deadlineOf, onceOverlaps, soonestDay } from '../../../core/schedule';
 import { isOpenTask } from '../../../core/tasks';
 import type { LocalDate, Milestone, Minutes, Task } from '../../../core/types';
 import type { ProjectStatus } from '../../../core/status';
@@ -271,13 +271,17 @@ export function needsCall(data: PlanData, ctx: PlanContext): Call[] {
   return [...ended, ...late];
 }
 
-/** Dated one offs inside a stretch, soonest first. They add no hours to a plan. */
+/** The one offs planned for a stretch or due in it, soonest first. They add no hours to a plan. */
 export function oneOffsIn(tasks: readonly Task[], st: Stretch): Task[] {
-  return tasks.filter((t) => onceOverlaps(t, st.start, st.end)).sort((a, b) => (oneOffFrom(a) < oneOffFrom(b) ? -1 : 1));
+  const dueIn = (t: Task) => {
+    const due = t.done_at ? null : deadlineOf(t);
+    return !!due && st.start <= due && due <= st.end;
+  };
+  const from = (t: Task) => soonestDay(t) ?? '';
+  return tasks.filter((t) => onceOverlaps(t, st.start, st.end) || dueIn(t)).sort((a, b) => (from(a) < from(b) ? -1 : 1));
 }
 
-const oneOffFrom = (t: Task) => (t.schedule?.type === 'once' ? (t.schedule.from ?? '') : '');
-export const oneOffWhen = (t: Task) => (t.schedule?.type === 'once' ? onceWhen(t.schedule) : '');
+export const oneOffWhen = (t: Task) => dayWhen(t);
 
 /** Which week of a stretch a day is in, of how many. */
 export function stretchWeek(st: Stretch, on: LocalDate): { week: number; weeks: number } {
@@ -297,8 +301,10 @@ export interface StretchRow {
   st: ProjectStatus;
   /** Open tasks. */
   tasks: number;
-  /** What's late, else the next milestone, else the project's end. */
+  /** What's late, else the next milestone, else the project's end. '' when the next is one of early. */
   next: { text: string; late: boolean };
+  /** Its milestones that are in the stretch's plan though due after it, still to do, with that date. */
+  early: { title: string; due: string }[];
   /** Its milestones and Project end dated inside the stretch. */
   marks: { key: string; date: LocalDate; state: DiamondState }[];
   /** What only the timeline shows, in words for the row's name. */
@@ -323,11 +329,12 @@ export function stretchRows(data: PlanData, stretch: Stretch, ctx: PlanContext):
       const st = status(plan, ctx);
       const live = sortedMilestones(plan, ctx).filter((m) => !m.dropped_at);
       const upcoming = live.find((m) => !msReached(plan, m));
+      const early = live.filter((m) => !msReached(plan, m) && msInPlan(plan, m, stretch) && effectiveDue(plan, m, ctx) > stretch.end);
       const next = st.late
         ? { text: `${st.late.title}, ${days(diffDays(effectiveDue(plan, st.late, ctx), on))} late`, late: true }
         : st.ended
           ? { text: `End date ${formatDate(project.end)} · ${st.tasksDone ?? st.leftWords}`, late: true }
-          : { text: upcoming ? `${upcoming.title}, ${dayDate(effectiveDue(plan, upcoming, ctx))}` : `Project end, ${dayDate(project.end)}`, late: false };
+          : { text: !upcoming ? `Project end, ${dayDate(project.end)}` : early.includes(upcoming) ? '' : `${upcoming.title}, ${dayDate(effectiveDue(plan, upcoming, ctx))}`, late: false };
       const marks: StretchRow['marks'] = live
         .filter((m) => inside(effectiveDue(plan, m, ctx)))
         .map((m) => ({ key: m.id, date: effectiveDue(plan, m, ctx), state: msReached(plan, m) ? { met: true } : { on: true, late: msLate(m, ctx) } }));
@@ -338,7 +345,7 @@ export function stretchRows(data: PlanData, stretch: Stretch, ctx: PlanContext):
       ]
         .filter(Boolean)
         .join(', ');
-      return { plan, st, tasks: plan.tasks.filter(isOpenTask).length, next, marks, span: span.charAt(0).toUpperCase() + span.slice(1) };
+      return { plan, st, tasks: plan.tasks.filter(isOpenTask).length, next, early: early.map((m) => ({ title: m.title, due: dayDate(effectiveDue(plan, m, ctx)) })), marks, span: span.charAt(0).toUpperCase() + span.slice(1) };
     });
   const needsYou = (r: StretchRow) => !!r.st.late || !!r.st.ended;
   const order = (r: StretchRow) => (needsYou(r) ? 0 : inPlan(r.plan) ? 1 : 2);

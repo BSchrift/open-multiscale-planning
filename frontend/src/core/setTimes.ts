@@ -28,6 +28,7 @@ import type { BlockRow } from './queries';
 import { dueBlockId, getRecord, listRecords, practiceSessionId, sessionDay, weekPlanId } from './records';
 import type { Writer } from './records';
 import { backupTimes, existingTime, fits, isLive as wantsSessions, practiceDays, practiceTime, sessionLength, skippedSessionKey, slotInstants, takenBy, wasOf, weekContext, whyNot, withWas } from './slots';
+import { isRepeating, planOf } from './schedule';
 import type { SlotContext, Span } from './slots';
 import type { Fields, LocalDate, Minutes, Practice, Task, TimeOfDay } from './types';
 
@@ -92,13 +93,17 @@ export function atSetTime(p: Practice, b: { id: string; start: string; end: stri
 const isLive = (p: Practice) => wantsSessions(p, []);
 
 /**
- * The day and time a one off is set to: its one date, or a repeating one's next, with its time of day. Null for one
+ * The day and time a one off is set to: the day it's planned for, never its deadline, or a repeating one's next, with its time of day. Null for one
  * that's finished, has no time, or has a range, a window or months rather than a day.
  */
 export function oneOffSetTime(t: Task): { date: LocalDate; time: TimeOfDay } | null {
   const s = t.schedule;
-  if (t.kind !== 'one_off' || t.deleted_at || t.done_at || t.cancelled_at || !isTime(t.time) || !s) return null;
-  if (s.type === 'once') return s.from && (!s.to || s.to === s.from) ? { date: s.from, time: t.time } : null;
+  if (t.kind !== 'one_off' || t.deleted_at || t.done_at || t.cancelled_at || !s) return null;
+  if (s.type === 'once') {
+    const plan = planOf(t);
+    return plan && isTime(plan.time) ? { date: plan.from, time: plan.time } : null;
+  }
+  if (!isTime(t.time)) return null;
   return (s.type === 'recurring' || s.type === 'float' || s.type === 'rule') && t.next_due ? { date: t.next_due, time: t.time } : null;
 }
 
@@ -120,7 +125,7 @@ const oneOffLength = (t: Task) => Math.max(15, minutesLeft(t) || NO_ESTIMATE_MIN
 /** Open one offs with a time of day, by the index on their kind rather than every task. */
 const TIMED_ONE_OFFS = `
   SELECT id, data FROM records
-  WHERE type = 'task' AND json_extract(data, '$.kind') = 'one_off' AND json_extract(data, '$.time') IS NOT NULL
+  WHERE type = 'task' AND json_extract(data, '$.kind') = 'one_off' AND COALESCE(json_extract(data, '$.time'), json_extract(data, '$.planned_for.time')) IS NOT NULL
     AND json_extract(data, '$.done_at') IS NULL AND json_extract(data, '$.deleted_at') IS NULL`;
 
 /** A task's blocks in a range, taken off ones too: a day that has had one is never filled in again. */
@@ -343,7 +348,7 @@ export async function followOneOff(w: Writer, before: Task, after: Task, clock: 
   const b = was && (await getRecord(w.sql, 'time_block', dueBlockId(before.id, was.date)));
   const sits =
     !!b && !!was && !b.deleted_at && !b.cancelled && !b.started_at && instantMs(b.start) > clock.now() && localDate(b.start, zone) === was.date && localMinutes(b.start, zone) === existingTime(was.date, was.time, zone);
-  const cleared = !isTime(after.time);
+  const cleared = !isTime(isRepeating(after) ? after.time : planOf(after)?.time);
   if (b && sits && !cleared) {
     const set = async (fields: Record<string, unknown>) => reverse.unshift({ type: 'time_block', id: b.id, fields: await w.set('time_block', b.id, fields) });
     const { ctx } = await weekContext(w.sql, weekStart(was!.date), clock);

@@ -6,7 +6,7 @@
 import { useId, useRef } from 'react';
 import type { ReactNode, RefObject } from 'react';
 import { weekStart } from '../../../core/dates';
-import type { NoDayRow } from '../../../core/dayList';
+import type { DayListRow, NoDayRow } from '../../../core/dayList';
 import { noDaySaid } from '../../../core/dayWords';
 import type { LocalDate } from '../../../core/types';
 import { useStickyState } from '../../app/store';
@@ -18,6 +18,8 @@ import { useWaitingRows } from './useWaitingRows';
 
 export function useNoDay(props: {
   rows: readonly NoDayRow[];
+  /** The day's own list, which one due soon is on already, so it isn't here too. */
+  listed: readonly DayListRow[];
   /** The day shown. */
   day: LocalDate;
   today: LocalDate;
@@ -35,7 +37,7 @@ export function useNoDay(props: {
   const turn = useRef<HTMLButtonElement>(null);
   const listId = useId();
   const [open, setOpen] = useStickyState('today.noDayOpen', false);
-  const rows = day < today ? [] : props.rows;
+  const rows = day < today ? [] : props.rows.filter((r) => !props.listed.some((x) => x.task.id === r.task.id));
   const waiting = useWaitingRows({ rows, day, week: weekStart(day), today, label: 'No day yet', className: 'dlnodaylist', head, rest: turn, tags: props.tags, actions: props.actions, onGiven: props.onGiven });
 
   // A row just ticked is still here as it fades.

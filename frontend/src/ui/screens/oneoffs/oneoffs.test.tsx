@@ -166,7 +166,7 @@ describe('a one off at a time of day', () => {
     expect(addTime()).toBeNull();
     await userEvent.type(within(form).getByLabelText('Title'), 'Renew passport');
     await userEvent.click(within(form).getByRole('button', { name: 'Add day' }));
-    expect(within(form).getByRole('switch', { name: 'Deadline' })).toBeInTheDocument();
+    expect(within(form).getByRole('button', { name: 'Add deadline' })).toBeInTheDocument();
     fireEvent.change(within(form).getByLabelText('Day'), { target: { value: '2026-11-04' } });
     await userEvent.click(addTime()!);
     await userEvent.click(within(form).getByRole('button', { name: 'Set time' }));

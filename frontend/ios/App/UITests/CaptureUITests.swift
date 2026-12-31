@@ -261,7 +261,7 @@ final class CaptureUITests: ShellTestCase {
         exists(app.webButton("Undo"))
     }
 
-    /// A deadline typed in the name is offered, and taken fills Day with Deadline on and no time, the line saying the day
+    /// A deadline typed in the name is offered, and taken fills Deadline alone, with no day and no time, the line saying the day
     /// it's due; Save saves it with no block, its toast saying when it's due, with Undo.
     func testCaptureOffersADeadlineFoundInTheNameAndSavesIt() {
         let app = launchApp(seed: "Seed plan")
@@ -276,8 +276,8 @@ final class CaptureUITests: ShellTestCase {
         let offer = app.webButton(startingWith: "Add this deadline: Due ")
         exists(offer)
         offer.tap()
-        exists(app.webButton("Clear day"))
-        exists(app.webElement("Deadline"))
+        exists(app.webButton("Clear deadline"))
+        XCTAssertFalse(app.webButton("Clear day").exists, "a deadline filled Day too")
         exists(app.page.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Due '")).firstMatch)
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.name = "Capture with a deadline found in the name"

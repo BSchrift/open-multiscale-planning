@@ -67,19 +67,20 @@ export function goalCards(data: PlanData, rows: readonly StretchRow[], stretch: 
 export const isActive = (card: GoalCard) => card.now.length + card.future.length + card.practices.length > 0;
 
 /** How a project's bar is drawn, by its state. */
-export type Look = 'is-late' | 'is-behind' | 'is-empty' | 'is-paused' | '';
+export type Look = 'is-late' | 'is-behind' | 'is-empty' | 'is-idle' | 'is-paused' | '';
 
 export const lookOf = ({ st }: StretchRow): Look =>
-  st.pill === 'No tasks' ? 'is-empty' : st.pill === 'Paused' ? 'is-paused' : st.tone === 'red' ? 'is-late' : st.tone === 'amber' ? 'is-behind' : '';
+  st.pill === 'No tasks' ? 'is-empty' : st.pill === 'No open tasks' ? 'is-idle' : st.pill === 'Paused' ? 'is-paused' : st.tone === 'red' ? 'is-late' : st.tone === 'amber' ? 'is-behind' : '';
 
-/** What can be wrong with a project, worst first. Overdue and past its end date are both late on a card: the view says which. */
+/** What can be wrong with a project, or worth a look, worst first. Overdue and past its end date are both late on a card: the view says which. */
 const WRONG = [
   { look: 'is-late', words: 'late' },
   { look: 'is-behind', words: 'behind' },
   { look: 'is-empty', words: 'no tasks' },
+  { look: 'is-idle', words: 'with no open tasks' },
 ] as const;
 
-/** "3 late", "3 behind", "1 no tasks". */
+/** "3 late", "3 behind", "1 no tasks", "1 with no open tasks". */
 export const wrong = (rows: readonly StretchRow[]) =>
   WRONG.flatMap(({ look, words }) => {
     const n = rows.filter((r) => lookOf(r) === look).length;
@@ -92,6 +93,9 @@ export const fine = (rows: readonly StretchRow[]) =>
     const n = rows.filter((r) => r.st.pill === pill).length;
     return n ? [`${n} ${pill.toLowerCase()}`] : [];
   });
+
+/** How a state's words are drawn: late in red, none open quiet, as it may be waiting on somebody, and the rest amber. */
+export const wordClass = (look: Look) => (look === 'is-late' ? 'latetext' : look === 'is-idle' ? 'quiet' : 'pcwarn');
 
 /** The projects something is wrong with, worst first. */
 export const needALook = (rows: readonly StretchRow[]) => WRONG.flatMap(({ look }) => rows.filter((r) => lookOf(r) === look));

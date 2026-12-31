@@ -2,7 +2,6 @@
 
 import { moveBlock, placeBlock, placeSession, removeBlock, skipPractice, skipSession, unscheduleBlock } from '../../../core/blocks';
 import { formatTimeOfDay, formatWeekday, localDate, thisWeek, today, weekday } from '../../../core/dates';
-import { betweenOf, dayFields } from '../../../core/dayList';
 import type { PlanChange } from '../../../core/plan';
 import { sessionDay, weekPlanId } from '../../../core/records';
 import type { Writer } from '../../../core/records';
@@ -10,7 +9,7 @@ import { slotInstants } from '../../../core/slots';
 import type { Slot } from '../../../core/slots';
 import { dropWork } from '../../../core/queue';
 import type { QueueItem } from '../../../core/queue';
-import { isRepeating } from '../../../core/schedule';
+import { deadlineOf, isRepeating, planOf, whenSet } from '../../../core/schedule';
 import { dayWords, weekSaid } from '../../../core/dayWords';
 import { pickChange } from '../../../core/weekPick';
 import { closeTask, saveTask, tickOneOff, unmarkDone } from '../../../core/tasks';
@@ -94,19 +93,19 @@ export function useWeekActions() {
     unschedule: (id: string, title: string, week: LocalDate) => withUndo((w) => unscheduleBlock(w, id, week, clock), `Removed ${title} from the calendar`, { name: 'Remove from calendar', subject: block(id) }, { focusUndo: true }),
     /**
      * A task given a day with no time, dropped on that day's band: a card from Unscheduled, or a block, which comes off
-     * the calendar. A deadline or a time range keeps to the new day. Also a row's own day control (GiveDay), where null
-     * takes its day off, and its deadline or time range with it. undone: once Undo has put it back.
+     * the calendar. Its time or time range keeps to the new day, and its deadline stays where it is. Also a row's own day
+     * control (GiveDay), where null takes its day off, its time with it. undone: once Undo has put it back.
      */
     giveDay: (task: Task, date: LocalDate | null, blockId?: string, undone?: () => void) => {
-      const had = task.schedule?.type === 'once' ? task.schedule.from : null;
+      const [plan, due] = [planOf(task), deadlineOf(task)];
       const on = today(clock);
       return withUndo(
         async (w) => {
           const removed = blockId ? (await removeBlock(w, blockId)).writes : [];
-          const fields = dayFields(date, null, { deadline: task.deadline === true, between: betweenOf(task) });
+          const fields = whenSet(task, date ? { from: date, to: null, time: plan?.time ?? null, between: plan?.between ?? null } : null, due);
           return { writes: [...removed, ...(await saveTask(w, task.id, fields, clock)).writes] };
         },
-        date ? `${had || blockId ? 'Moved' : 'Added'} ${task.title} to ${dayWords(date, on).said}, no set time` : `Removed ${task.title} from ${dayWords(had || task.next_due!, on).said}`,
+        date ? `${plan || blockId ? 'Moved' : 'Added'} ${task.title} to ${dayWords(date, on).said}, ${due && date > due ? 'after its deadline' : 'no set time'}` : `Removed ${task.title} from ${dayWords(plan!.from, on).said}`,
         { name: date ? 'Move' : 'Remove from day', subject: { type: 'task', id: task.id }, after: undone },
         { focusUndo: !!blockId },
       );

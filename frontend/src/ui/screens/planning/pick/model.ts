@@ -13,6 +13,7 @@
 import type { AimRow } from '../../../../core/capacity';
 import type { Clock } from '../../../../core/clock';
 import { addDays, formatDate, formatMinutes, formatWeekday, localDate, today } from '../../../../core/dates';
+import { dayLine, planOf } from '../../../../core/schedule';
 import type { QueueItem } from '../../../../core/queue';
 import {
   effectiveDue,
@@ -240,7 +241,9 @@ export function pickModel(d: PlanningData, m: WeekModel, clock: Clock, tags: Tag
     const back = backOf(c.task);
     const oneOff = c.task.kind === 'one_off';
     const due = taskDue(c.task, plan, input.weekStart, ctx);
-    const dates = oneOff && !hint ? due.label : '';
+    // Its day, then its deadline apart from it; a deadline alone starts the line. A project's own dates are its milestone's.
+    const own = oneOff ? [due.label.replace(/^due/, 'Due'), due.by && planOf(c.task) ? `due ${formatDate(due.by)}` : ''].filter(Boolean).join(', ') : dayLine(c.task);
+    const dates = hint ? '' : own;
     return {
       c,
       title: c.task.title,

@@ -48,13 +48,13 @@ extension XCUIApplication {
         XCTFail("\(effect) did not appear. On screen:\n\(debugDescription)", file: file, line: line)
     }
     /**
-     * Scrolls the page up until an element is above the tab bar and the + over it. The tree calls one under the bar
-     * hittable, and a tap on it lands on the bar. Each drag is up the right gutter, where no control catches it and a page's
+     * Scrolls the page up until an element is above the tab bar and the + over it, or with `foot`, a popup's body until it's
+     * above that, such as its Save. The tree calls one under the bar hittable, and a tap on it lands on the bar. Each drag is up the right gutter, where no control catches it and a page's
      * swipe back doesn't start, and held still at its end, so the page doesn't coast on.
      */
-    func scrollClearOfTheBar(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+    func scrollClearOfTheBar(_ element: XCUIElement, foot: XCUIElement? = nil, file: StaticString = #filePath, line: UInt = #line) {
         MultiscaleUITests.exists(element, file: file, line: line)
-        let bar = webButton("Capture a task").frame.minY
+        let bar = (foot ?? webButton("Capture a task")).frame.minY
         let gutter = page.coordinate(withNormalizedOffset: CGVector(dx: 0.985, dy: 0.7))
         for _ in 0..<8 where element.frame.maxY > bar {
             gutter.press(forDuration: 0.05, thenDragTo: gutter.withOffset(CGVector(dx: 0, dy: -240)), withVelocity: .slow, thenHoldForDuration: 0.3)

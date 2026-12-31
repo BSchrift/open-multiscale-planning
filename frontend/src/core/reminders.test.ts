@@ -68,6 +68,20 @@ describe('which reminders a block gets', () => {
     expect(end!.actions[0]!.id).toBe(REMINDER_ACTION.stillGoing);
   });
 
+  it('says where to start as a block starts and as it asks whether it has, and not once it has', () => {
+    const line = { start_with: 'The gate end' };
+    const [start, check, end] = remindersToSchedule([{ ...a, ...line }], settings, [], clock);
+    expect(start).toMatchObject({ title: 'Paint the fence', body: 'Start with: The gate end' });
+    expect(check).toMatchObject({ title: 'Have you started?', body: 'Paint the fence\nStart with: The gate end' });
+    expect(end!.body).toBe('Is Paint the fence done?');
+    const begun = remindersToSchedule([{ ...a, ...line, started_at: day('10:00') }], settings, [], fixedClock(day('10:01')), {}, 0, 5);
+    expect(begun.map((r) => r.body).join(' ')).not.toContain('gate');
+    // The heads-up before it says only when.
+    expect(remindersToSchedule([{ ...a, ...line }], settings, [], clock, {}, 0, 5)[0]).toMatchObject({ kind: 'before_start', body: 'Starts at 10am' });
+    // With none, a start says nothing more than the task's name.
+    expect(remindersToSchedule([a], settings, [], clock)[0]).not.toHaveProperty('body');
+  });
+
   it('only Partly needs the app in front, to ask for the time left', () => {
     const end = remindersToSchedule([a], settings, [], clock)[2]!;
     expect(end.actions.filter((x) => x.opens_app).map((x) => x.id)).toEqual([REMINDER_ACTION.partly]);

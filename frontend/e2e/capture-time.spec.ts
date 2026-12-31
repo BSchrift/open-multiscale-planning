@@ -1,5 +1,5 @@
 // Capture's own day and time, at the sizes the proposal's mocks are drawn at: it opens with neither, Add day shows Day,
-// with its Deadline switch, and then Add time Time on Set time, a clash warns and offers Next free time, Save places the
+// with Add deadline beside it, and then Add time Time on Set time, a clash warns and offers Next free time, Save places the
 // block with Undo, Ends at sets the estimate, Time range saves a time range with no block, and a day and time, a
 // deadline or a time range typed in the name is offered. Each field and its Clear button share a line and a height, the
 // Clear buttons one above the other. Then the phone with its keyboard up, with the list of tasks you have, and at the
@@ -238,10 +238,9 @@ test('the day and time line up: each field and its Clear button share a line and
   expect(a.y).toBeGreaterThanOrEqual(d0.y + d0.height);
   await flush(addTime, d0.x, 'Add time flush with Day');
   if (!phone) {
-    // On desktop every control starts at the slider's edge: Day, and the Deadline switch's track, its label with Day's.
-    const track = await box(sheet(page).getByRole('switch', { name: 'Deadline' }).locator('.switchtrack'));
-    for (const [b, what] of [[await box(estimate(page)), 'the slider'], [track, 'the Deadline track']] as const) near(b.x, d0.x, `${what} where Day starts`);
-    near((await box(label('Deadline'))).x, (await box(label('Day'))).x, "Deadline's label under Day's");
+    // On desktop every control starts at the slider's edge: Day, and Add deadline's plus.
+    near((await box(estimate(page))).x, d0.x, 'the slider where Day starts');
+    await flush(sheet(page).getByRole('button', { name: 'Add deadline', exact: true }), d0.x, 'Add deadline flush with Day');
     // And Clear day ends at the estimate's value's edge.
     near(right(cd0), right(await box(sheet(page).locator('.estval'))), "Clear day's end at the value's");
   }
@@ -359,11 +358,13 @@ test('a deadline typed in the name is offered, and taken fills Day with Deadline
   if (phone) await expectTapTarget(offer);
   await shoot(page, info, 'offer-deadline');
   await offer.click();
-  await expect(day(page)).toHaveValue('2026-12-04');
-  await expect(time(page)).toHaveCount(0);
-  const deadline = sheet(page).getByRole('switch', { name: 'Deadline' });
-  await expect(deadline).toHaveAttribute('aria-checked', 'true');
+  const deadline = sheet(page).getByLabel('Deadline', { exact: true });
+  await expect(deadline).toHaveValue('2026-12-04');
+  await expect(day(page)).toHaveCount(0);
   await expect(sheet(page).getByText('Due Fri Dec 4', { exact: true })).toBeVisible();
+  // A date field in focus opens iOS's calendar over the sheet, and the next tap, on Save, only closes that.
+  if (phone) await expect(sheet(page).locator('.capwhen')).toBeFocused();
+  else await expect(deadline).toBeFocused();
   await expect(name(page)).toHaveValue('Renew the car insurance');
   if (phone) await expectTapTarget(deadline);
   await shoot(page, info, 'deadline');
@@ -399,7 +400,7 @@ test('a time range typed in the name is offered with its hours, and taken opens 
   await expect(sheet(page).getByText('Today, after 2pm', { exact: true })).toBeVisible();
 });
 
-test('phone at the largest text: the offers wrap, and the Deadline switch fits, with no sideways scroll', async ({ page }, info) => {
+test('phone at the largest text: the offers wrap, and the Deadline field fits, with no sideways scroll', async ({ page }, info) => {
   test.skip(info.project.name !== 'phone', "the phone's text sizes");
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page, true);
@@ -422,8 +423,8 @@ test('phone at the largest text: the offers wrap, and the Deadline switch fits, 
   await inside(due);
   await shoot(page, info, 'offer-deadline-largest');
   await due.click();
-  const deadline = s.getByRole('switch', { name: 'Deadline' });
-  await expect(deadline).toHaveAttribute('aria-checked', 'true');
+  const deadline = s.getByLabel('Deadline', { exact: true });
+  await expect(deadline).toHaveValue('2026-12-04');
   await inside(deadline);
   await shoot(page, info, 'deadline-largest');
 });

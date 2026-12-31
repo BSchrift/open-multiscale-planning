@@ -84,6 +84,8 @@ export function status(plan: ProjectPlan, ctx: PlanContext): ProjectStatus {
   if (tasks.length === 0 && elapsed >= 7) {
     return { ...base, tone: 'amber', pill: 'No tasks', word: 'Add tasks so this can be scheduled', rank: 2 };
   }
+  // Grey, since it may be waiting on somebody, and with nothing to add beside it.
+  if (tasks.every((t) => t.done_at || t.cancelled_at)) return { ...base, tone: 'grey', pill: 'No open tasks', word: '', rank: 0 };
   if (elapsed > 14 && expected - pct > 15) return { ...base, tone: 'amber', pill: 'Behind', word: pace, rank: 2 };
   return { ...base, tone: 'green', pill: 'On track', word: pace, rank: 1 };
 }

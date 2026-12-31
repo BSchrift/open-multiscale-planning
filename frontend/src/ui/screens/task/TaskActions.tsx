@@ -10,10 +10,10 @@
 import { useContext, useEffect, useRef, useState } from 'react';
 import { addDays, formatTimeOfDay, instantMs, localDate, nowInstant, thisWeek } from '../../../core/dates';
 import { beforeThisWeek } from '../../../core/dayList';
-import { canBeLater, isLater } from '../../../core/later';
+import { canBeLater, canWait, isLater } from '../../../core/later';
 import { laterTask, needsNewTime, taskBlocks } from '../../../core/queries';
 import { queueItems } from '../../../core/queue';
-import { isRepeating } from '../../../core/schedule';
+import { isRepeating, planOf } from '../../../core/schedule';
 import { isOpenTask } from '../../../core/tasks';
 import type { Task } from '../../../core/types';
 import { useLater } from '../../app/laterSetting';
@@ -52,7 +52,8 @@ export function TaskActions(props: { task: Task }) {
   const open = isOpenTask(task);
   const timed = open && task.kind !== 'inbox';
   const phone = layout === 'phone';
-  const laterable = useLater() && open && canBeLater(task);
+  // One due within days would come straight back.
+  const laterable = useLater() && open && canBeLater(task) && canWait(task, localDate(clock.now(), clock.zone()));
   const asLater = useQuery(
     (sql, clock) => (laterable ? laterTask(sql, { id: task.id, this_week: thisWeek(clock), now: nowInstant(clock) }) : Promise.resolve(undefined)),
     [laterable, task.id],
@@ -86,8 +87,9 @@ export function TaskActions(props: { task: Task }) {
     return weekModel(await loadWeek(sql, clock, thisWeek(clock)), clock);
   }, [!!menuAt]).data;
   const item = menuAt && model ? model.itemFor(task) : undefined;
-  // None before its date: dated after this week, it has no time here, as Unscheduled would leave it out.
-  const from = task.schedule?.type === 'once' ? task.schedule.from : null;
+  // None before the day it's planned for: planned after this week, it has no time here, as Unscheduled would leave it
+  // out. Its deadline keeps none away, since it can be done early.
+  const from = planOf(task)?.from;
   const offers = item ? item.offers.filter((o) => !from || o.date >= from) : [];
   // A time as Move… says one: Today or Tomorrow by name, another day by its date, and when it starts.
   const today = localDate(clock.now(), clock.zone());

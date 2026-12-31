@@ -486,6 +486,16 @@ describe('the candidates for a week', () => {
     expect(ids).toEqual(['t5', 't2', 't3', 't4', 't7', 't6']);
   });
 
+  it("keeps a task in its milestone's place when its own deadline is later, and moves it up when it's sooner", () => {
+    const p = reportPlan();
+    const order = (id: string, by: string) =>
+      projectCandidates({ ...p, tasks: p.tasks.map((t) => (t.id === id ? { ...t, schedule: { type: 'once' as const, from: by, to: null }, deadline: true } : t)) }, week(), ctx).map((c) => c.task.id);
+    const plain = projectCandidates(p, week(), ctx).map((c) => c.task.id);
+    expect(order(plain[0]!, '2027-02-10')).toEqual(plain);
+    const last = plain.at(-1)!;
+    expect(order(last, '2026-11-04').indexOf(last)).toBeLessThan(plain.length - 1);
+  });
+
   it('leaves out closed tasks and ones fully placed, but keeps tasks with no estimate pickable', () => {
     const p = reportPlan();
     p.tasks.push(task('none', null, 0, { estimate_min: null }), task('gone', null, 1, { cancelled_at: NOW }));
@@ -531,6 +541,19 @@ describe('the candidates for a week', () => {
       { ...once('used-up', '2026-11-06'), remaining_min: 0 },
     ];
     expect(autoPickedOneOffs(list, '2026-11-02').map((t) => t.id)).toEqual(['in', 'spans', 'no-time']);
+  });
+
+  it("doesn't start one due in the week as picked, but suggests it, a project's task too; planned for a day in it, it's picked", () => {
+    const due = (id: string, by: string, fields: Partial<Task> = {}) => task(id, null, 1, { kind: 'one_off', project_id: null, schedule: { type: 'once', from: by, to: null }, deadline: true, ...fields });
+    const list = [due('due', '2026-11-06'), due('gone', '2026-10-30'), due('later', '2026-11-20'), due('planned', '2026-11-20', { planned_for: { from: '2026-11-04' } })];
+    expect(autoPickedOneOffs(list, '2026-11-02').map((t) => t.id)).toEqual(['planned']);
+    const p = reportPlan();
+    p.tasks = [task('own', null, 2, { schedule: { type: 'once', from: '2026-11-05', to: null }, deadline: true })];
+    expect(suggestions([p], list.slice(0, 3), week({ freeMin: 6000, aims: { report: 0 } }), context())).toEqual({
+      own: { minutes: 120, why: 'Suggested: due Nov 5' },
+      due: { minutes: 60, why: 'Suggested: due Nov 6' },
+      gone: { minutes: 60, why: 'Suggested: due Oct 30' },
+    });
   });
 
   it('starts a project task or an Inbox item given a day in the week as picked too', () => {
@@ -1132,13 +1155,19 @@ describe('a project task dated after its deadline', () => {
   const dated = (milestone_id: string | null, from: string, to: string | null = null) => task('d', milestone_id, 1, { schedule: { type: 'once', from, to } });
 
   it("is late after its milestone's date", () => {
-    expect(dueAfter(plan, dated('m2', '2026-11-12'), ctx)).toEqual({ milestone: plan.milestones[1], due: '2026-11-09' });
+    expect(dueAfter(plan, dated('m2', '2026-11-12'), ctx)).toEqual({ milestone: plan.milestones[1], due: '2026-11-09', planned: true });
     expect(dueAfter(plan, dated('m2', '2026-11-09'), ctx)).toBeNull();
   });
 
   it("is late after the project's end with no milestone, going by a range's last day", () => {
-    expect(dueAfter(plan, dated(null, '2026-12-10', '2026-12-20'), ctx)).toEqual({ milestone: null, due: '2026-12-15' });
+    expect(dueAfter(plan, dated(null, '2026-12-10', '2026-12-20'), ctx)).toEqual({ milestone: null, due: '2026-12-15', planned: true });
     expect(dueAfter(plan, dated(null, '2026-12-10', '2026-12-15'), ctx)).toBeNull();
+  });
+
+  it('goes by the day it is planned for, and with none, by its deadline', () => {
+    const due = (planned_for: Task['planned_for']) => task('d', 'm2', 1, { schedule: { type: 'once', from: '2026-11-12', to: null }, deadline: true, planned_for });
+    expect(dueAfter(plan, due({ from: '2026-11-05' }), ctx)).toBeNull();
+    expect(dueAfter(plan, due(null), ctx)).toMatchObject({ due: '2026-11-09', planned: false });
   });
 
   it('has nothing to miss with no date, or with a repeat', () => {

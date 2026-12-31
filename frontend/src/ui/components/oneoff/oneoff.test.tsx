@@ -266,10 +266,21 @@ describe('OneOffDateForm', () => {
     await inApp(<OneOffDateForm task={t} commit={commit} onClose={onClose} />);
     expect(screen.getByRole('form', { name: 'Dates for Tidy the shed' })).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Set date' }));
-    expect(commit).toHaveBeenLastCalledWith('2026-11-03', null);
+    expect(commit).toHaveBeenLastCalledWith(expect.objectContaining({ schedule: { type: 'once', from: '2026-11-03', to: null }, next_due: '2026-11-03', deadline: null }));
     expect(onClose).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole('button', { name: 'Set date' }));
     expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it('Clear deadline empties it and goes on to Set date, never to a date field, which opens a calendar on a phone', async () => {
+    const both = { ...t, schedule: { type: 'once' as const, from: '2026-11-20' }, next_due: '2026-11-20', deadline: true, planned_for: { from: '2026-11-03' } };
+    const commit = vi.fn().mockResolvedValue(true);
+    await inApp(<OneOffDateForm task={both} commit={commit} onClose={() => undefined} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Clear deadline' }));
+    expect(screen.getByLabelText('Deadline')).toHaveValue('');
+    expect(screen.getByRole('button', { name: 'Set date' })).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    expect(commit).toHaveBeenCalledWith(expect.objectContaining({ schedule: { type: 'once', from: '2026-11-03', to: null }, deadline: null, planned_for: null }));
   });
 
   it('refuses a missing or backwards date, and clears one', async () => {
@@ -285,6 +296,6 @@ describe('OneOffDateForm', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('The end date is before the start date.');
     expect(commit).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole('button', { name: 'Clear date' }));
-    expect(commit).toHaveBeenCalledWith(null, null);
+    expect(commit).toHaveBeenCalledWith(expect.objectContaining({ next_due: null }));
   });
 });

@@ -488,6 +488,43 @@ func TestLinkOffersLimits(t *testing.T) {
 	}
 }
 
+// A task's line on where to start next time: none, or text of at most MaxStartWithChars code points. The apps cut theirs
+// shorter, so a later app can allow more without a server release. Released apps never send it.
+func TestStartWithLimit(t *testing.T) {
+	line := func(recordType, value string) error {
+		_, err := ParseRequest([]byte(change(recordType, "a", field("start_with", value, goodClock))), testNow)
+		return err
+	}
+	text := func(s string) string { return fmt.Sprintf("%q", s) }
+	for name, value := range map[string]string{
+		"at the limit":       text(strings.Repeat("x", MaxStartWithChars)),
+		"emoji at the limit": text(strings.Repeat("🌲", MaxStartWithChars)),
+		"cleared":            `null`,
+		"empty":              `""`,
+	} {
+		if err := line("task", value); err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	for name, c := range map[string]struct{ value, code string }{
+		"one over":       {text(strings.Repeat("x", MaxStartWithChars+1)), "start_with_too_long"},
+		"one emoji over": {text(strings.Repeat("🌲", MaxStartWithChars+1)), "start_with_too_long"},
+		"a number":       {`1`, "invalid_value"},
+		"a list":         {`["x"]`, "invalid_value"},
+	} {
+		var rejection *Rejection
+		if err := line("task", c.value); !errors.As(err, &rejection) || rejection.Code != c.code || rejection.Status != 400 {
+			t.Errorf("%s: got %v, want %s", name, err, c.code)
+		}
+	}
+	// Only tasks have one, so the name means nothing on other types yet.
+	for _, recordType := range []string{"memo", "practice", "a_type_no_app_has_yet"} {
+		if err := line(recordType, `1`); err != nil {
+			t.Errorf("start_with on a %s: %v", recordType, err)
+		}
+	}
+}
+
 // A task's deadline and time range: a deadline is true, false or none, and each end of a range none or a whole number of
 // minutes after midnight, up to the day's end. The apps write a range's ends together and the start first, which a merge
 // of two devices' writes needn't keep, so their order isn't checked. Released apps never send them.
@@ -532,6 +569,40 @@ func TestDeadlineAndTimeRangeLimits(t *testing.T) {
 			if err := send(recordType, name, `"x"`); err != nil {
 				t.Errorf("%s on a %s: %v", name, recordType, err)
 			}
+		}
+	}
+}
+
+// When a task with a deadline is planned for: none, or a real day, with a run's last day, a set time or a time range.
+// Released apps never send it.
+func TestPlannedForLimits(t *testing.T) {
+	send := func(recordType, value string) error {
+		_, err := ParseRequest([]byte(change(recordType, "a", field("planned_for", value, goodClock))), testNow)
+		return err
+	}
+	for _, value := range []string{
+		"null", `{"from":"2026-12-09"}`, `{"from":"2026-12-09","to":"2026-12-11"}`, `{"from":"2026-12-09","time":540}`,
+		`{"from":"2026-12-09","between_from":900,"between_to":1020}`, `{"from":"2026-12-09","to":null,"time":null,"between_to":1440}`,
+	} {
+		if err := send("task", value); err != nil {
+			t.Errorf("%s: %v", value, err)
+		}
+	}
+	for name, value := range map[string]string{
+		"a day alone": `"2026-12-09"`, "no day": `{}`, "no such day": `{"from":"2026-02-30"}`, "a day as a number": `{"from":20261209}`,
+		"a time of day": `{"from":"2026-12-09T10:00:00Z"}`, "no such last day": `{"from":"2026-12-09","to":"2026-12-32"}`,
+		"past the day's end": `{"from":"2026-12-09","time":1441}`, "a time as text": `{"from":"2026-12-09","between_from":"15:00"}`,
+		"a list": `[{"from":"2026-12-09"}]`, "true": "true",
+	} {
+		var rejection *Rejection
+		if err := send("task", value); !errors.As(err, &rejection) || rejection.Code != "invalid_planned_for" || rejection.Status != 400 {
+			t.Errorf("%s: got %v, want invalid_planned_for", name, err)
+		}
+	}
+	// Only tasks have it, so the name means nothing on other types yet.
+	for _, recordType := range []string{"memo", "project", "a_type_no_app_has_yet"} {
+		if err := send(recordType, `"x"`); err != nil {
+			t.Errorf("planned_for on a %s: %v", recordType, err)
 		}
 	}
 }
@@ -623,8 +694,8 @@ func TestKeptFreeDaysLimits(t *testing.T) {
 var refusalCodes = map[string]bool{
 	"invalid_json": true, "invalid_snapshot": true, "invalid_cursor": true, "too_many_changes": true, "unknown_type": true,
 	"invalid_id": true, "invalid_field": true, "invalid_clock": true, "clock_ahead": true, "invalid_value": true,
-	"notes_too_long": true, "memo_too_long": true, "invalid_tags": true, "invalid_tag_colours": true,
-	"invalid_link_offers": true, "invalid_deadline": true, "invalid_between": true, "invalid_later": true,
+	"notes_too_long": true, "memo_too_long": true, "start_with_too_long": true, "invalid_tags": true, "invalid_tag_colours": true,
+	"invalid_link_offers": true, "invalid_deadline": true, "invalid_between": true, "invalid_planned_for": true, "invalid_later": true,
 	"invalid_kept_free_days": true, "record_too_large": true,
 }
 
@@ -637,7 +708,7 @@ func FuzzParseRequest(f *testing.F) {
 	}
 	for _, body := range []string{
 		`{"cursor":412,"changes":[{"type":"task","id":"018f-abc","fields":{"title":{"v":"Write the report","c":"` + goodClock + `"},"estimate_min":{"v":30,"c":"` + goodClock + `"},"done_at":{"v":null,"c":"` + goodClock + `"}}}]}`,
-		`{"changes":[{"type":"task","id":"t","fields":{"notes":{"v":"\u202e 🌲\u0000\u2028","c":"` + goodClock + `"},"tags":{"v":["a","b"],"c":"` + goodClock + `"},"link_offers_answered":{"v":["x!"],"c":"` + goodClock + `"},"deadline":{"v":true,"c":"` + goodClock + `"},"between_from":{"v":0,"c":"` + goodClock + `"},"between_to":{"v":1440,"c":"` + goodClock + `"}}}]}`,
+		`{"changes":[{"type":"task","id":"t","fields":{"notes":{"v":"\u202e 🌲\u0000\u2028","c":"` + goodClock + `"},"tags":{"v":["a","b"],"c":"` + goodClock + `"},"link_offers_answered":{"v":["x!"],"c":"` + goodClock + `"},"start_with":{"v":"The gate end","c":"` + goodClock + `"},"deadline":{"v":true,"c":"` + goodClock + `"},"between_from":{"v":0,"c":"` + goodClock + `"},"between_to":{"v":1440,"c":"` + goodClock + `"}}}]}`,
 		`{"changes":[{"type":"memo","id":"m","fields":{"title":{"v":"T","c":"` + goodClock + `"},"body":{"v":"B","c":"` + goodClock + `"},"tags":{"v":[],"c":"` + goodClock + `"}}}]}`,
 		`{"changes":[{"type":"settings","id":"s","fields":{"tag_colours":{"v":{"work":"blue","__proto__":"red"},"c":"` + goodClock + `"}}}]}`,
 		`{"changes":[{"type":"week_plan","id":"week:2026-11-16","fields":{"kept_free_days":{"v":["2026-11-17","2026-11-18"],"c":"` + goodClock + `"}}}]}`,

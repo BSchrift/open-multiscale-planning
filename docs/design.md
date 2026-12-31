@@ -258,7 +258,7 @@ word. Answer badges are round, in ink rather than the kind's colour: 16px on Tod
 
 | State | Looks like |
 | --- | --- |
-| Planned | The kind's tint, with its edge on the leading side: solid for a project, double for a practice, dotted for a one off. |
+| Planned | The kind's tint, with its edge on the leading side: solid for a project, double for a practice, dotted for a one off. So wherever a kind is told by its edge, as in planning's Schedule list and Analytics. |
 | In progress | A 2px ink frame, a live dot and the word Now, on every kind. Never the project blue. |
 | Done | The fill drops to the card with a hairline, the title is struck through, and a filled tick badge. |
 | Partly | Half filled with the kind's tint, showing how much got done, a half-circle badge and the word Partly. |
@@ -376,7 +376,7 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   around it, its choices sharing the width. What the views share stays put as one changes to the other: on phone, By day
   and All on Done have the title, the views, the day or the search, then the tags, each at one height.
 - **A task's day and time** (`TimeFields`, with `.whenfield`, `.whenline` and `.whenadd` in `shell.css`): one section in
-  Capture, the task popup and One offs' add form. Day, then Add time or Time, then Deadline. Each label sits above its
+  Capture, the task popup and One offs' add form. Day, then Add time or Time, then Add deadline or Deadline. Each label sits above its
   fields, or in desktop's Capture in the column Time estimate's label is in, every control starting at one edge. A field
   and its Clear button share a line and a height, the button at the line's end, so Clear day sits over Clear time; at
   the larger text sizes each field takes the whole width and the Clear button a line of its own at the end, Day's and
@@ -386,8 +386,18 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   "to". Ends at is never kept: it's the start and the Time estimate together, and typing an end sets the estimate. Its
   label says the length too, "Ends at · 1h", since the estimate's slider may be off screen; an Ends at emptied goes back
   to Add end time, the estimate as it was. Add tag lines up with them, its plus as big and growing with the text alike.
-  Capture shows no Deadline with a time, since its start places a block; the popup and the form keep it with a set
-  time, which places itself only when that time is free. Capture's Add day stays a link in its foot, beside Add details.
+  On a phone only the press that asks for a date, such as Add day, puts focus on its field: iOS opens its calendar over
+  the sheet for one, and the next tap only closes that. One filled in from the words typed leaves focus on the line that
+  says it, or on Add time with none. Capture's Add day and Add deadline stay links in its foot, beside Add details; at the larger text sizes, while the
+  list of tasks you have shows, Add deadline is in the details, as Time estimate is.
+- **A task's deadline** (`DeadlineField`, `AddDeadline`): the day it must be done by, a date of its own with its own
+  Clear button, apart from the day it's planned for. Either can be there without the other, and with any time. A deadline
+  never plans a task, hides it or stops it being planned: only a planned day counts as planned time, and giving, moving or
+  taking off a day leaves the deadline where it is. Its words follow the plan's, "Nov 4, due Nov 13", and start a line
+  with a capital, "Due Nov 13"; on a day's list and in its menus a deadline in the next six days is its weekday, "Due
+  Fri". A day after the deadline is allowed, and warned of in amber (`LateWarning`), "Planned after its deadline (Nov
+  13)", as it's chosen and on the lists it's in; Week's chip shows the icon. A repeat has a switch instead, since its days are its
+  schedule's. In code, `planOf` and `deadlineOf` read the two and `whenSet` writes them (`core/schedule.ts`).
 - **`DeleteQuestion`**: what every delete asks first, `<DeleteQuestion what="Buy milk" onYes={remove} onCancel={close}>Its
   block comes off the calendar.</DeleteQuestion>`: Delete Buy milk? as its heading, what goes with it where anything does,
   then Cancel, which has focus, so Enter cancels as Esc does, and Yes, delete, filled red. It takes the place of the
@@ -447,20 +457,27 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   `hereCounts`, and say an empty result with `nothingTagged("the Inbox", filter)`.
 - **The plain day row** (`DayRow`, in `components/day`): a task on a day's list with no time, plain: its kind's edge (solid for a project, dotted for a one off, dashed for an Inbox item), the check circle, the name,
   and a short meta line (an estimate, From Mon, Due Fri, a time range's hours by the clock, or the red Overdue pill with
-  the warning icon). No tint, since a tint is for what holds time. Ticked, it keeps Done's look for a moment and fades.
+  the warning icon). One on the list only because it's due, in its last three days, isn't planned for that day: its time
+  isn't in the list's count, and it ends in Add day. No tint, since a tint is for what holds time. Ticked, it keeps Done's look for a moment and fades.
   On Week's band it's a chip (`DayChip`): one line above its day, or across a run's days, with the edge, a 24px circle
   and the name, and Due on a deadline's day. Gone by, it takes a dashed outline as a missed block does. A band shows
   three rows at most, the third "N more", which opens the day's whole list.
   A row can hold a control at its end (`actions.end`), in a column of its own so the meta before it lines up, and under
   the name at the accessibility text sizes. Review's Unscheduled is these rows, for work with no time.
+- **Where to start** (`StartLine` and `StartWithField`, in `components/blocks`): the person's own line, "Start with: " and
+  their words in Meta and `--ink`, under a block's name until its Start is pressed, whole however many lines it takes. The
+  field, Next time, start with, is under How much is left? and in the task's popup: one line that grows with its words, with
+  no line breaks in it. Enter saves on a computer; on phone Return only puts the keyboard away, since the time left may not
+  have been looked at. With no line there's nothing in its place, and nothing says one is missing.
 - **A row's day** (`GiveDay`, in `components/day`): the one control at a row's end, a calendar icon beside Add day, or
   beside the day the task has, such as Thu or Today, as a quiet button: outlined there means a press does it, and quiet
   that it opens a choice. It opens the week as a one-row calendar, a popover on desktop and a sheet on phone: each day's
-  letter over its date, today ringed, the chosen day filled, days gone by dimmed. Pressing a day, or an arrow key, only
+  letter over its date, today ringed, the chosen day filled, days gone by dimmed. A task with a deadline says it under
+  the week, Due Fri, or warns of a day after it. Pressing a day, or an arrow key, only
   chooses it. The filled button under it gives it and names it, Add to today or Move to Friday, and Enter on the day does
   the same. It opens on the task's own day, else the day the list is for, else today, so the day shown takes two presses.
   On its own day the button is out of use and says only Move. Under it are the quiet ones: Choose a time in a list that
-  offers times, Remove from Friday, which takes that day off, and Remove from this week, for a task added to the week. One
+  offers times, which opens the day shown there, Remove from Friday, which takes that day off, and Remove from this week, for a task added to the week. One
   with a block still to come there asks what to do with the block (`useTakeOut`), as Pick tasks does. All have Undo. The
   calendar is `WeekCalendar`, which Pick's time popover draws too, where it waits for Save. Neither is on the reference
   page, since they read the task; their component tests hold them.
@@ -577,19 +594,20 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   says exactly what it does acts at once, with Undo; one that ends in … opens the popup with the change filled in.
 - **Plan's cards** (`screens/plan/cards`): one for the current plan, a button over the whole card that opens it in full,
   and one a goal, its name a button that opens the goal in full, with its open projects by name under it, each a button to
-  its page, then its practices, each a button to its popup with its verdict at the line's end. A project's row is the project mark, its name and, at the line's end, its state's pill where something's wrong
-  or it's paused, or the day it starts; one that's on track says so to a screen reader alone. Late ones come first, then
+  its page, then its practices, each a button to its popup with its verdict at the line's end. A project's row is the project mark, its name and, at the line's end, its state's pill where something's wrong,
+  it has no open tasks or it's paused, or the day it starts; one that's on track says so to a screen reader alone. Late ones come first, then
   by their end, then the ones after the stretch by their start. What holds a goal with nothing in the stretch, such as Not
   now, is one quiet line under its name. On phone a goal takes the width and a row is 44px; on desktop
   the cards are 320px or wider, as many across as fit, each as tall as its list. At the accessibility text sizes the mark
   and the chevrons go, and a row's state is under its name. The current plan's **`NamedBars`** are a project a row in the order they start, its name in Meta from where its bar starts and on past the end, since nothing
   else is on its row. One that would pass the card's edge goes before its bar, or slides back until it's whole; only one
   wider than the card is cut, and then Full names, a toggle kept on the device, opens the cut ones in place. A bar with
-  its name is a button too, over the card's, that opens its project; the slim ones are the card's. On phone each is 24px
+  its name is a button too, over the card's, that opens its project; the slim ones are the card's. Each is 24px
   tall, the least a target may be, since 44 would make a card of ten projects taller than the screen. A bar is
   12% of its state's colour, 26% as far as its work is done, inside an outline that's 3:1 with the card. What's going on
   as it should has no sign: late has the warning triangle, behind the clock, no tasks a dashed outline and paused two
-  small bars, each beside a count in words, so colour never says it alone. Past 18 projects only what needs a look keeps
+  small bars, each beside a count in words, so colour never says it alone. One with no open tasks may be waiting on
+  somebody, so it has no sign, a grey pill and a quiet count, and is among what needs a look. Past 18 projects only what needs a look keeps
   its name, and the rest are slim bars under how many they are. At the accessibility text sizes every bar is slim and
   what's wrong is named under them. Not on the reference page, since where names go needs a plan: `e2e/plan-cards.spec.ts`
   measures them, their contrast and what they open.

@@ -258,7 +258,7 @@ export default function OneOffsScreen({ layout }: ScreenProps) {
 function backFirst(rows: Row[], first: (r: Row) => boolean): Row[] {
   const moved = rows.filter(first).sort((a, b) => (b.task.later_until ?? '').localeCompare(a.task.later_until ?? ''));
   const rest = rows.filter((r) => !first(r));
-  const at = rest.findIndex((r) => !r.task.next_due && !(r.task.schedule?.type === 'once' && r.task.schedule.from));
+  const at = rest.findIndex((r) => !r.task.next_due);
   rest.splice(at < 0 ? rest.length : at, 0, ...moved);
   return rest;
 }

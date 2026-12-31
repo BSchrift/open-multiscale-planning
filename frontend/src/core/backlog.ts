@@ -84,7 +84,7 @@ export async function fileToBacklog(w: Writer, goalId: string, taskIds: readonly
     (id, i): RecordWrite => ({
       type: 'task',
       id,
-      fields: { kind: 'project', project_id, milestone_id: null, moved_from: null, schedule: null, next_due: null, ...arrival(clock, i), ...extra },
+      fields: { kind: 'project', project_id, milestone_id: null, moved_from: null, schedule: null, next_due: null, planned_for: null, ...arrival(clock, i), ...extra },
     }),
   );
   return applyPlanChange(w, { writes });

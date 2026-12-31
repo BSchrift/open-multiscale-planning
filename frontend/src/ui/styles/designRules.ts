@@ -37,6 +37,8 @@ function ruleFor(prop: string, value: string): string | null {
   const v = value.replace(/!important/, '').trim();
   // A url() holds an image, such as the select's chevron, whose colours aren't the page's.
   if (!/^--/.test(prop) && COLOUR.test(v.replace(/url\([^)]*\)/g, ''))) return 'colour';
+  // A solid edge is a project's: a one off's is dotted and a practice's double (docs/design.md, Blocks).
+  if (/^border-(left|inline-start)$/.test(prop) && /\bsolid\b/.test(v) && /var\(--(oneoff|practice)\)/.test(v)) return 'edge';
   // A size between two styles that follows the window, such as the clock's, is still made of the styles.
   if (prop === 'font-size') return /^(var\(--fs-[\w-]+\)|inherit|1em|100%)$/.test(v) || /^clamp\(var\(--fs-[\w-]+\), [\d.]+vw, var\(--fs-[\w-]+\)\)$/.test(v) ? null : 'type';
   if (prop === 'font-weight') return /^(var\(--fw-[\w-]+\)|inherit)$/.test(v) ? null : 'type';

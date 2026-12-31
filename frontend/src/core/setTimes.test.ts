@@ -25,6 +25,7 @@ import {
   whySaid,
 } from './setTimes';
 import type { SetTimeWhy } from './setTimes';
+import { setOnceDates, whenSet } from './schedule';
 import { keepDaysFree } from './shiftDays';
 import { practicesLeft, slotContext } from './slots';
 import { runSync } from './sync';
@@ -471,6 +472,20 @@ describe('one offs at a time of day', () => {
   const blocks = async (t: Awaited<ReturnType<typeof setup>>, task = 'pass') =>
     (await listRecords(t.db, 'time_block')).filter((b) => b.task_id === task && !b.cancelled).map((b) => [b.id, b.start, b.end]);
 
+  it('lands on the day it is planned for, not its deadline, whose day an app from before the two were apart has', async () => {
+    const due = { schedule: { type: 'once' as const, from: '2026-12-04' }, next_due: '2026-12-04', deadline: true };
+    const t = await setup(FRI, passport({ ...due, time: null, planned_for: { from: '2026-12-02', time: 9 * 60 } }));
+    await t.place();
+    expect((await blocks(t)).map((b) => b[0])).toEqual(['due:pass:2026-12-02']);
+    // With no day it's planned for there's nothing to land, and one from before lands at its time on its day, as it did.
+    const none = await setup(FRI, passport({ ...due, time: null }));
+    await none.place();
+    expect(await blocks(none)).toEqual([]);
+    const old = await setup(FRI, passport(due));
+    await old.place();
+    expect((await blocks(old)).map((b) => b[0])).toEqual(['due:pass:2026-12-04']);
+  });
+
   it('lands at its time on its one date, under the day id, with the lowest clocks', async () => {
     const t = await setup(FRI, passport());
     const done = await t.place();
@@ -552,6 +567,22 @@ describe('a one off whose time or date changes', () => {
     expect(done.said).toBe('Placed Renew passport at its set time, Thu 9am.');
     expect((await block(t))?.cancelled).toBe(true);
     expect(await block(t, 'due:pass:2026-12-03')).toMatchObject({ start: at('2026-12-03', '09:00') });
+  });
+
+  it('follows its planned time beside a deadline, on the same day and to a new one, and stays put when its time is cleared', async () => {
+    const plan = (from: string, time: number | null) => whenSet({ schedule: { type: 'once', from: '2026-12-18' }, deadline: true, planned_for: null }, { from, to: null, time, between: null }, '2026-12-18');
+    const due = async (w: Writer) => {
+      await passport(w);
+      await w.set('task', 'pass', { ...setOnceDates('2026-12-18', null), deadline: true, time: null, ...plan('2026-12-02', 9 * 60) });
+    };
+    const t = await setup(FRI, due);
+    await t.place();
+    expect((await change(t, plan('2026-12-02', 10 * 60))).said).toBe('Moved Renew passport to Wed 10am.');
+    expect(await block(t)).toMatchObject({ start: at('2026-12-02', '10:00') });
+    expect((await change(t, plan('2026-12-03', 10 * 60))).said).toBe('Placed Renew passport at its set time, Thu 10am.');
+    expect((await block(t))?.cancelled).toBe(true);
+    await change(t, plan('2026-12-03', null));
+    expect((await block(t, 'due:pass:2026-12-03'))?.cancelled).toBeFalsy();
   });
 
   it('waits when the new time is taken, and stays put when its time is cleared', async () => {

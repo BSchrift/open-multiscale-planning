@@ -11,7 +11,7 @@ import { Button } from '../../../components/ds/Button';
 import { Icon } from '../../../components/ds/Icon';
 import type { StretchRow } from '../model';
 import { Months, textWidth, useBox } from './Bars';
-import { fine, lookOf, spanOf, todayAt, wrong } from './model';
+import { fine, lookOf, spanOf, todayAt, wordClass, wrong } from './model';
 import type { Look } from './model';
 
 /** One small sign for each thing that isn't simply going on: in a row before its name, and in the counts as their key. */
@@ -25,8 +25,11 @@ function Sign({ look }: { look: Look }) {
       </svg>
     );
   }
-  return look ? <i className="pcsign is-paused" /> : null;
+  return signed(look) ? <i className="pcsign is-paused" /> : null;
 }
+
+/** Whether a name has a sign before it. No tasks has only its outline, and none open nothing. */
+const signed = (look: Look) => !!look && look !== 'is-empty' && look !== 'is-idle';
 
 /** What a name has before it in its bar, between it and a bar it's before, and what a sign takes before it. */
 const PAD = 6;
@@ -58,7 +61,7 @@ function placeNames(rows: readonly StretchRow[], st: Stretch, width: number, fon
     const s = spanOf(row, st);
     const [left, right] = [(s.left / 100) * width, ((s.left + s.width) / 100) * width];
     const look = lookOf(row);
-    const needs = Math.ceil(textWidth(row.plan.project.title, font)) + 2 + (look === 'is-empty' || !look ? 0 : SIGN);
+    const needs = Math.ceil(textWidth(row.plan.project.title, font)) + 2 + (signed(look) ? SIGN : 0);
     const before = left - BESIDE - needs;
     const at = left + PAD + needs <= width ? left + PAD : before >= 0 ? before : Math.max(0, width - needs);
     const room = Math.min(needs, width);
@@ -121,7 +124,7 @@ export function NamedBars(props: { rows: readonly StretchRow[]; st: Stretch; on:
   };
   const name = (n: Named) => {
     const { project } = n.row.plan;
-    const cls = ['pcqname', n.look && n.look !== 'is-empty' && 'signed', n.cut && (whole ? 'whole' : 'cut')].filter(Boolean).join(' ');
+    const cls = ['pcqname', signed(n.look) && 'signed', n.cut && (whole ? 'whole' : 'cut')].filter(Boolean).join(' ');
     const look = {
       className: cls,
       style: { marginLeft: n.at, width: n.room },
@@ -178,7 +181,7 @@ export function NamedBars(props: { rows: readonly StretchRow[]; st: Stretch; on:
       <div className="pcqfoot">
         <span className="pccounts small" aria-hidden="true">
           {wrong(rows).map(({ look, text }) => (
-            <span key={look} className={look === 'is-late' ? 'latetext' : 'pcwarn'}>
+            <span key={look} className={wordClass(look)}>
               <Sign look={look} />
               {text}
             </span>

@@ -4,12 +4,13 @@ import { useRef, useState } from 'react';
 import type { MouseEvent, ReactNode } from 'react';
 import { applyPlanChange } from '../../../core/plan';
 import type { PlanChange } from '../../../core/plan';
-import { isRepeating, rowLine } from '../../../core/schedule';
+import { isRepeating, pastDeadline, rowLine } from '../../../core/schedule';
 import type { OneOffRow as Row } from '../../../core/schedule';
 import { tickOneOff, untickOneOff } from '../../../core/tasks';
 import { recorded } from '../../../core/undo';
 import { useShowCompleted } from '../../app/showCompleted';
 import { useApp, useMutation } from '../../app/store';
+import { LateWarning, plannedLateText } from '../LateWarning';
 import { useTickAway } from '../ShowCompleted';
 import { useOpenTask } from '../task/TaskName';
 import { TaskRow } from '../TaskRow';
@@ -68,6 +69,7 @@ export function OneOffRow(props: {
 }) {
   const { row } = props;
   const openTask = useOpenTask();
+  const late = row.checked ? null : pastDeadline(row.task);
   return (
     <TaskRow
       title={row.task.title}
@@ -81,6 +83,7 @@ export function OneOffRow(props: {
       onToggle={(_, box) => props.onToggle(row, box)}
       onContextMenu={props.onContextMenu}
     >
+      {late && <LateWarning text={plannedLateText(late)} />}
       {props.under}
     </TaskRow>
   );

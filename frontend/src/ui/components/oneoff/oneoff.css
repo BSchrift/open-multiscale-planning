@@ -45,3 +45,11 @@
 [data-layout='desktop'] .oodatefield {
   width: auto;
 }
+
+/* What's beside a date is level with its field, under the label. */
+.oodate > .row.small > div {
+  display: flex;
+  align-items: center;
+  align-self: flex-end;
+  min-height: var(--tap);
+}

@@ -82,10 +82,11 @@ export function weekNumbers(input: {
   // Planning is busy time, already counted with the events.
   for (const s of spansAhead(ctx.placed, ctx)) if (s.kind !== 'planning') add(spanKind(s), s.end - s.start, s.date);
 
-  // Each task on a day's list from today on, counted on the first such day it's on.
+  // Each task planned for a day from today on, counted on the first such day it's on. One there only because it's due
+  // isn't planned for that day.
   const dayOf = new Map<string, LocalDate>();
   for (const date of dates.filter((d) => d >= ctx.earliest.date)) {
-    for (const r of bandRows(input.tasks, input.held ?? input.blocks, date, clock)) if (!dayOf.has(r.task.id)) dayOf.set(r.task.id, date);
+    for (const r of bandRows(input.tasks, input.held ?? input.blocks, date, clock)) if (!r.unplanned && !dayOf.has(r.task.id)) dayOf.set(r.task.id, date);
   }
   const taskOf = new Map(input.tasks.map((t) => [t.id, t]));
   const blockTask = new Map(input.blocks.map((b) => [b.id, b.task_id]));

@@ -155,6 +155,22 @@ describe('Later in Process, desktop', () => {
     });
   });
 
+  it('keeps a deadline the item came with, taking off only its day, and is not offered once it is due within three days', async () => {
+    laterOn();
+    const due = { schedule: { type: 'once' as const, from: '2026-11-30', to: null }, next_due: '2026-11-30', deadline: true };
+    const t = await open('desktop', async (w) => {
+      await w.set('task', 'i1', { ...due, planned_for: { from: '2026-11-05' } });
+      await w.set('task', 'i2', { schedule: { type: 'once', from: '2026-11-04', to: null }, next_due: '2026-11-04', deadline: true });
+    });
+    await first();
+    await userEvent.click(btn('Later'));
+    expect(within(choices()).getByRole('button', { name: 'No date' })).toHaveAccessibleDescription('Its date, Nov 5, comes off.');
+    await userEvent.click(within(choices()).getByRole('button', { name: 'No date' }));
+    await screen.findByRole('heading', { name: 'Book a haircut', level: 1 });
+    expect(await getRecord(t.db, 'task', 'i1')).toMatchObject({ kind: 'one_off', ...due, planned_for: null, later_on: '2026-11-02', later_until: '2026-11-27' });
+    expect(within(card()).queryByRole('button', { name: 'Later' })).toBeNull();
+  });
+
   it('takes off a date the item came with, as it says, and is not offered with a project chosen', async () => {
     laterOn();
     const t = await open('desktop', (w) =>

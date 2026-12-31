@@ -8,7 +8,7 @@ import type { PlanChange } from './plan';
 import type { BlockRow, QueueRow } from './queries';
 import { getRecord, idMs, outcomeId } from './records';
 import type { Writer } from './records';
-import { isRepeating } from './schedule';
+import { deadlineOf, isRepeating, planOf } from './schedule';
 import { closeTask } from './tasks';
 import { ONE_OFFS_BUCKET } from './types';
 import type {
@@ -78,8 +78,8 @@ export const askedInPlanning = (item: QueueItem, clock: Clock) => localDate(item
 
 /**
  * Drop on work that didn't get done. A repeating one off drops just this missed time: the task, its
- * schedule and the answer stay, so analytics still counts the miss, and a Partly answer's time left goes with it so the
- * next occurrence is its estimate. Other work is dropped, staying in history, as Drop in planning does. Returns the
+ * schedule and the answer stay, so analytics still counts the miss, and a Partly answer's time left and where to start
+ * next go with it, so the next occurrence is its estimate. Other work is dropped, staying in history, as Drop in planning does. Returns the
  * exact reverse, for Undo.
  */
 export async function dropWork(w: Writer, item: QueueItem, clock: Clock): Promise<PlanChange> {
@@ -88,7 +88,7 @@ export async function dropWork(w: Writer, item: QueueItem, clock: Clock): Promis
   return applyPlanChange(w, {
     writes: [
       { type: 'block_outcome', id: outcomeId(item.block_id), fields: { dropped_at: nowInstant(clock) } },
-      ...(item.result === 'partly' ? [{ type: 'task' as const, id: item.id, fields: { remaining_min: null } }] : []),
+      ...(item.result === 'partly' ? [{ type: 'task' as const, id: item.id, fields: { remaining_min: null, ...(task.start_with ? { start_with: null } : {}) } }] : []),
     ],
   });
 }
@@ -283,14 +283,15 @@ export function welcomeOptions(tasks: readonly Task[], milestones: readonly Mile
   const running = new Set(projects.filter((p) => p.state === 'active' && !p.deleted_at && p.start <= date).map((p) => p.id));
   const dueOf = new Map(milestones.filter((m) => !m.met_at && !m.dropped_at && !m.deleted_at).map((m) => [m.id, m.due]));
 
-  const once = (t: Task) => (t.schedule?.type === 'once' ? t.schedule : null);
-  const dateOf = (t: Task) => (t.kind === 'project' ? dueOf.get(t.milestone_id ?? '') : t.next_due ?? once(t)?.to ?? once(t)?.from) ?? '9999';
+  // A repeat's next date, or one an older app gave with no schedule.
+  const next = (t: Task) => (t.schedule?.type === 'once' ? null : t.next_due);
+  const dateOf = (t: Task) => (t.kind === 'project' ? dueOf.get(t.milestone_id ?? '') : next(t) ?? deadlineOf(t) ?? planOf(t)?.from) ?? '9999';
 
   const open = tasks.filter((t) => {
     if (t.done_at || t.cancelled_at || t.deleted_at) return false;
     if (t.kind === 'project') return running.has(t.project_id ?? '');
-    const opens = t.next_due ?? once(t)?.from;
-    // A one off that opens later, or a repeat not due yet, isn't for today.
+    const opens = next(t) ?? planOf(t)?.from;
+    // A one off planned for later, or a repeat not due yet, isn't for today. One due later can be done early.
     return t.kind === 'one_off' && !(t.schedule && opens && opens > date);
   });
 

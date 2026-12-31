@@ -54,6 +54,8 @@ export interface WeekProps {
    * included; or planning's task, from Choose another time.
    */
   place: string | null;
+  /** The day chosen for it, where its block waits. */
+  placeDay?: LocalDate | undefined;
   /** Planning to place, while it's being placed. */
   planning: PlacingPlanning | null;
   /** A block of this week's to move by hand, from Choose a time on Today's desktop. */
@@ -120,6 +122,8 @@ export function useWeekScreen(props: ScreenProps, tab: 'week' | 'today', start?:
     if (week === seen) setWeek(current);
   }
   const [place, setPlace] = useState<string | null>(props.params.place ?? null);
+  // The day it was to be placed on, when one was chosen.
+  const [placeDay] = useState(props.params.placeDay);
   const [move, setMove] = useState<string | null>(props.params.move ?? null);
   // Where planning being placed waits, carried from week to week by the arrows.
   const [carry, setCarry] = useState<Slot | undefined>(plan?.at);
@@ -174,6 +178,7 @@ export function useWeekScreen(props: ScreenProps, tab: 'week' | 'today', start?:
     },
     openDay,
     place: offset === 0 || planning ? place : null,
+    placeDay,
     planning,
     move: offset === 0 ? move : null,
     donePlacing: () => {

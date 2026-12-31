@@ -54,7 +54,7 @@ describe('the week in the task popup', () => {
     it(`adds a task to this week on Save, as Add day saves, with Undo (${layout})`, async () => {
       const { t, close, popup, picks } = await open(PROJECT, { layout });
       const order = [...popup.querySelectorAll('.ssfield, .weekpills, .whenadd > .btn, .tagfieldsec')].map((e) => (e.matches('.ssfield') ? 'Belongs to' : e.matches('.weekpills') ? 'Week' : e.matches('.tagfieldsec') ? 'Tags' : e.textContent));
-      expect(order).toEqual(['Belongs to', 'Week', 'Add day', 'Tags']);
+      expect(order).toEqual(['Belongs to', 'Week', 'Add day', 'Add deadline', 'Tags']);
       expect(pressed(popup)).toEqual([]);
       await userEvent.click(pill(popup, 'this'));
       expect(pressed(popup)).toEqual(['this']);

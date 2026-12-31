@@ -1,13 +1,13 @@
 // A task's dates in its popup, for wherever Belongs to has it going, with the rules One offs and Process use: a one off
 // repeats or has a day or a run of days, as the add form sets them; a project's task or an Inbox item has a day or a run
-// and never repeats; and a goal's backlog has none, as Belongs to's note says. One day can be a deadline, or have a time
-// range, and a one off's a set time, which ends where the popup's Time estimate does. They save with the rest of the
-// popup, on Save.
+// and never repeats; and a goal's backlog has none, as Belongs to's note says. One day can have a time range, and a one
+// off's a set time, which ends where the popup's Time estimate does. Apart from all of that, each can have a deadline.
+// They save with the rest of the popup, on Save.
 
 import type { ReactNode } from 'react';
-import { sameSchedule, scheduledDue, setOnceDates } from '../../../core/schedule';
+import { deadlineOf, isRepeating, planOf, samePlan, sameSchedule, scheduledDue, whenSet } from '../../../core/schedule';
 import type { Fields, LocalDate, Minutes, Task } from '../../../core/types';
-import { draftSchedule, scheduleError, whenFields } from '../../components/oneoff/draft';
+import { draftPlan, draftSchedule, repeatWhen, scheduleError } from '../../components/oneoff/draft';
 import type { OneOffDraft } from '../../components/oneoff/draft';
 import { RepeatFields } from '../../components/oneoff/OneOffForm';
 
@@ -20,12 +20,6 @@ const onceOf = (d: OneOffDraft): OneOffDraft => ({ ...d, type: 'once' });
 /** Why the dates can't be saved yet, or null. */
 export function datesError(kind: DatesFor, d: OneOffDraft): string | null {
   return kind === 'one_off' ? scheduleError(d) : kind === 'backlog' ? null : scheduleError(onceOf(d));
-}
-
-/** Of the deadline and time of day fields, those that change what the task has. */
-function whenChanges(d: OneOffDraft, task: Task): Fields<'task'> {
-  const when = whenFields(d, draftSchedule(d));
-  return Object.fromEntries(Object.entries(when).filter(([k, v]) => v !== ((task as unknown as Record<string, unknown>)[k] ?? null)));
 }
 
 /**
@@ -43,18 +37,21 @@ export function datesFields(
   today: LocalDate,
   moved: boolean,
 ): Fields<'task'> {
-  if (!moved && JSON.stringify(d) === JSON.stringify(opened)) return {};
-  if (kind === 'one_off') {
+  if (kind === 'backlog' || (!moved && JSON.stringify(d) === JSON.stringify(opened))) return {};
+  if (kind === 'one_off' && d.type !== 'once') {
     const schedule = draftSchedule(d);
+    const when = Object.entries(repeatWhen(d, schedule)).filter(([k, v]) => v !== ((task as unknown as Record<string, unknown>)[k] ?? null));
     return {
       ...(moved || !sameSchedule(schedule, task.schedule) ? { schedule, next_due: scheduledDue(schedule, task, lastDone, today) } : {}),
-      ...whenChanges(d, task),
+      ...Object.fromEntries(when),
+      ...(task.planned_for ? { planned_for: null } : {}),
     };
   }
-  if (kind === 'backlog') return {};
-  const once = onceOf(d);
-  const fields = d.from ? setOnceDates(d.from, d.ranged ? d.to || null : null) : { schedule: null, next_due: null };
-  return { ...(moved || !sameSchedule(fields.schedule, task.schedule) ? fields : {}), ...whenChanges({ ...once, tod: once.tod === 'at' ? 'none' : once.tod }, task) };
+  // A set time is only a one off's.
+  const plan = draftPlan(kind === 'one_off' ? d : { ...onceOf(d), tod: d.tod === 'at' ? 'none' : d.tod });
+  const due = d.due || null;
+  if (!moved && !isRepeating(task) && samePlan(plan, planOf(task)) && due === deadlineOf(task)) return {};
+  return { ...whenSet(task, plan, due), ...(kind !== 'one_off' && !plan && !due ? { schedule: null } : {}) };
 }
 
 /** Where none apply, why. A backlog's is left to Belongs to's note while that says it, as a task moves in with dates. */

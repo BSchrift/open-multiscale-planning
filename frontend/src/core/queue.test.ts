@@ -189,15 +189,17 @@ describe('Drop', () => {
       await w.create('task', { kind: 'one_off', title: 'Learn to bake bread', estimate_min: 60, schedule: weekly, next_due: '2026-11-16' }, 'r');
       await w.create('time_block', { task_id: 'r', start: '2026-11-09T17:00:00Z', end: '2026-11-09T18:00:00Z', tz: 'UTC' }, 'b1');
     });
-    await transact(db, clock, (w) => answerBlock(w, 'b1', { result: 'partly', remaining_min: 15 }, clock));
+    await transact(db, clock, (w) => answerBlock(w, 'b1', { result: 'partly', remaining_min: 15, start_with: 'The second rise' }, clock));
     const item = queueItems(await needsNewTime(db), [], [], clock)[0]!;
     const nextWeek = async () => oneOffCandidates(await listRecords(db, 'task'), { weekStart: '2026-11-16', picks: [], blocks: [] }, { settings: DEFAULT_SETTINGS, clock });
 
     const reverse = await transact(db, clock, (w) => dropWork(w, item, clock));
     expect((await nextWeek()).map((c) => c.left)).toEqual([60]);
+    // Where it was left goes with the time left.
+    expect((await getRecord(db, 'task', 'r'))?.start_with).toBeNull();
 
     await transact(db, clock, (w) => applyPlanChange(w, reverse));
-    expect((await getRecord(db, 'task', 'r'))?.remaining_min).toBe(15);
+    expect(await getRecord(db, 'task', 'r')).toMatchObject({ remaining_min: 15, start_with: 'The second rise' });
     expect((await needsNewTime(db)).map((r) => r.block_id)).toEqual(['b1']);
   });
 

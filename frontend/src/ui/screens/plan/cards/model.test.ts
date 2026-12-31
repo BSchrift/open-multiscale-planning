@@ -20,7 +20,7 @@ function row(id: string, fields: Partial<Project>, milestones: Dated[] = [], tas
     milestones: milestones.map((m, i) => ({ id: `${id}-m${i}`, project_id: id, title: `Milestone ${i}`, due: null, ...m }) as Milestone),
     tasks: tasks.map((t, i) => ({ id: `${id}-t${i}`, kind: 'project', project_id: id, title: `Task ${i}`, estimate_min: 60, ...t }) as Task),
   } as ProjectPlan;
-  return { plan, st: status(plan, ctx), tasks: 0, next: { text: '', late: false }, marks: [], span: '' };
+  return { plan, st: status(plan, ctx), tasks: 0, next: { text: '', late: false }, early: [], marks: [], span: '' };
 }
 
 describe('what is in the current plan', () => {
@@ -82,19 +82,22 @@ describe('what needs a look', () => {
   const behind = row('behind', { end: '2026-11-10' }, [], [{}, {}, {}]);
   const empty = row('empty', {}, [], []);
   const onTrack = row('on track', {});
+  const waiting = row('waiting', {}, [], [{ done_at: '2026-10-20T15:00:00Z' }]);
   const paused = row('paused', { state: 'paused' });
   const soon = row('soon', { start: '2026-11-20' }, [], [{}]);
-  const all = [onTrack, empty, behind, paused, ended, soon, overdue];
+  const all = [onTrack, waiting, empty, behind, paused, ended, soon, overdue];
 
-  it('is what’s late, behind or without tasks, in that order, and each is counted in a word', () => {
-    expect(ids(needALook(all))).toEqual(['ended', 'overdue', 'behind', 'empty']);
-    expect(wrong(all).map((c) => c.text)).toEqual(['2 late', '1 behind', '1 no tasks']);
+  it('is what’s late, behind, without tasks or with none open, in that order, and each is counted in a word', () => {
+    expect(ids(needALook(all))).toEqual(['ended', 'overdue', 'behind', 'empty', 'waiting']);
+    expect(wrong(all).map((c) => c.text)).toEqual(['2 late', '1 behind', '1 no tasks', '1 with no open tasks']);
     expect(fine(all)).toEqual(['1 on track', '1 not started', '1 paused']);
     expect(wrong([onTrack, paused])).toEqual([]);
+    // None open isn't wrong, only worth a look, so a paused one never says it.
+    expect(wrong([row('off', { state: 'paused' }, [], [{ done_at: '2026-10-20T15:00:00Z' }])])).toEqual([]);
   });
 
   it('is said in the plan card’s name, the counts first and then which ones', () => {
-    expect(saidPlan(all)).toBe('7 projects: 2 late, 1 behind, 1 no tasks, 1 on track, 1 not started, 1 paused. ended, past end date; overdue, overdue; behind, behind; empty, no tasks.');
+    expect(saidPlan(all)).toBe('8 projects: 2 late, 1 behind, 1 no tasks, 1 with no open tasks, 1 on track, 1 not started, 1 paused. ended, past end date; overdue, overdue; behind, behind; empty, no tasks; waiting, no open tasks.');
     expect(saidPlan([onTrack])).toBe('1 project: 1 on track.');
     expect(saidPlan([])).toBe('No projects.');
   });

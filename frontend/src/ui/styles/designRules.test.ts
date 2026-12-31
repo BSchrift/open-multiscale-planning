@@ -79,6 +79,13 @@ describe('the stylesheet rules', () => {
     expect(rules(cssViolations('a.css', css))).toEqual(['type: line-height: 16px']);
   });
 
+  it("report a solid edge in a one off's or a practice's colour, which is a project's, and pass its own", () => {
+    const solid = '.row { border-left: 4px solid var(--oneoff); } .p { border-inline-start: var(--edge) solid var(--practice); }';
+    expect(rules(cssViolations('a.css', solid))).toEqual(['edge: border-left: 4px solid var(--oneoff)', 'edge: border-inline-start: var(--edge) solid var(--practice)']);
+    const own = '.row { border-left: 4px dotted var(--oneoff); border: 1px solid var(--oneoff); } .p { border-left: 4px double var(--practice); }';
+    expect(rules(cssViolations('a.css', own))).toEqual([]);
+  });
+
   it('say where each one is', () => {
     expect(cssViolations('screens/x.css', '.a {\n  color: var(--ink);\n  gap: 6px;\n}')).toEqual([
       { file: 'screens/x.css', line: 3, rule: 'spacing', text: 'gap: 6px' },

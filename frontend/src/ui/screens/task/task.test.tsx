@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SQL } from '../../../core/queries';
 import { MAX_NOTES } from '../../../core/notes';
+import { MAX_START_WITH } from '../../../core/startWith';
 import { getRecord, listRecords, outcomeId, setWeekPick, weekPickId } from '../../../core/records';
 import { byteLength } from '../../../core/sync';
 import type { Writer } from '../../../core/records';
@@ -175,6 +176,49 @@ describe('the task popup', () => {
     await waitFor(async () =>
       expect(await record(t, 't1')).toMatchObject({ title: 'Draft the summary', estimate_min: 120, notes: 'Use the **Q3 numbers** first.' }),
     );
+  });
+
+  it('has where to start next time, written at any time, saved with the rest and undone with it', async () => {
+    const { t } = await open('t1');
+    const popup = await screen.findByRole('dialog', { name: 'Draft the summary' });
+    const field = within(popup).getByRole('textbox', { name: 'Next time, start with' });
+    expect(field).toHaveValue('');
+    expect(field).toHaveAttribute('maxlength', String(MAX_START_WITH));
+    await userEvent.type(field, ' The Q3 table  ');
+    await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Saved Draft the summary.')).toBeVisible();
+    expect(await record(t, 't1')).toMatchObject({ start_with: 'The Q3 table', notes: 'Use the **Q3 numbers** first.' });
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(async () => expect((await record(t, 't1'))?.start_with ?? null).toBeNull());
+  });
+
+  it("follows a line cleared as a repeating one off is marked done in it, so closing asks nothing and Save writes nothing back", async () => {
+    const { t, close } = await open('r1', {
+      seed: async (w) => {
+        await report(w);
+        await w.create('task', { kind: 'one_off', title: 'Water the plants', estimate_min: 15, schedule: { type: 'recurring', every: 1, unit: 'week', anchor: '2026-11-02' }, next_due: '2026-11-02', start_with: 'The ferns' }, 'r1');
+      },
+    });
+    const popup = await screen.findByRole('dialog', { name: 'Water the plants' });
+    const field = within(popup).getByRole('textbox', { name: 'Next time, start with' });
+    expect(field).toHaveValue('The ferns');
+    await userEvent.click(within(popup).getByRole('button', { name: 'Mark done' }));
+    await waitFor(async () => expect((await record(t, 'r1'))?.start_with).toBeNull());
+    await waitFor(() => expect(field).toHaveValue(''));
+    await userEvent.click(within(popup).getByRole('button', { name: 'Close' }));
+    expect(close).toHaveBeenCalled();
+    expect((await record(t, 'r1'))?.start_with).toBeNull();
+  });
+
+  it("a finished task's has nowhere to start next time", async () => {
+    await open('t1', {
+      seed: async (w) => {
+        await report(w);
+        await w.set('task', 't1', { done_at: '2026-11-01T14:00:00Z' });
+      },
+    });
+    const popup = await screen.findByRole('dialog', { name: 'Draft the summary' });
+    expect(within(popup).queryByRole('textbox', { name: 'Next time, start with' })).toBeNull();
   });
 
   // The server stores a control, U+2028 and U+2029 as six bytes each, so a pasted description of MAX_NOTES of them
@@ -386,6 +430,7 @@ function sections(popup: HTMLElement): string[] {
     if (el.matches('.blocksec')) return ['Time block'];
     if (el.matches('.taskacts')) return ['Actions'];
     if (el.matches('.estslider')) return ['Time estimate'];
+    if (el.textContent === 'Next time, start with') return ['Next time'];
     if (el.querySelector('.ssfield')) return ['Belongs to'];
     if (el.matches('.taskpopdates')) return ['Dates'];
     if (el.querySelector('.tagfieldsec')) return ['Tags'];
@@ -395,7 +440,7 @@ function sections(popup: HTMLElement): string[] {
   });
 }
 const buttonsIn = (section: HTMLElement) => within(section).getAllByRole('button').map((b) => b.textContent);
-const FIELDS = ['Time estimate', 'Belongs to', 'Dates', 'Tags', 'Description', 'Attachments'];
+const FIELDS = ['Time estimate', 'Next time', 'Belongs to', 'Dates', 'Tags', 'Description', 'Attachments'];
 
 describe('the same popup wherever a task opens', () => {
   const filled = (popup: HTMLElement) => [...popup.querySelectorAll('.btn.pri')].map((b) => b.textContent);
@@ -464,7 +509,7 @@ describe("the popup's links", () => {
       });
       const popup = await screen.findByRole('dialog', { name: 'Draft the summary' });
       const link = await within(popup).findByRole('link', { name: 'Q3 numbers' });
-      expect(sections(popup)).toEqual(['Actions', 'Attachments', 'Time estimate', 'Belongs to', 'Dates', 'Tags', 'Description']);
+      expect(sections(popup)).toEqual(['Actions', 'Attachments', 'Time estimate', 'Next time', 'Belongs to', 'Dates', 'Tags', 'Description']);
       expect(link).toHaveAttribute('href', 'https://docs.example.com/q3');
       expect(link).toHaveAttribute('target', '_blank');
       expect(within(popup).getByRole('button', { name: 'Remove Q3 numbers' })).toBeVisible();
@@ -653,23 +698,22 @@ describe("the popup's actions", () => {
 });
 
 describe("the popup's day, deadline and time of day", () => {
-  it('opens with no day and no time; Add day shows the day and the deadline, and Clear day takes them away', async () => {
+  it('opens with no day, no time and no deadline, each with its button; Add day shows the day, and Clear day takes it away', async () => {
     const { t, close } = await open('i1');
     const popup = await screen.findByRole('dialog', { name: 'Call the bank' });
     expect(within(popup).queryByLabelText('Day')).toBeNull();
-    expect(within(popup).queryByRole('switch', { name: 'Deadline' })).toBeNull();
+    expect(within(popup).queryByLabelText('Deadline')).toBeNull();
+    expect(within(popup).getByRole('button', { name: 'Add deadline' })).toBeInTheDocument();
     // A time goes on a day, so Add time waits for one.
     expect(within(popup).queryByRole('button', { name: 'Add time' })).toBeNull();
     await userEvent.click(within(popup).getByRole('button', { name: 'Add day' }));
     expect(within(popup).getByLabelText('Day')).toHaveFocus();
     expect(within(popup).getByLabelText('Day')).toHaveValue('');
-    expect(within(popup).getByRole('switch', { name: 'Deadline' })).not.toBeChecked();
     expect(within(popup).queryByRole('button', { name: 'Add day' })).toBeNull();
     fireEvent.change(within(popup).getByLabelText('Day'), { target: { value: '2026-11-04' } });
     expect(within(popup).getByRole('button', { name: 'Add time' })).toBeInTheDocument();
     await userEvent.click(within(popup).getByRole('button', { name: 'Clear day' }));
     expect(within(popup).queryByLabelText('Day')).toBeNull();
-    expect(within(popup).queryByRole('switch', { name: 'Deadline' })).toBeNull();
     expect(within(popup).queryByRole('button', { name: 'Add time' })).toBeNull();
     expect(within(popup).getByRole('button', { name: 'Add day' })).toHaveFocus();
     // Saved with neither, nothing is written.
@@ -699,44 +743,94 @@ describe("the popup's day, deadline and time of day", () => {
     await waitFor(async () => expect(await inWeek()).toBe(true));
   });
 
-  it("gives a one off's day a deadline, then a time range in its place, saved with Undo", async () => {
+  it("gives a one off a deadline of its own, apart from the day it's planned for, saved with Undo", async () => {
     const { t } = await open('o1');
     const popup = await screen.findByRole('dialog', { name: 'Return the drill' });
     expect(within(popup).getByLabelText('Day')).toHaveValue('2026-11-07');
-    const deadline = within(popup).getByRole('switch', { name: 'Deadline' });
-    expect(deadline).not.toBeChecked();
-    await userEvent.click(deadline);
+    await userEvent.click(within(popup).getByRole('button', { name: 'Add deadline' }));
+    expect(within(popup).getByLabelText('Deadline')).toHaveFocus();
+    fireEvent.change(within(popup).getByLabelText('Deadline'), { target: { value: '2026-11-13' } });
+    expect(within(popup).queryByText(/after its deadline/)).toBeNull();
+    // A time range goes on the day, and the deadline stays.
+    await userEvent.click(within(popup).getByRole('button', { name: 'Add time' }));
+    expect(within(popup).getByRole('button', { name: 'Time range' })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(popup).getByLabelText('Start time')).toHaveFocus();
+    fireEvent.change(within(popup).getByLabelText('Start time'), { target: { value: '15:00' } });
+    fireEvent.change(within(popup).getByLabelText('End time'), { target: { value: '17:00' } });
+    expect(within(popup).getByLabelText('Deadline')).toHaveValue('2026-11-13');
     await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
     expect(await screen.findByText('Saved Return the drill.')).toBeVisible();
-    expect(await record(t, 'o1')).toMatchObject({ deadline: true });
+    // The task's own day is its deadline, as an app from before the two were apart reads it.
+    expect(await record(t, 'o1')).toMatchObject({
+      schedule: { type: 'once', from: '2026-11-13' },
+      next_due: '2026-11-13',
+      deadline: true,
+      planned_for: { from: '2026-11-07', between_from: 900, between_to: 1020 },
+    });
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(async () => expect(await record(t, 'o1')).toMatchObject({ schedule: { type: 'once', from: '2026-11-07' }, planned_for: null }));
+    expect((await record(t, 'o1'))?.deadline ?? null).toBeNull();
+  });
+
+  const due = (fields: Fields<'task'> = {}) => async (w: Writer) => {
+    await report(w);
+    await w.set('task', 'o1', { schedule: { type: 'once', from: '2026-11-20', to: null }, next_due: '2026-11-20', deadline: true, ...fields });
+  };
+
+  it('opens a task with only a deadline with no day; a day after the deadline is warned of, and saved', async () => {
+    const { t } = await open('o1', { seed: due() });
+    const popup = await screen.findByRole('dialog', { name: 'Return the drill' });
+    expect(within(popup).getByLabelText('Deadline')).toHaveValue('2026-11-20');
+    expect(within(popup).queryByLabelText('Day')).toBeNull();
+    await userEvent.click(within(popup).getByRole('button', { name: 'Add day' }));
+    fireEvent.change(within(popup).getByLabelText('Day'), { target: { value: '2026-11-21' } });
+    expect(within(popup).getByLabelText('Deadline')).toHaveAccessibleDescription('Planned after its deadline (Nov 20)');
+    await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
+    await screen.findByText('Saved Return the drill.');
+    expect(await record(t, 'o1')).toMatchObject({ schedule: { type: 'once', from: '2026-11-20' }, deadline: true, planned_for: { from: '2026-11-21' } });
+  });
+
+  it('keeps its day and its deadline when it moves to the Inbox, and the field stays while the deadline is typed again', async () => {
+    const { t } = await open('o1', { seed: due({ planned_for: { from: '2026-11-07' } }) });
+    const popup = await screen.findByRole('dialog', { name: 'Return the drill' });
+    fireEvent.change(within(popup).getByLabelText('Deadline'), { target: { value: '' } });
+    expect(within(popup).getByLabelText('Deadline')).toBeInTheDocument();
+    fireEvent.change(within(popup).getByLabelText('Deadline'), { target: { value: '2026-11-20' } });
+    await pickFrom(within(popup).getByLabelText('Belongs to'), 'Inbox');
+    await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
+    await screen.findByText('Moved Return the drill to Inbox.');
+    expect(await record(t, 'o1')).toMatchObject({ kind: 'inbox', next_due: '2026-11-20', deadline: true, planned_for: { from: '2026-11-07' } });
+  });
+
+  it('refuses a deadline that is no real day', async () => {
+    const { t } = await open('o1', { seed: due({ planned_for: { from: '2026-11-07' } }) });
+    const popup = await screen.findByRole('dialog', { name: 'Return the drill' });
+    const field = within(popup).getByLabelText('Deadline');
+    field.setAttribute('type', 'text');
+    fireEvent.change(field, { target: { value: '20266-11-20' } });
+    await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
+    expect(within(popup).getByText('Pick a date.')).toBeVisible();
+    expect(await record(t, 'o1')).toMatchObject({ next_due: '2026-11-20', planned_for: { from: '2026-11-07' } });
+  });
+
+  it('Clear day leaves the deadline, and Clear deadline leaves the day', async () => {
+    const seed = due({ planned_for: { from: '2026-11-07' } });
+    const { t } = await open('o1', { seed });
+    const popup = await screen.findByRole('dialog', { name: 'Return the drill' });
+    await userEvent.click(within(popup).getByRole('button', { name: 'Clear day' }));
+    expect(within(popup).getByLabelText('Deadline')).toHaveValue('2026-11-20');
+    await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
+    await screen.findByText('Saved Return the drill.');
+    expect(await record(t, 'o1')).toMatchObject({ next_due: '2026-11-20', deadline: true, planned_for: null });
     cleanup();
 
-    // Opened again with its deadline.
-    const again = {
-      t: await renderScreen('task', {
-        seed: (w) => w.create('task', { kind: 'one_off', title: 'Return the drill', schedule: { type: 'once', from: '2026-11-07' }, next_due: '2026-11-07', deadline: true }, 'o1'),
-        presentation: 'overlay',
-        params: { task: 'o1' },
-        close: vi.fn(),
-      }),
-    };
+    const again = await open('o1', { seed });
     const popup2 = await screen.findByRole('dialog', { name: 'Return the drill' });
-    expect(within(popup2).getByRole('switch', { name: 'Deadline' })).toBeChecked();
-    expect(within(popup2).queryByLabelText('Start time')).toBeNull();
-    await userEvent.click(within(popup2).getByRole('button', { name: 'Add time' }));
-    // A one off's time is a time range unless it's set to a set time.
-    expect(within(popup2).getByRole('button', { name: 'Time range' })).toHaveAttribute('aria-pressed', 'true');
-    expect(within(popup2).getByLabelText('Start time')).toHaveFocus();
-    // A time range is a must already, so the switch goes.
-    expect(within(popup2).queryByRole('switch', { name: 'Deadline' })).toBeNull();
-    fireEvent.change(within(popup2).getByLabelText('Start time'), { target: { value: '15:00' } });
-    fireEvent.change(within(popup2).getByLabelText('End time'), { target: { value: '17:00' } });
+    await userEvent.click(within(popup2).getByRole('button', { name: 'Clear deadline' }));
+    expect(within(popup2).getByRole('button', { name: 'Add deadline' })).toHaveFocus();
     await userEvent.click(within(popup2).getByRole('button', { name: 'Save' }));
     await screen.findByText('Saved Return the drill.');
-    expect(await record(again.t, 'o1')).toMatchObject({ between_from: 900, between_to: 1020, deadline: null });
-    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
-    await waitFor(async () => expect(await record(again.t, 'o1')).toMatchObject({ deadline: true }));
-    expect((await record(again.t, 'o1'))?.between_from ?? null).toBeNull();
+    expect(await record(again.t, 'o1')).toMatchObject({ schedule: { type: 'once', from: '2026-11-07' }, next_due: '2026-11-07', deadline: null, planned_for: null });
   });
 
   it('opens on the time range a task has, and Clear time takes it away', async () => {
@@ -751,7 +845,6 @@ describe("the popup's day, deadline and time of day", () => {
     await userEvent.click(within(popup).getByRole('button', { name: 'Clear time' }));
     expect(within(popup).queryByLabelText('Start time')).toBeNull();
     expect(within(popup).getByRole('button', { name: 'Add time' })).toHaveFocus();
-    expect(within(popup).getByRole('switch', { name: 'Deadline' })).toBeInTheDocument();
     await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
     await screen.findByText('Saved Return the drill.');
     expect(await record(t, 'o1')).toMatchObject({ between_from: null, between_to: null, schedule: { type: 'once', from: '2026-11-07' } });

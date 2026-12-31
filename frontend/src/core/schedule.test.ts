@@ -3,12 +3,10 @@ import { fixedClock } from './clock';
 import { occurrenceId } from './records';
 import {
   blocksToRelease,
-  dayWhen,
   dueAsOf,
   firstDue,
-  isOnToday,
   isRepeating,
-  moveOnce,
+  movePlan,
   nextDue,
   oneOffRows,
   onceOverlaps,
@@ -90,16 +88,10 @@ describe('once', () => {
     expect(validateSchedule({ type: 'once' })).toBeNull();
   });
 
-  it('keeps a range length when moved', () => {
-    expect(moveOnce({ type: 'once', from: '2026-11-03', to: '2026-11-06' }, '2026-11-10')).toEqual({
-      schedule: { type: 'once', from: '2026-11-10', to: '2026-11-13' },
-      next_due: '2026-11-10',
-    });
-    expect(moveOnce({ type: 'once', from: '2026-11-03' }, '2026-11-10').schedule).toEqual({
-      type: 'once',
-      from: '2026-11-10',
-      to: null,
-    });
+  it('keeps a run its length when moved, and a day its time', () => {
+    const plan = { from: '2026-11-03', to: '2026-11-06', time: null, between: null };
+    expect(movePlan(plan, '2026-11-10')).toEqual({ ...plan, from: '2026-11-10', to: '2026-11-13' });
+    expect(movePlan({ ...plan, to: null, time: 540 }, '2026-11-10')).toEqual({ from: '2026-11-10', to: null, time: 540, between: null });
   });
 
   it('overlaps a span only when dated and not done', () => {
@@ -112,15 +104,6 @@ describe('once', () => {
     expect(onceOverlaps(task({ type: 'once' }), '2026-11-02', '2026-11-08')).toBe(false);
     expect(onceOverlaps(task(weekly, '2026-11-07'), '2026-11-02', '2026-11-08')).toBe(false);
     expect(onceOverlaps({ ...range, done_at: NOW }, '2026-11-02', '2026-11-08')).toBe(false);
-  });
-
-  it('is on Today only when dated to that single day', () => {
-    expect(isOnToday(task({ type: 'once', from: '2026-10-30' }), '2026-10-30')).toBe(true);
-    expect(isOnToday(task({ type: 'once', from: '2026-10-30', to: '2026-10-30' }), '2026-10-30')).toBe(true);
-    expect(isOnToday(task({ type: 'once', from: '2026-10-30', to: '2026-10-31' }), '2026-10-30')).toBe(false);
-    expect(isOnToday(task({ type: 'once', from: '2026-10-29' }), '2026-10-30')).toBe(false);
-    expect(isOnToday(task({ type: 'once' }), '2026-10-30')).toBe(false);
-    expect(isOnToday(task(weekly, '2026-10-30'), '2026-10-30')).toBe(false);
   });
 });
 
@@ -284,17 +267,6 @@ describe('dueAsOf', () => {
     expect(dueAsOf(task({ type: 'seasonal', months: [10, 12] }, '2026-10-01'), '2026-12-09')).toBe('2026-12-01');
     expect(dueAsOf(task({ type: 'seasonal', months: [10, 12] }, '2026-10-01'), '2026-11-20')).toBe('2026-10-01');
     expect(dueAsOf(task({ type: 'seasonal', months: [12] }, '2026-12-05'), '2026-12-09')).toBe('2026-12-05');
-  });
-});
-
-describe('dayWhen', () => {
-  it("says a day's time range or deadline after its date, and a run or a plan as onceWhen does", () => {
-    const day = { type: 'once' as const, from: '2026-11-09' };
-    expect(dayWhen({ between_from: 900, between_to: 1020 }, day)).toBe('Nov 9, 3pm to 5pm');
-    expect(dayWhen({ between_to: 960 }, day)).toBe('Nov 9, before 4pm');
-    expect(dayWhen({ deadline: true }, day)).toBe('Nov 9, deadline');
-    expect(dayWhen({}, day)).toBe('Nov 9');
-    expect(dayWhen({ deadline: true }, { ...day, to: '2026-11-11' })).toBe('Nov 9 to Nov 11');
   });
 });
 

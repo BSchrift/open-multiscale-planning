@@ -230,24 +230,23 @@ p {
   inset: env(safe-area-inset-top) 0 0;
   display: flex;
   flex-direction: column;
-  gap: calc(var(--space-4) + var(--space-1));
+  --pane-gap: calc(var(--space-4) + var(--space-1));
+  gap: var(--pane-gap);
   overflow-y: auto;
-  /* Room for the tab bar and a docked tray above it, as when the page stopped at the tab bar. */
   --pane-start: calc(var(--space-4) + var(--space-1));
-  padding: var(--pane-start) var(--space-4) calc(calc(var(--space-12) + var(--space-3)) + var(--barfoot) + calc(var(--space-16) + var(--space-6) + var(--space-1)));
+  /* Room for the tab bar and a docked tray above it, as when the page stopped at the tab bar. */
+  --pane-end: calc(calc(var(--space-12) + var(--space-3)) + var(--barfoot) + calc(var(--space-16) + var(--space-6) + var(--space-1)));
+  padding: var(--pane-start) var(--space-4) 0;
   scroll-padding-bottom: calc(60px + var(--barfoot) + 76px);
 }
 
-/* A page that fits as it opens can outgrow the screen where it is, as when Update end date opens on a project's. iOS 26 then
-   gave it nothing to scroll: it looks for that only as a page is first too long. So a page is a pixel too long from the
-   start. */
+/* The room at a page's end is a box of its own, not its padding: iOS 26 doesn't count a column's padding as somewhere to
+   scroll to while what's in the column fits without it. A page that ended behind the tab bar, but on the screen, then
+   didn't move at all. The gap before it is part of the room. */
 [data-layout='phone'] .pane::after {
   content: '';
-  position: absolute;
-  top: 100%;
-  left: 0;
-  width: 1px;
-  height: 1px;
+  flex: none;
+  height: calc(var(--pane-end) - var(--pane-gap));
 }
 
 /* A page back leaves goes back with a swipe from the left edge (app/swipeBack.ts), so the browser leaves sideways drags

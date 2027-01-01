@@ -184,6 +184,20 @@ OfflineUITests.swift also extends SignedInUITests with three sync tests, the las
 | `testASwipeFromTheLeftEdgeGoesBackFromAProjectToItsGoalAndASheetSwipesDown` | `e2e/swipe-back.spec.ts` "a project swiped slowly follows the finger over its goal…"; `e2e/swipe-back.spec.ts` "every sheet is dragged down by its top…" | A real finger from the screen's left edge, which Playwright's WebKit can't move: the web view must leave the drag to the page rather than scroll it or take it for its own, slowly and as a flick, and a sheet's heading must take a drag down |
 | `testOneOffsAreAddedThreeWaysAWeeklyOneKeepsItsDaysWhenChangedAndOneIsDatedInPlaceThenTickedDoneWithUndo` | `e2e/oneoffs.spec.ts` "adds one offs of each kind…"; `e2e/oneoffs.spec.ts` "repeats weekly on chosen days…"; `e2e/oneoffs.spec.ts` "lists, ticks until the day changes…" | Repeats is chosen from iOS's own menu for a select, the date is picked in iOS's own calendar, which opens as the field takes focus, and the new name is sent with the real keyboard's Return. |
 
+### ScrollUITests
+
+In GoalsUITests.swift, and run on iOS 26 too: what a finger may scroll is the system's to say, and it differs by version.
+
+| iPhone test | Browser phone tests of the same flow | What only the iPhone checks |
+| --- | --- | --- |
+| `testAProjectsPageScrolls` | `e2e/page-ends.spec.ts` "every page scrolls until its last control…" | A real finger up the middle of the page, over its cards, on iOS's own scrolling. |
+| `testAPageThatEndsBehindTheBarScrolls` | `e2e/page-ends.spec.ts` "every page scrolls until its last control…" | iOS 26 had nothing to scroll where what was last ended behind the tab bar but on the screen. No browser here does that, so `e2e/fits.ts` checks the styles that led to it. |
+| `testADonePageThatEndsBehindTheBarScrolls` | `e2e/page-ends.spec.ts` "every page scrolls until its last control…" | The same, on a done project's page. |
+| `testAProjectMarkedDoneWithItsTasksScrolls` | `e2e/finish-project.spec.ts` "Mark done beside a project's status…" | The page scrolls under a finger once its popup, the question and the list of places have all been over it. |
+| `testAPageScrollsAfterASwipeBackLetGo` | `e2e/swipe-back.spec.ts` "a project swiped slowly follows the finger over its goal…" | The finger the page took for a swipe back is let go, and the next one scrolls. |
+| `testAGoalsPageScrolls` | `e2e/page-ends.spec.ts` "every page scrolls until its last control…" | As the first, on a goal's page. |
+| `testTodayScrolls` | `e2e/today-strip.spec.ts` "the strip folds into the slim bar…" | As the first, on Today. |
+
 ### TaskUITests
 
 | iPhone test | Browser phone tests of the same flow | What only the iPhone checks |

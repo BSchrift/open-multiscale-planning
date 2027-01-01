@@ -486,8 +486,8 @@ button('Seed goals overdue', () =>
     },
   }),
 );
-// Pages longer than the screen, to scroll (ScrollUITests.swift): a project with seven tasks to do and twelve done, and
-// one past its end date with one task, whose page is only a little too long.
+// Pages to scroll (ScrollUITests.swift): a project with seven tasks to do and twelve done, longer than the screen, and the
+// owner's two that ended behind the tab bar but on the screen: one past its end date with one task, and a done one.
 button('Seed long project', () =>
   seed(platform.db, [], [], [], {
     more: async (w, s) => {
@@ -498,11 +498,10 @@ button('Seed long project', () =>
       const goal = (await getRecord(w.sql, 'project', s.project))?.objective_id ?? null;
       const late = await w.create('project', { objective_id: goal, title: 'Build a proofing box', state: 'active', start: addDays(s.on, -30), end: addDays(s.on, -2) });
       await w.create('task', { kind: 'project', project_id: late, milestone_id: null, title: 'Cut the plywood', estimate_min: 60 });
-      // Short while its done tasks wait behind Show done, and long once it's done, when its page lists them all.
-      const crates = await w.create('project', { objective_id: goal, title: 'Paint the crates', state: 'active', start: addDays(s.on, -30), end: addDays(s.on, 20) });
-      for (let i = 1; i <= 2; i++) await w.create('task', { kind: 'project', project_id: crates, milestone_id: null, title: `Paint crate ${i}`, estimate_min: 30 });
-      for (let i = 1; i <= 14; i++)
-        await w.create('task', { kind: 'project', project_id: crates, milestone_id: null, title: `Sand crate ${i}`, estimate_min: 30, done_at: toInstant(s.now - (40 - i) * 24 * 60 * MINUTE_MS) });
+      // One left to do, and a list that ends behind the tab bar but on the screen once it's done, when its page shows them all.
+      const logs = await w.create('project', { objective_id: goal, title: 'Stack the firewood', state: 'active', start: addDays(s.on, -30), end: addDays(s.on, 15) });
+      for (let i = 1; i <= 11; i++)
+        await w.create('task', { kind: 'project', project_id: logs, milestone_id: null, title: `Carry load ${i}`, estimate_min: 30, ...(i > 1 ? { done_at: toInstant(s.now - (40 - i) * 24 * 60 * MINUTE_MS) } : {}) });
     },
   }),
 );
@@ -514,85 +513,6 @@ button('Seed long goal', () =>
     },
   }),
 );
-// PROBE: boxes that scroll, as a page's pane is styled but for one thing each, and whether a finger moves them once what's in
-// them has grown past them. Drawn whole and short, then grown a moment later, unless it's long from the start.
-const PANE = 'position:fixed;inset:120px 0 0;background:#fff;overflow-y:auto;display:flex;flex-direction:column;gap:20px;padding:20px 16px 186px;touch-action:pan-y pinch-zoom;';
-// 10 rows of 44px and 14 both end inside a box this tall; with the room at its end, 14 don't.
-type Box = { css?: string; from?: number; to?: number; ease?: boolean; fix?: string; inner?: string };
-const BOXES: [string, Box][] = [
-  ['into its room', {}],
-  ['into its room, eased', { ease: true }],
-  ['far, eased', { ease: true, to: 34 }],
-  ['in its room from the start', { from: 14 }],
-  ['eased, block', { ease: true, css: PANE.replace('display:flex;flex-direction:column;gap:20px;', '') }],
-  ['eased, no touch-action', { ease: true, css: PANE.replace('touch-action:pan-y pinch-zoom;', '') }],
-  ['eased, a pixel under', { ease: true, fix: 'content:"";position:absolute;top:100%;left:0;width:1px;height:1px' }],
-  ['eased, always scrolls', { ease: true, css: PANE.replace('overflow-y:auto', 'overflow-y:scroll') }],
-  ['eased, room as a child', { ease: true, css: PANE.replace('186px', '0'), fix: 'content:"";flex:none;height:166px' }],
-];
-button('Scroll boxes', async () => {
-  const say = document.createElement('p');
-  say.style.cssText = 'position:fixed;top:60px;left:16px;right:16px;z-index:3;background:#ffd';
-  const style = document.createElement('style');
-  document.head.append(style);
-  document.body.append(say);
-  let box: HTMLElement | null = null;
-  const show = ([name, { css = PANE, from = 10, to = 14, ease = false, fix = '' }]: [string, Box]) => {
-    box?.remove();
-    const el = (box = document.createElement('div'));
-    el.id = 'box';
-    el.style.cssText = css;
-    style.textContent = `#box::after{${fix}} #fold{display:grid;grid-template-rows:0fr;transition:grid-template-rows 300ms ease} #fold.on{grid-template-rows:1fr} #fold>div{min-height:0;overflow:hidden}`;
-    const rows = (n: number) => {
-      const all = document.createElement('div');
-      for (let i = 1; i <= n; i++) {
-        const row = document.createElement('div');
-        row.textContent = `Row ${i}`;
-        row.style.height = '44px';
-        all.append(row);
-      }
-      return all;
-    };
-    const held = document.createElement('div');
-    held.append(rows(from));
-    const fold = document.createElement('div');
-    if (ease) {
-      fold.id = 'fold';
-      fold.append(rows(to - from));
-      held.append(fold);
-    }
-    el.append(held);
-    document.body.append(el);
-    const tell = () => (say.textContent = `box ${name}: ${Math.round(el.scrollTop)} of ${el.scrollHeight - el.clientHeight}`);
-    el.addEventListener('scroll', tell);
-    say.textContent = `box ${name}: waiting`;
-    setTimeout(() => {
-      if (ease) fold.className = 'on';
-      else if (to > from) held.append(rows(to - from));
-      setTimeout(tell, 900);
-    }, 700);
-  };
-  for (const [i, one] of BOXES.entries()) {
-    const pick = document.createElement('button');
-    pick.textContent = `B${i}`;
-    pick.style.cssText = `position:fixed;top:90px;left:${4 + i * 42}px;min-width:38px;min-height:28px;margin:0;z-index:4`;
-    pick.onclick = () => show(one);
-    document.body.append(pick);
-  }
-  return 'boxes';
-});
-button('Hold a row that goes', async () => {
-  for (const [text, ms] of [['Hold me', 300], ['Tap me', 0]] as const) {
-    const row = document.createElement('p');
-    row.textContent = text;
-    row.style.cssText = 'height: 90px; background: #ddd';
-    row.addEventListener('pointerdown', () => void setTimeout(() => row.remove(), ms));
-    for (const k of ['touchmove', 'touchend', 'touchcancel', 'pointerup', 'pointercancel']) row.addEventListener(k, () => log(`heard ${text} row ${k}`));
-    document.body.prepend(row);
-  }
-  for (const k of ['pointerdown', 'pointerup', 'pointercancel', 'touchstart', 'touchend', 'touchcancel', 'lostpointercapture']) window.addEventListener(k, () => log(`heard window ${k}`));
-  return 'holding';
-});
 // A practice with no goal, Stretch, 15 minutes every day around 7am, and a goal with nothing under it to link it to
 // (GoalsUITests.swift).
 button('Seed goals practice', () =>

@@ -418,3 +418,119 @@ private extension XCUIApplication {
         gone(field, file: file, line: line)
     }
 }
+
+/**
+ * Every page longer than the screen scrolls under a finger that goes up the middle of it, over its cards and rows, until
+ * its last control stands clear of the tab bar. The helpers that only need something in reach drag up the right gutter,
+ * where there's nothing to press, so they never showed whether the page itself could be dragged.
+ */
+final class ScrollUITests: ShellTestCase {
+    override class var withTheExtensions: Bool { false }
+
+    private let project = "Bake a sourdough loaf"
+
+    /// Drags up the middle until `last` is above the bar, each drag held still at its end so the page doesn't coast.
+    private func scrolls(to last: XCUIElement, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        exists(last, file: file, line: line)
+        let bar = app.webButton("Plan").frame.minY
+        XCTAssertGreaterThan(last.frame.maxY, bar, "\(last) is clear of the bar already, so nothing was scrolled", file: file, line: line)
+        let middle = app.page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
+        for _ in 0..<8 where last.frame.maxY > bar {
+            middle.press(forDuration: 0.05, thenDragTo: middle.withOffset(CGVector(dx: 0, dy: -300)), withVelocity: .slow, thenHoldForDuration: 0.3)
+        }
+        XCTAssertLessThanOrEqual(last.frame.maxY, bar, "\(last) never came clear of the bar. On screen:\n\(app.debugDescription)", file: file, line: line)
+    }
+
+    private func openGoal(in app: XCUIApplication) {
+        let goal = app.webButton(startingWith: "Learn to bake bread")
+        onTab("Plan", goal, in: app)
+        app.tap(goal, until: app.webButton("Back to Plan"))
+    }
+    /// Opens a project's own page from its goal's, by the start of its row there, which says its state after its name.
+    private func openProject(_ name: String, in app: XCUIApplication) {
+        openGoal(in: app)
+        app.tap(app.webButton(startingWith: name), until: app.webButton("Back to Learn to bake bread"))
+    }
+
+    /// In the list of where a closing project's tasks go, which is drawn last, over whatever else says Mark done.
+    private func chooseMarkDone(in app: XCUIApplication) {
+        let named = app.page.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Mark done"))
+        exists(named.firstMatch)
+        named.element(boundBy: named.count - 1).tap()
+    }
+
+    func testAProjectsPageScrolls() {
+        let app = launchApp(seed: "Seed long project")
+        openProject(project, in: app)
+        scrolls(to: app.webButton("Add note"), in: app)
+    }
+
+    /// The owner's two pages (Jan 1), on iOS 26: what was last on them ended behind the tab bar but on the screen, and iOS
+    /// didn't count the room under it as somewhere to scroll to, so neither moved. Here a late project's, with its new end
+    /// date asked for.
+    func testAPageThatEndsBehindTheBarScrolls() {
+        let app = launchApp(seed: "Seed long project")
+        openProject("Build a proofing box", in: app)
+        let last = app.webButton(startingWith: "Update end date to")
+        XCTAssertLessThan(app.webButton("Drop").frame.maxY, app.webButton("Plan").frame.minY, "the page is too long before it grows")
+        app.tapWeb("Update end date", until: last)
+        scrolls(to: last, in: app)
+    }
+
+    /// And a done project's, whose list of every task it had ends there.
+    func testADonePageThatEndsBehindTheBarScrolls() {
+        let app = launchApp(seed: "Seed long project")
+        openProject("Stack the firewood", in: app)
+        app.tapWeb("Mark done", until: app.labeled(startingWith: "Carry load 1,"))
+        app.tap(app.labeled(startingWith: "Carry load 1,"), until: app.labeled("Search places"))
+        chooseMarkDone(in: app)
+        app.tapWeb("Yes, mark done", until: app.webButton("Unmark done"))
+        let last = app.labeled(startingWith: "Carry load 11")
+        exists(last)
+        XCTAssertLessThan(last.frame.maxY, app.page.frame.maxY, "its list runs past the screen, which always scrolled")
+        scrolls(to: last, in: app)
+    }
+
+    func testAProjectMarkedDoneWithItsTasksScrolls() {
+        let app = launchApp(seed: "Seed long project")
+        openProject(project, in: app)
+        // The pen's popup has a Mark done of its own, over the page's.
+        let asked = app.labeled(startingWith: "All 7 tasks")
+        app.tap(app.labeled("Edit \(project)"), until: app.labeled("Rename \(project)"))
+        app.page.buttons.matching(NSPredicate(format: "label == %@", "Mark done")).allElementsBoundByIndex.first(where: \.isHittable)?.tap()
+        exists(asked)
+        app.tap(asked, until: app.labeled("Search places"))
+        chooseMarkDone(in: app)
+        let unmark = app.webButton("Unmark done")
+        app.tapWeb("Yes, mark done", until: unmark)
+        // The popup stays, with Unmark done, over its page.
+        app.tapLast("Close")
+        gone(app.labeled("Rename \(project)"))
+        scrolls(to: app.labeled(startingWith: "Weigh loaf 12"), in: app)
+    }
+
+    func testAPageScrollsAfterASwipeBackLetGo() {
+        let app = launchApp(seed: "Seed long project")
+        openProject(project, in: app)
+        let edge = app.page.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).withOffset(CGVector(dx: 5, dy: 0))
+        edge.press(forDuration: 0.05, thenDragTo: edge.withOffset(CGVector(dx: app.page.frame.width * 0.3, dy: 0)), withVelocity: .slow, thenHoldForDuration: 0.3)
+        exists(app.webButton("Back to Learn to bake bread"))
+        scrolls(to: app.webButton("Add note"), in: app)
+    }
+
+    func testAGoalsPageScrolls() {
+        let app = launchApp(seed: "Seed long goal")
+        openGoal(in: app)
+        scrolls(to: app.webButton(startingWith: "Oven project 12"), in: app)
+    }
+
+    /// Today opens part way down its day, and its end comes up.
+    func testTodayScrolls() {
+        let app = launchApp(seed: "Seed long project")
+        let places = { app.page.staticTexts.allElementsBoundByIndex.prefix(40).map { "\($0.label) \(Int($0.frame.minY))" } }
+        let before = places()
+        let middle = app.page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
+        middle.press(forDuration: 0.05, thenDragTo: middle.withOffset(CGVector(dx: 0, dy: -300)), withVelocity: .slow, thenHoldForDuration: 0.3)
+        XCTAssertNotEqual(before, places(), "Today didn't move under the finger")
+    }
+}

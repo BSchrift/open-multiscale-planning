@@ -167,16 +167,22 @@ describe('what the practices add up to', () => {
     await t.change(NOW, { target_min: 50 });
     expect(hours(await t.kept())).toMatchObject({ planned: 50, done: 90 });
   });
-  it('leaves out the weeks away, those with no answer, and a week’s sessions with none', async () => {
+  it('leaves out the weeks away and those with no answer, and in the others only what was answered counts', async () => {
     const judged = kept('judged', 'kept');
     const done = async (...weeks: string[]) => hours(judged, await (await world(times(3), weeks)).kept()).done;
     expect(await done('DDD....', 'DDD....', 'DDD....', 'DDD....')).toBe(135);
     expect(await done('DDD....', 'DDD....', 'DDD....', '???....')).toBe(135);
-    expect(await done('DD?....', 'DD?....', 'DD?....', 'DD?....')).toBe(135);
+    // Two of 45m in each week, and nobody knows of the third.
+    expect(await done('DD?....', 'DD?....', 'DD?....', 'DD?....')).toBe(90);
     const t = await world(times(3), ['DDD....', 'DDD....', 'DDD....', ''], { silent: ['2026-11-09'] });
     expect(hours(judged, await t.kept()).done).toBe(135);
     await t.run((w) => w.create('away_period', { start: '2026-11-02', end: '2026-11-08' }));
     expect(hours(judged, await t.kept()).done).toBe(135);
+  });
+  it('never claims the whole plan from a few answers', async () => {
+    const done = async (...weeks: string[]) => hours(kept('judged', 'kept'), await (await world(EVERY_DAY, weeks)).kept()).done;
+    expect(await done('D??????', '???????', '???????', '???????')).toBe(45);
+    expect(await done('D?D?D??', 'D?D?D??', 'D?D?D??', 'D?D?D??')).toBe(135);
   });
   it('goes by the minutes a session got', async () => {
     const t = await world(times(3), ['DDS....', 'DDS....', 'DDS....', 'DDS....']);

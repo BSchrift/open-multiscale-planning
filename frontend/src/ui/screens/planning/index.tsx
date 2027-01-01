@@ -204,7 +204,7 @@ function Flow(props: { week: LocalDate; current: LocalDate; tour: boolean; plans
   const time = usePlanningTime((w, minutes, began) => (watching.current ? Promise.resolve() : addPlanningMinutes(w, week, minutes, began)));
   // Nobody has passed by what they weren't shown: planning can open past Look back, as on the step it was left on.
   const asked = useRef(false);
-  if (opened && step === LOOK_BACK) asked.current = true;
+  if (opened && step === LOOK_BACK && look?.count) asked.current = true;
   // Finishing the plan finishes its planning task, frees what's left of its block, and makes the next planning that
   // Review shows, with one Undo for all of it.
   const nextPlanning = useRef<Slot | null>(null);
@@ -237,6 +237,8 @@ function Flow(props: { week: LocalDate; current: LocalDate; tour: boolean; plans
 
   const go = (n: number) => {
     if (n !== 2) setScheduleDay(undefined);
+    // What was asked about there is now as it was left. With nothing asked, a sync can still bring what is.
+    if (step === LOOK_BACK && look?.count) look.hold();
     const to = Math.max(first, Math.min(STEPS.length - 1, n));
     // plan.step ends where the step it opens is drawn with its data, in the step itself.
     if (to !== step) perf.start('plan.step', inputNow());

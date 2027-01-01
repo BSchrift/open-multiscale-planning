@@ -122,6 +122,25 @@ describe('Look back, the first step of planning a week', () => {
     expect(opened()).toEqual(['Strength']);
   });
 
+  it('a row a finger is on, or the keyboard, stays there whatever a sync brings', async () => {
+    for (const on of ['finger', 'keyboard']) {
+      const t = await plan(async (w) => {
+        await STRENGTH(w);
+        await SCALES(w);
+      });
+      const scales = await row('Scales');
+      expect(listed()).toEqual(['Scales', 'Strength']);
+      if (on === 'finger') await userEvent.pointer({ keys: '[TouchA>]', target: scales });
+      else scales.focus();
+      await t.write((w) => practice(w, 'Stretch', EVERY_DAY, rep('D......')));
+      expect(await screen.findByRole('button', { name: '1 more practice' })).toBeVisible();
+      expect(listed()).toEqual(['Scales', 'Strength']);
+      if (on === 'keyboard') expect(scales).toHaveFocus();
+      cleanup();
+      localStorage.clear();
+    }
+  });
+
   it('opens on the step planning was left on, or asked for', async () => {
     await plan(some, { step: 3, params: { week: '2026-11-16' } });
     await waitFor(() => expect(step()).toBe('5. Review'));
@@ -365,6 +384,28 @@ describe('passed by', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Keep it as it is, Stretch' }));
     await undo('Stretch');
     expect(await finish(t)).toEqual(['Scales', 'Strength']);
+  });
+
+  it('what a sync brings once Look back is left was never shown, and isn’t passed by', async () => {
+    let t = await plan(async (w) => {
+      await STRENGTH(w);
+      await SCALES(w);
+    });
+    await row('Scales');
+    await userEvent.click(screen.getByRole('button', { name: /Pick tasks$/ }));
+    await t.write((w) => practice(w, 'Stretch', EVERY_DAY, rep('D......')));
+    expect(await finish(t)).toEqual(['Scales', 'Strength']);
+    cleanup();
+    localStorage.clear();
+
+    // With nothing on it to ask about, what comes after is still said to be there.
+    t = await plan(READ);
+    await userEvent.click(await screen.findByRole('button', { name: /^1\. Look back/ }));
+    await userEvent.click(screen.getByText('You kept Read over the last four weeks.'));
+    await userEvent.click(screen.getByRole('button', { name: 'Continue to picking tasks' }));
+    await t.write(STRENGTH);
+    await waitFor(async () => expect((await steps())[0]).toBe('1. Look back, 1 to look at'));
+    expect(await finish(t)).toBeUndefined();
   });
 
   it('two weeks running, it rests: the next comes up in its place, and it waits behind N more', async () => {

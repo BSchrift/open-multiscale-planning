@@ -35,9 +35,9 @@ describe('the Practices step of planning a stretch', () => {
   for (const layout of ['desktop', 'phone'] as Layout[]) {
     it(`says what they add up to, then those to look at, the rest and the paused (${layout})`, async () => {
       await flow(some, layout);
-      // 3 and 2 a week, 7 and 7, and once, of 45m. Done: 1h 30m, 45m, 4h 45m, 45m and 45m, leaving out the one session of
-      // Read's and the three of Money's with no answer.
-      expect(screen.getByText('5 practices, 15h a week. You do about 8h 30m.')).toBeVisible();
+      // 3 and 2 a week, 7 and 7, and once, of 45m. Done: 1h 30m, 45m, 4h 35m, 45m and 45m. Read's one with no answer adds
+      // nothing, and Money's three weeks with none are left out.
+      expect(screen.getByText('5 practices, 15h a week. You do about 8h 15m.')).toBeVisible();
       expect(await main('Keep 5, 15h a week')).toBeVisible();
       expect(listed('Practices to look at')).toEqual(['Stretch', 'Scales', 'Strength', 'Money']);
       expect(listed('The rest')).toEqual(['Read']);
@@ -237,7 +237,7 @@ describe('the Practices step of planning a stretch', () => {
     const lit = (name: string) => [...document.querySelectorAll<HTMLElement>(`[data-tour="${name}"]`)].map((e) => e.textContent);
     await flow(some);
     expect(lit('stretch-practices')).toEqual([expect.stringMatching(/^Stretch45m every day, any time/)]);
-    expect(lit('stretch-fit')).toEqual(['5 practices, 15h a week. You do about 8h 30m.']);
+    expect(lit('stretch-fit')).toEqual(['5 practices, 15h a week. You do about 8h 15m.']);
     cleanup();
     localStorage.clear();
     await flow(READ);

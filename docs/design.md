@@ -706,8 +706,8 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   - Look back is there once a practice has a verdict, and planning opens on it only with something to change. It asks about
     three at most, what helps keep the plan first, and the rest are behind N more practices, with those gone to plan so far
     this week, which have no question: all that was wanted by now done, and more than half the week's (`goneToPlan`). What a
-    sync brings changes them until one is pressed, and then they stay where they are. One left as it is as two weeks running
-    are planned isn't asked about for the next three.
+    sync brings changes them until a finger or the keyboard is on one, or planning goes on, and then they stay where they
+    are. One left as it is as two weeks running are planned isn't asked about for the next three.
   - In a stretch each row has its goal and Edit, pause or drop… as well, and the step's button says what's kept, Keep 10, 13h 30m
     a week, under the time a week they had by the last four weeks' answers, whatever is planned now. Pressing it is Keep it as it is for each one still asked about.
 - **Plan's cards** (`screens/plan/cards`): one for the current plan, a button over the whole card that opens it in full,

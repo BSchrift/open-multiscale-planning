@@ -77,12 +77,12 @@ export function sinceChange(k: KeptPractice): { since: { done: number; want: num
 const planned = (p: Practice): Minutes => weeklySessions(p) * sessionLength(p);
 
 /**
- * Minutes a week a practice has had over the weeks a verdict counts, whatever it has planned since. Sessions nobody
- * answered for are in neither the minutes nor the weeks they're shared over.
+ * Minutes a week a practice has had over the weeks a verdict counts, whatever it has planned since. A week with no
+ * answer at all is left out. In the others a session with none adds nothing, so a few answers never claim the whole plan.
  */
 function weeklyDone(k: KeptPractice): number {
   const counted = k.weeks.slice(-KEPT.weeks).filter((w) => !w.out);
-  const answered = counted.reduce((n, w) => n + 1 - w.unanswered / w.want, 0);
+  const answered = counted.filter((w) => w.unanswered < w.want).length;
   return answered ? counted.reduce((n, w) => n + w.minutes, 0) / answered : 0;
 }
 

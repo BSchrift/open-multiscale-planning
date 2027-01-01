@@ -20,6 +20,8 @@ import type { Refusal } from '../../core/undo';
 
 /** How long a toast offers Undo. A step older than that syncs before its check. */
 export const TOAST_UNDO_MS = 5000;
+/** How long an undo waits for that sync, on a connection that hangs. */
+export const UNDO_SYNC_MS = 3000;
 /** How many changes back it goes. */
 export const UNDO_STEPS = 50;
 /** Changes from one control closer together than this, such as arrow presses on a slider, are one step. */
@@ -99,8 +101,9 @@ export function createUndoHistory(deps: { db: Db; clock: Clock; sync: () => Prom
     const step = !picked ? (redo ? redos : undos).pop() : at >= 0 ? undos.splice(at, 1)[0] : undone.has(picked.id) ? undefined : picked;
     if (!step) return { kind: 'empty', redo };
     const before = changes;
-    // So a change another device has already sent is checked against. Offline, the check goes ahead without it.
-    if (!showing && clock.now() - step.at > TOAST_UNDO_MS) await deps.sync().catch(() => undefined);
+    // So a change another device has already sent is checked against. Offline, or with no answer in a moment, the check goes
+    // ahead without it: the next undo waits for this one.
+    if (!showing && clock.now() - step.at > TOAST_UNDO_MS) await Promise.race([deps.sync().catch(() => undefined), new Promise((resolve) => setTimeout(resolve, UNDO_SYNC_MS))]);
     const result = await transact(db, clock, async (w) => {
       const checked = await checkUndo(w, step.reverse, step.wrote, clock, step.at);
       if (typeof checked === 'string') return { refused: checked, title: await titleOf(w, step.subject) };

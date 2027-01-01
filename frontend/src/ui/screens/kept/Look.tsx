@@ -380,7 +380,8 @@ export function useLook(week: LocalDate, plans: readonly WeekPlan[] | undefined,
   const asks = useMemo(() => (list && plans ? lookAsks(inOrder(list.practices)) : null), [list, plans]);
   // The rows, and how many of them are asked about. The others, those that rest, and those gone to plan so far this week,
   // which have no question, wait behind N more. A sync can still be bringing what they're worked out from as planning
-  // opens, so they're worked out again until one is pressed, and from then on stay where they were.
+  // opens, so they're worked out again until a finger or the keyboard is on one, or planning goes on from them, and from
+  // then on stay where they were.
   const fresh = useMemo(() => {
     if (!asks) return null;
     const resting = asks.filter((k) => rests(k.practice.id, plans!, week));
@@ -431,7 +432,7 @@ export function useLook(week: LocalDate, plans: readonly WeekPlan[] | undefined,
   const rest = now(held.current.rows.slice(held.current.count));
   const rows = [...top, ...rest, ...asks.filter((k) => !held.current!.rows.some((h) => h.practice.id === k.practice.id))];
   const left = top.filter((k) => !became.has(k.practice.id) && asksFor(k));
-  return { list, some: some.current, rows, count: top.length, left: left.map((k) => k.practice.id), became, onBecame, said, refused, hold: () => void (pressed.current = true) };
+  return { list, some: some.current, rows, count: top.length, left: left.map((k) => k.practice.id), became, onBecame, said, refused, hold: () => void (pressed.current ||= rows.length > 0) };
 }
 export type Look = NonNullable<ReturnType<typeof useLook>>;
 
@@ -463,7 +464,7 @@ export function LookStep({ look, phone, next, onNext }: { look: Look; phone: boo
       <div className="sr" role="status">
         {look.said}
       </div>
-      <section className="card lkcard" aria-label="Practices" onClickCapture={look.hold}>
+      <section className="card lkcard" aria-label="Practices" onPointerDownCapture={look.hold} onFocusCapture={look.hold} onClickCapture={look.hold}>
         <p className="lksaid">{keptSummary(list).line}</p>
         {kept.length > 0 && kept.length < list.practices.length && <p className="small quiet">{`Kept: ${kept.map((k) => k.practice.title).join(', ')}.`}</p>}
         {rows.length > 0 && (

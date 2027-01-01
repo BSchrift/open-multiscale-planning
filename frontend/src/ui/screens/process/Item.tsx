@@ -21,6 +21,7 @@ import { taskAttachments } from '../../../core/queries';
 import { tagsOf } from '../../../core/tags';
 import type { TagColour } from '../../../core/tags';
 import type { Fields, Task } from '../../../core/types';
+import { typing } from '../../app/keyboard';
 import { useApp, useMutation, useQuery } from '../../app/store';
 import { Attachments, useStorage } from '../../components/attachments/Attachments';
 import { LinkOffer, useLinkOffer } from '../../components/attachments/LinkOffer';
@@ -32,6 +33,7 @@ import { OneOffDateForm } from '../../components/oneoff';
 import { Popover } from '../../components/Popover';
 import { Sheet } from '../../components/Sheet';
 import { useToast } from '../../components/Toast';
+import { useStaysInView } from '../../components/useStaysInView';
 import { Button } from '../../components/ds/Button';
 import { Fold } from '../../components/ds/Fold';
 import { Icon } from '../../components/ds/Icon';
@@ -128,6 +130,9 @@ export function Item(props: {
   const saveNotes = async () => {
     if (await props.save({ notes: notes.trim() ? notes : null })) setEditing(null, true);
   };
+  // Once the keyboard goes, the bar it had put away comes back, over these.
+  const notesButtons = useRef<HTMLDivElement>(null);
+  useStaysInView(notesButtons, () => !typing(document.activeElement), phone && editing === 'notes');
   // The open title or date form sets its own once it draws, after this.
   props.pending.current = editing === 'notes' && notes !== (task.notes ?? '') ? () => props.save({ notes: notes.trim() ? notes : null }) : null;
 
@@ -338,7 +343,7 @@ export function Item(props: {
         {props.cut && <p className="pxcutnote">{`The description was cut to ${number.format(MAX_NOTES)} characters.`}</p>}
         {/* A press keeps the field's focus: on phone the thumb bar, away while the keyboard is up, would come back on the
             press and move the button out from under the tap. */}
-        <div className="row" onPointerDown={(event) => event.preventDefault()}>
+        <div ref={notesButtons} className="row" onPointerDown={(event) => event.preventDefault()}>
           <Button variant="primary" size="compact" className={phone ? 'grow' : undefined} type="button" onClick={() => void saveNotes()}>
             Save
             {plainCap(saveNotesKey())}

@@ -23,6 +23,7 @@ import { downloadFile } from '../../../platform/download';
 import { useDrawn } from '../../app/drawn';
 import { useApp, useMutation, useQuery } from '../../app/store';
 import { Sheet } from '../Sheet';
+import { useStaysInView } from '../useStaysInView';
 import { useToast } from '../Toast';
 import { LinkOffer, useLinkOffer } from './LinkOffer';
 import { photoName, sha256Base64, shrinkPhoto } from './photo';
@@ -398,6 +399,9 @@ function LinkForm(props: { onAdd(link: NewAttachment): unknown; onCancel(): void
     form.current?.scrollIntoView?.({ block: 'nearest' });
     first.current?.focus();
   }, []);
+  // And again once the keyboard is up, which makes the popup shorter and puts its buttons over the name: iOS 26's arrows
+  // pass over a field that's covered, so Next stayed in the address and the name went on its end.
+  useStaysInView(form, () => !!form.current?.contains(document.activeElement));
   const btn = { size: 'compact' as const };
   const submit = (event: FormEvent) => {
     event.preventDefault();

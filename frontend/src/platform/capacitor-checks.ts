@@ -498,6 +498,11 @@ button('Seed long project', () =>
       const goal = (await getRecord(w.sql, 'project', s.project))?.objective_id ?? null;
       const late = await w.create('project', { objective_id: goal, title: 'Build a proofing box', state: 'active', start: addDays(s.on, -30), end: addDays(s.on, -2) });
       await w.create('task', { kind: 'project', project_id: late, milestone_id: null, title: 'Cut the plywood', estimate_min: 60 });
+      // Short while its done tasks wait behind Show done, and long once it's done, when its page lists them all.
+      const crates = await w.create('project', { objective_id: goal, title: 'Paint the crates', state: 'active', start: addDays(s.on, -30), end: addDays(s.on, 20) });
+      for (let i = 1; i <= 2; i++) await w.create('task', { kind: 'project', project_id: crates, milestone_id: null, title: `Paint crate ${i}`, estimate_min: 30 });
+      for (let i = 1; i <= 14; i++)
+        await w.create('task', { kind: 'project', project_id: crates, milestone_id: null, title: `Sand crate ${i}`, estimate_min: 30, done_at: toInstant(s.now - (40 - i) * 24 * 60 * MINUTE_MS) });
     },
   }),
 );
@@ -509,7 +514,58 @@ button('Seed long goal', () =>
     },
   }),
 );
-// PROBE
+// PROBE: boxes that scroll, as a page's pane is styled but for one thing each, and whether a finger moves them once what's in
+// them has grown past them. Drawn whole and short, then grown a moment later, unless it's long from the start.
+const PANE = 'position:fixed;inset:120px 0 0;background:#fff;overflow-y:auto;display:flex;flex-direction:column;gap:20px;padding:20px 16px 186px;touch-action:pan-y pinch-zoom;';
+const BOXES: Record<string, { css: string; from?: number; inner?: string }> = {
+  'as the pane': { css: PANE },
+  'long from the start': { css: PANE, from: 30 },
+  'no touch-action': { css: PANE.replace('touch-action:pan-y pinch-zoom;', '') },
+  'touch-action auto': { css: PANE.replace('pan-y pinch-zoom', 'auto') },
+  'manipulation': { css: PANE.replace('pan-y pinch-zoom', 'manipulation') },
+  'block, not flex': { css: PANE.replace('display:flex;flex-direction:column;gap:20px;', '') },
+  'overflow scroll': { css: PANE.replace('overflow-y:auto', 'overflow-y:scroll') },
+  'a pixel too long': { css: PANE, inner: 'min-height:calc(100% + 1px);flex:none' },
+};
+button('Scroll boxes', async () => {
+  const say = document.createElement('p');
+  say.style.cssText = 'position:fixed;top:60px;left:16px;right:16px;z-index:3;background:#ffd';
+  document.body.append(say);
+  let box: HTMLElement | null = null;
+  const show = (name: string) => {
+    box?.remove();
+    const { css, from = 4, inner = '' } = BOXES[name]!;
+    box = document.createElement('div');
+    box.style.cssText = css;
+    const rows = document.createElement('div');
+    rows.style.cssText = inner;
+    const add = (n: number) => {
+      for (let i = 0; i < n; i++) {
+        const row = document.createElement('div');
+        row.textContent = `Row ${rows.childElementCount + 1}`;
+        row.style.height = '44px';
+        rows.append(row);
+      }
+    };
+    add(from);
+    box.append(rows);
+    document.body.append(box);
+    say.textContent = `box ${name}: 0`;
+    box.addEventListener('scroll', (e) => (say.textContent = `box ${name}: ${Math.round((e.target as HTMLElement).scrollTop)}`));
+    setTimeout(() => {
+      add(30 - from);
+      say.textContent = `box ${name}: grown`;
+    }, 700);
+  };
+  for (const [i, name] of Object.keys(BOXES).entries()) {
+    const pick = document.createElement('button');
+    pick.textContent = `B${i}`;
+    pick.style.cssText = `position:fixed;top:90px;left:${8 + i * 46}px;min-width:42px;min-height:28px;margin:0;z-index:4`;
+    pick.onclick = () => show(name);
+    document.body.append(pick);
+  }
+  return 'boxes';
+});
 button('Hold a row that goes', async () => {
   for (const [text, ms] of [['Hold me', 300], ['Tap me', 0]] as const) {
     const row = document.createElement('p');

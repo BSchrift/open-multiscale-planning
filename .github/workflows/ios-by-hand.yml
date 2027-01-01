@@ -24,10 +24,11 @@ jobs:
   # ci.yml's ios-simulator job, which says why each value is what it is. infrastructure/test/ci-changes.test.ts keeps the
   # two the same.
   ios-by-hand:
-    runs-on: xcode-27
+    runs-on: macos-26
     env:
-      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
-      # Only while the stuck scroll is looked for.
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+      # The iOS and size of a phone in use that no other run has: this image's newest Simulator is iOS 26.5.
+      IOS_DEVICE: iPhone 13 Pro
       MULTISCALE_ONLY: ScrollUITests
     strategy:
       fail-fast: false

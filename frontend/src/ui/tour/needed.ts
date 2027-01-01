@@ -2,12 +2,22 @@
 // whether a step is over the page now. What it has shown is in progress.ts, which comes with the tour.
 
 import { useSyncExternalStore } from 'react';
+import { kept as goesBackTo } from '../app/again';
 
 const listeners = new Set<() => void>();
-/** `over`: a step is over the page, with everything under it out of sight and out of reach. `needed`: what storage would say, where it won't take it. */
-const now: { over?: boolean; needed?: boolean | undefined } = {};
+/**
+ * `over`: a step is over the page, with everything under it out of sight and out of reach. `needed`: what storage would say,
+ * where it won't take it. `again`: the one being shown again from Settings, which a page started afresh goes on with.
+ */
+interface Now {
+  over?: boolean;
+  needed?: boolean | undefined;
+  again?: { id: string; pages: string[] } | undefined;
+}
+const now: Now = { needed: goesBackTo.tour && true, again: goesBackTo.tour };
+export const tourAgain = () => now.again;
 
-export function tourIs(next: typeof now) {
+export function tourIs(next: Now) {
   Object.assign(now, next);
   listeners.forEach((listener) => listener());
 }

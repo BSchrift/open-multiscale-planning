@@ -21,6 +21,8 @@ export interface LazyScreen<P = ScreenProps> {
 
 // React.lazy keeps a failed load for good, so each screen that failed swaps in a fresh one to try again.
 const failed = new Set<() => void>();
+/** Those whose code has been asked for, and hasn't come. */
+const waiting = new Set<() => void>();
 
 export function lazyScreen<P extends object = ScreenProps>(load: () => Promise<ScreenModule<P>>): LazyScreen<P> {
   let loading: Promise<ScreenModule<P>> | undefined;
@@ -38,12 +40,15 @@ export function lazyScreen<P extends object = ScreenProps>(load: () => Promise<S
     // shortcut: one that fails while the browser says it's online, such as behind a captive portal, can stay failed
     // like that until a reload; reload on Try again if that shows up.
     if (!navigator.onLine && /^https?:$/.test(location.protocol)) return Promise.reject(fail('offline'));
+    waiting.add(reset);
     return (loading = load().then(
       (module) => {
+        waiting.delete(reset);
         loaded = module.default;
         return module;
       },
       (error: unknown) => {
+        waiting.delete(reset);
         loading = undefined;
         throw fail(error);
       },
@@ -51,6 +56,7 @@ export function lazyScreen<P extends object = ScreenProps>(load: () => Promise<S
   };
   let Lazy = lazy(get);
   const reset = () => {
+    loading = undefined;
     Lazy = lazy(get);
   };
   const Screen = (props: P) => {
@@ -65,6 +71,13 @@ export function lazyScreen<P extends object = ScreenProps>(load: () => Promise<S
 function retryFailedScreens() {
   for (const reset of failed) reset();
   failed.clear();
+}
+
+/** Another go at every screen that isn't here, whether its code failed or was only never heard from. */
+export function askAgain() {
+  for (const reset of waiting) reset();
+  waiting.clear();
+  retryFailedScreens();
 }
 
 // Back online, a screen that failed offline loads afresh, even one whose page has closed since.

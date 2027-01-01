@@ -76,7 +76,7 @@ function useSigningOut(state: 'pressed' | 'done' | null, left: number, signingIn
 }
 
 export default function Screen(props: ScreenProps) {
-  return props.params.again ? <SetupAgain shows={props.params.again === 'show'} layout={props.layout} close={props.close} /> : <FirstRun layout={props.layout} />;
+  return props.params.again ? <SetupAgain layout={props.layout} close={props.close} /> : <FirstRun layout={props.layout} />;
 }
 
 function FirstRun(props: { layout: Layout }) {
@@ -127,7 +127,7 @@ function FirstRun(props: { layout: Layout }) {
     return true;
   });
   // The app after this one opens where this says, once.
-  useEffect(() => void (start.flow = start.route = undefined), []);
+  useEffect(() => void (start.flow = start.route = start.overlay = undefined), []);
   const saving = useRef(false);
   const done = async (then: Then) => {
     if (saving.current) return;

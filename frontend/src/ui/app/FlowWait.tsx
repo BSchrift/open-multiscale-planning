@@ -1,56 +1,101 @@
-// What a flow shows until its screen has drawn something. A flow covers the tab bar, so one whose code, data or storage never
-// answers would leave somebody on an empty page: after a moment this says it's loading, and after a few seconds it offers
-// the way out. It's in the app's first load, as it's there for when nothing more can be loaded.
+// What's shown until a flow or an overlay has drawn something. A flow covers the tab bar, and a page may put itself out of
+// reach behind an overlay, so one whose code, data or storage never answers would leave somebody stuck: after a moment this
+// says it's loading, and after a few seconds it offers another go and the way out. It's in the app's first load, as it's
+// there for when nothing more can be loaded.
 
-import { useEffect, useState } from 'react';
-import type { RefObject } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { diagnosticLog } from '../../core/diagnosticLog';
 import type { LogLevel } from '../../core/diagnosticLog';
-import type { Overlay } from './nav';
-import { Ways } from './screenLoad';
+import { tourAgain } from '../tour/needed';
+import { startAgain } from './again';
+import { useOptionalNav, useOverlay } from './nav';
+import type { AreaId } from './registry';
+import { askAgain, Ways } from './screenLoad';
+import { useApp } from './store';
 
-/** Most flows draw well before this, and so never show it. */
+/** Most draw well before this, and so never show it. */
 const SOON = 400;
-const LONG = 3000;
+export const LONG = 3000;
+const DREW = -1;
 
-export function FlowWait({ flow, frame, close }: { flow: Overlay; frame: RefObject<HTMLElement | null>; close(): void }) {
+/** Beside what a flow draws, in the same box. Or `over`, an overlay's, there only while the overlay's code isn't. */
+export function FlowWait({ area, over, back, redraw }: { area: AreaId; over: boolean; back: (() => void) | undefined; redraw(): void }) {
   const [waited, setWaited] = useState(0);
+  const box = useRef<HTMLDivElement>(null);
+  const nav = useOptionalNav();
+  const overlay = useOverlay();
+  const { platform } = useApp();
   useEffect(() => {
-    const from = performance.now();
+    const frame = box.current!.parentElement!;
     let now = 0;
-    const say = (level: LogLevel, what: string) => diagnosticLog.add(level, 'flow', `${flow.area} ${what} after ${Math.round(performance.now() - from)} ms`);
-    const timer = setInterval(() => {
-      const ms = performance.now() - from;
-      const was = now;
-      // Its screen, or what it says where it couldn't open (screenLoad.tsx).
-      const drew = [...frame.current!.children].find((el) => el.textContent && !el.matches('.flowwait'));
-      now = drew || ms < SOON ? 0 : ms < LONG ? SOON : LONG;
-      if (now > was && now === LONG) say('warn', 'still empty');
-      if (drew) {
-        clearInterval(timer);
-        if (drew.matches('[role="alert"]')) say('error', 'failed');
-        else if (was === LONG) say('info', 'drew');
-      }
-      setWaited(now);
-    }, 200);
-    return () => {
-      clearInterval(timer);
-      if (now === LONG) say('warn', 'left empty');
+    let from = 0;
+    let timer = 0;
+    const say = (level: LogLevel, what: string) => diagnosticLog.add(level, 'flow', `${area} ${what} after ${Math.round(performance.now() - from)} ms`);
+    // Gone before the screen is seen beside it, and drawn whatever has become of React's own way of drawing later.
+    const show = (next: number) => flushSync(() => setWaited((now = next)));
+    const wait = () => {
+      from = performance.now();
+      timer = window.setTimeout(() => {
+        show(SOON);
+        timer = window.setTimeout(() => {
+          show(LONG);
+          say('warn', 'still empty');
+        }, LONG - SOON);
+      }, SOON);
     };
-  }, [flow, frame]);
+    const look = (show: (next: number) => void) => {
+      const drew = [...frame.children].find((el) => el.textContent && !el.matches('.flowwait'));
+      // What it says where it couldn't open (screenLoad.tsx), from where it may be tried again, and wait again.
+      const failed = drew?.matches('[role="alert"]');
+      if (drew && now !== DREW) {
+        clearTimeout(timer);
+        if (failed) say('error', 'failed');
+        else if (now === LONG) say('info', 'drew');
+        show(DREW);
+      } else if (!drew && now === DREW) {
+        show(0);
+        wait();
+      }
+      if (drew && !failed) seen.disconnect();
+    };
+    const seen = new MutationObserver(() => look(show));
+    wait();
+    if (!over) {
+      seen.observe(frame, { childList: true, subtree: true });
+      look((next) => setWaited((now = next)));
+    }
+    return () => {
+      clearTimeout(timer);
+      seen.disconnect();
+      // Left, or an overlay's code came.
+      if (now === LONG) say('info', 'over');
+    };
+  }, [area, over]);
+  if (waited === DREW) return null;
   // Started afresh, the page asks for the code again, and for its storage, which one that has lost it never gets back. The
-  // flow is kept with the page's place in the browser's history, which a reload keeps, and asks nothing of storage.
+  // Mac app doesn't let its page do that, so there it's drawn again in place.
   const again = () => {
-    history.replaceState({ ...(history.state as object | null), flow }, '');
-    location.reload();
+    if (platform.kind !== 'electron') return startAgain({ route: nav?.route, flow: nav?.flow, overlay, tour: tourAgain() });
+    askAgain();
+    redraw();
   };
-  return waited ? (
-    <div className="stack8 flowwait">
-      <p className="row" role="status">
-        <span className="spinner" aria-hidden="true" />
-        Loading…
+  const says = waited === LONG ? 'Still loading…' : waited ? 'Loading…' : '';
+  return (
+    <div ref={box} className="flowwait">
+      {/* There before it says anything, or a screen reader may not read it. */}
+      <p className="sr" role="status">
+        {says}
       </p>
-      {waited === LONG && <Ways again={again} back={close} />}
+      {says && (
+        <div className="stack8">
+          <p className="row" aria-hidden="true">
+            <span className="spinner" />
+            {says}
+          </p>
+          {waited === LONG && <Ways again={again} back={back} />}
+        </div>
+      )}
     </div>
-  ) : null;
+  );
 }

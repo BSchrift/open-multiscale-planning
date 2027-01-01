@@ -382,6 +382,50 @@ describe('attachments in the popup', () => {
       await tryAgain(again);
     });
 
+    // As a phone does to a page it ends while the app sleeps: only its name can be left.
+    it('is still said to be unsaved once the page has loaded again, until it is added or dismissed', async () => {
+      // The page that goes takes what it listened for with it.
+      const asking = vi.spyOn(window, 'addEventListener');
+      const gone = () => asking.mock.calls.forEach(([name, listener]) => name === 'beforeunload' && window.removeEventListener(name, listener as EventListener));
+      const reload = async () => {
+        cleanup();
+        gone();
+        vi.resetModules();
+        const [{ renderScreen: render }, { meta }] = [await import('../../app/testing'), { meta: META.lastSyncAt }];
+        const t = await render('task', {
+          sync: server().sync,
+          presentation: 'overlay',
+          params: { task: 't1' },
+          seed: async (w) => {
+            await w.create('task', { kind: 'inbox', title: 'Fix the gate' }, 't1');
+            await setMeta(w.sql, meta, '2026-11-02T19:00:00Z');
+          },
+        });
+        const section = within(await screen.findByRole('dialog')).getByRole('region', { name: 'Attachments' });
+        await within(section).findByRole('button', { name: 'Add photo' });
+        return { t, section };
+      };
+      const first = await reload();
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      first.t.platform.files.put = broken;
+      choosePhoto(first.section);
+      await within(first.section).findByRole('alert');
+      fireEvent.change(within(first.section).getByLabelText('Add file', { selector: 'input' }), { target: { files: [pdfFile()] } });
+      await waitFor(() => expect(within(first.section).getAllByRole('alert')).toHaveLength(2));
+
+      const again = await reload();
+      expect(within(again.section).getAllByRole('alert').map((e) => e.textContent)).toEqual(["Couldn't save Whiteboard.jpg. Add it again. Dismiss", "Couldn't save Lease.pdf. Add it again. Dismiss"]);
+      // Nothing of theirs is here to lose, so the page closes without asking.
+      expect(window.dispatchEvent(new Event('beforeunload', { cancelable: true }))).toBe(true);
+      choosePhoto(again.section);
+      await waitFor(() => expect(within(again.section).getAllByRole('alert')).toHaveLength(1));
+      await userEvent.click(within(again.section).getByRole('button', { name: 'Dismiss Lease.pdf' }));
+      expect(within(again.section).queryByRole('alert')).toBeNull();
+      expect(within((await reload()).section).queryByRole('alert')).toBeNull();
+      expect(localStorage.getItem('multiscale.unsavedFiles')).toBeNull();
+      gone();
+    });
+
     it('asks before the page closes, as with any change not saved', async () => {
       const leaving = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
       const { t, section } = await show();

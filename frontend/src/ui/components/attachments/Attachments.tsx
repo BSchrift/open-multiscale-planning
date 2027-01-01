@@ -12,6 +12,8 @@ import { formatTime, nowInstant } from '../../../core/dates';
 import { OpenError, withFiles } from '../../../core/files';
 import { FILE_ACCEPT, FILE_TYPES, fileName, fileType, HEAD_BYTES } from '../../../core/fileTypes';
 import type { UploadState, Usage } from '../../../core/files';
+import { readUnsaved, writeUnsaved } from '../../../core/unsavedFiles';
+import type { UnsavedFile } from '../../../core/unsavedFiles';
 import { answerOffer } from '../../../core/linkOffers';
 import type { FoundLink } from '../../../core/linkOffers';
 import type { RecordWrite } from '../../../core/plan';
@@ -88,16 +90,28 @@ export async function keepBytes(files: FileStore, id: string, a: NewAttachment):
 
 type Stored = Extract<NewAttachment, { sha256: string }>;
 
-/** One that couldn't be saved, and what to say of it. */
-interface Unsaved {
-  file: Stored;
+/** One that couldn't be saved, and what to say of it. Once the page has loaded again, only its name is left. */
+interface Unsaved extends UnsavedFile {
+  file?: Stored;
   why: string;
 }
+const UNSAVED_KEY = 'multiscale.unsavedFiles';
+/** Local storage, which a private window can block. */
+const storedNames = (use: (names: Storage) => void) => {
+  try {
+    use(localStorage);
+  } catch {
+    // Then they're held while the page is open alone.
+  }
+};
 /**
  * Those that couldn't be saved, by the task or note they're for. Held while the app is open, for Try again, whenever its
  * popup closes: one just taken may be nowhere else.
  */
 const unsavedFor = new Map<string, readonly Unsaved[]>();
+storedNames((names) => {
+  for (const [subject, files] of readUnsaved(names.getItem(UNSAVED_KEY))) unsavedFor.set(subject, files.map((file) => ({ ...file, why: `Couldn't save ${file.name}. Add it again.` })));
+});
 const unsavedListeners = new Set<() => void>();
 const NONE: readonly Unsaved[] = [];
 const askToStay = (event: BeforeUnloadEvent) => event.preventDefault();
@@ -105,11 +119,18 @@ function setUnsaved(subject: string, change: (all: readonly Unsaved[]) => readon
   const next = change(unsavedFor.get(subject) ?? NONE);
   if (next.length) unsavedFor.set(subject, next);
   else unsavedFor.delete(subject);
+  storedNames((names) => {
+    const kept = writeUnsaved(unsavedFor);
+    if (kept) names.setItem(UNSAVED_KEY, kept);
+    else names.removeItem(UNSAVED_KEY);
+  });
   // The browser asks before the page closes, and the Mac app before it quits, as with any change not saved (useLeave).
-  if (unsavedFor.size) window.addEventListener('beforeunload', askToStay);
+  if ([...unsavedFor.values()].flat().some(({ file }) => file)) window.addEventListener('beforeunload', askToStay);
   else window.removeEventListener('beforeunload', askToStay);
   unsavedListeners.forEach((listener) => listener());
 }
+/** Saved, added again, or dismissed. */
+const forgetUnsaved = (subject: string, sha256: string) => setUnsaved(subject, (all) => all.filter((u) => u.sha256 !== sha256));
 const onUnsaved = (listener: () => void) => {
   unsavedListeners.add(listener);
   return () => void unsavedListeners.delete(listener);
@@ -241,23 +262,23 @@ function AddAttachment(props: { count: number; on: 'task' | 'note'; subject?: st
           {problem}
         </p>
       )}
-      {unsaved.map(({ file, why }) => (
-        <p key={file.sha256} className="small attachalert" role="alert">
+      {unsaved.map(({ file, name, sha256, why }) => (
+        <p key={sha256} className="small attachalert" role="alert">
           {why}{' '}
-          {/* At the limit it waits for room, which the line under it says. */}
-          {!atLimit && (
+          {/* At the limit, Try again waits for room, which the line under it says. */}
+          {(!file || !atLimit) && (
             <button
               className="link small"
               type="button"
-              aria-label={`Try again to save ${file.name}`}
+              aria-label={file ? `Try again to save ${name}` : `Dismiss ${name}`}
               onClick={() => {
                 // Focus goes on to Add link, before the line goes.
                 linkButton.current?.focus();
-                setUnsaved(subject, (all) => all.filter((u) => u.file !== file));
-                void addStored(file);
+                forgetUnsaved(subject, sha256);
+                if (file) void addStored(file);
               }}
             >
-              Try again
+              {file ? 'Try again' : 'Dismiss'}
             </button>
           )}
         </p>
@@ -365,9 +386,10 @@ export function Attachments(props: {
     const made = await withFiles([id], async () => ((why = await keepBytes(platform.files, id, a)) ? undefined : create.run(id, recordOf(a))));
     if (!made) {
       // Here rather than in the popup, which may have closed by now.
-      if (a.kind !== 'link') setUnsaved(subject, (all) => [...all.filter((u) => u.file.sha256 !== a.sha256), { file: a, why: why ?? `Couldn't save ${a.name}.` }]);
+      if (a.kind !== 'link') setUnsaved(subject, (all) => [...all.filter((u) => u.sha256 !== a.sha256), { file: a, name: a.name, sha256: a.sha256, why: why ?? `Couldn't save ${a.name}.` }]);
       return false;
     }
+    if (a.kind !== 'link') forgetUnsaved(subject, a.sha256);
     onWrite?.({ type: 'attachment', id, fields: { deleted_at: nowInstant(clock) } });
     return true;
   };

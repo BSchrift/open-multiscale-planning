@@ -472,6 +472,17 @@ test('in WebKit, with the process that holds the storage really ended, what is a
     await page.evaluate(() => window.dispatchEvent(new Event('online')));
     await page.clock.runFor(5_000);
     await expect(section.getByText(/lost before it uploaded/)).toHaveCount(3);
+
+    // And one still unsaved when the page is loaded again, as the phone can do to it, is said to be.
+    await kept.break(true);
+    await choose(section, { ...KEYS, name: 'Spare keys.txt', buffer: Buffer.from('Under the mat') });
+    await expect(section.getByRole('button', { name: 'Try again to save Spare keys.txt' })).toBeVisible();
+    await page.reload();
+    await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /^Inbox/ }).click();
+    await pane(page, 'Inbox').getByRole('button', { name: 'Fix the gate', exact: true }).click();
+    await expect(section.getByText("Couldn't save Spare keys.txt. Add it again.")).toBeVisible();
+    await section.getByRole('button', { name: 'Dismiss Spare keys.txt' }).click();
+    await expect(section.getByText(/Spare keys/)).toHaveCount(0);
   } finally {
     await context.close();
   }

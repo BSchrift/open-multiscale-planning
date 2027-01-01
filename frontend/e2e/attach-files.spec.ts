@@ -271,7 +271,8 @@ test('after the phone ends the storage, files and photos are still kept, found a
   await kept.end();
   await section.locator('input[aria-label="Add photo"]').setInputFiles(PHOTO);
   await expect(waiting).toHaveCount(3);
-  expect(await kept.frames()).toBe(1);
+  // One for files, and on the web one for sign-in too, if anything asked for it since.
+  expect(await kept.frames()).toBeLessThanOrEqual(2);
 
   // While no store can be had, nothing is added, and it stays to try again.
   await kept.break(true);

@@ -53,6 +53,12 @@ export interface Page {
   back?: string;
   /** The tab to go to first, in a tour that travels. */
   go?: TabId & AreaId;
+  /** In one that doesn't, where it is, for going back to it and on again (ways.ts): the flow it's in, */
+  in?: 'setup' | 'planning' | 'plan';
+  /** the page of that, where it isn't the one of its own name, */
+  on?: string;
+  /** and what it has open over that. */
+  over?: 'process';
   steps: readonly Step[];
 }
 

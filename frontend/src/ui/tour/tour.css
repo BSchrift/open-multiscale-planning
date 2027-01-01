@@ -205,7 +205,8 @@ body:has(.tour) :is(.toast, .toastgone, .pktoast) {
   position: relative;
   display: flex;
   flex: none;
-  flex-wrap: wrap;
+  /* Where they don't all fit on a line, the way out is under the way on and back. */
+  flex-wrap: wrap-reverse;
   align-items: center;
   gap: var(--space-2) var(--space-3);
   padding: var(--space-3) var(--space-4) var(--space-4);
@@ -216,8 +217,17 @@ body:has(.tour) :is(.toast, .toastgone, .pktoast) {
   box-shadow: inset 0 1px 0 var(--ink-2);
 }
 
-.tour-main {
+.tour-go {
+  display: flex;
+  flex-wrap: wrap-reverse;
+  justify-content: flex-end;
+  gap: var(--space-2) var(--space-3);
   margin-left: auto;
+}
+
+.tour .tour-foot .tour-go > :is(.tour-back.tour-back.tour-back, .tour-main.tour-main.tour-main) {
+  flex: none;
+  white-space: nowrap;
 }
 
 [data-layout] .tour .tour-other {
@@ -232,6 +242,10 @@ body:has(.tour) :is(.toast, .toastgone, .pktoast) {
 /* How far along it is: a ringed tail, a ring for each page, filled as far as this one. */
 .tour-count {
   display: inline-flex;
+  float: right;
+  align-items: center;
+  height: 1lh;
+  margin-left: var(--space-3);
 }
 
 .tour-count i {
@@ -264,7 +278,7 @@ body:has(.tour) :is(.toast, .toastgone, .pktoast) {
   }
 }
 
-/* On the narrowest the words do too, and at the largest text the buttons have a line each. */
+/* On the narrowest the words do too. */
 @media (max-width: 359px) {
   .tour-words {
     padding: var(--space-3) var(--space-4) 0;
@@ -274,6 +288,7 @@ body:has(.tour) :is(.toast, .toastgone, .pktoast) {
     padding: var(--space-2) var(--space-3) var(--space-3) var(--space-4);
   }
 
+  .tour .tour-foot .tour-back.tour-back.tour-back,
   .tour .tour-foot .tour-main.tour-main.tour-main,
   .tour .tour-foot .tour-other.tour-other.tour-other {
     font-size: clamp(var(--fs-meta), 12vw, var(--fs-body));
@@ -304,6 +319,9 @@ body:has(.tour) :is(.toast, .toastgone, .pktoast) {
 }
 
 .tour-beside .tour-tip[data-short] .tour-foot {
+  flex: 1 1 auto;
+  max-width: 100%;
+  box-sizing: border-box;
   padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
 }
 

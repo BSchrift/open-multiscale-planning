@@ -261,8 +261,8 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
       await check('process-where');
       await menu();
       await steps('process-week');
-      // On the smallest phone the longest words need the room.
-      done(height < 600 && width < 360 ? 1 : 0);
+      // On the smallest phone, and in the smallest window at Larger, the longest words need the room.
+      done((height < 600 && width < 360) || (height <= 600 && look.text === 'larger') ? 1 : 0);
     });
 
     test(`covers nothing as the week is planned, ${size}`, async ({ page }, info) => {

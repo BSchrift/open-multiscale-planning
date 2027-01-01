@@ -91,7 +91,7 @@ export function CalendarHours(props: { layout: Layout; heading: RefObject<HTMLHe
             Back
           </Button>
         )}
-        <Button className={phone ? 'grow' : undefined} variant="primary" type="button" onClick={props.onDone}>
+        <Button className={phone ? 'grow' : undefined} variant="primary" type="button" data-tour-to="mind" onClick={props.onDone}>
           Continue
         </Button>
       </div>

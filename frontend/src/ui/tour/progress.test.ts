@@ -1,7 +1,7 @@
 import { renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { tourIs, useTour } from './needed';
-import { begun, endAgain, pageShown, progressOf, setupFinished, setupPassed, showAgain, shownAgain, startOver, tourOver } from './progress';
+import { begun, endAgain, goneTo, pageShown, progressOf, setupFinished, setupPassed, showAgain, shownAgain, startOver, tourOver } from './progress';
 import { TOURS } from './tours';
 
 const [week, around, stretch] = TOURS as [(typeof TOURS)[number], (typeof TOURS)[number], (typeof TOURS)[number]];
@@ -144,4 +144,28 @@ it("remembers for the session where storage won't take it", () => {
   expect(JSON.parse(localStorage.getItem('multiscale.tour.first-week')!)).toMatchObject({ pages: ['inbox', 'process'] });
   tourOver(around.id, 'finished');
   expect(progressOf('around').over).toBe('finished');
+});
+
+describe('gone back to a step', () => {
+  for (const again of [false, true])
+    it(`is picked up there, with what comes after it to be shown again, and is as it was once it's gone on from${again ? ', shown again' : ''}`, () => {
+      if (again) showAgain('first-week');
+      else setupFinished(true);
+      for (const page of ['hours', 'mind', 'inbox', 'pick']) pageShown(week, page);
+      const shown = progressOf('first-week').pages;
+      goneTo('first-week', ['hours', 'mind'], 'inbox-process');
+      expect(progressOf('first-week')).toEqual({ pages: ['hours', 'mind'], at: 'inbox-process', here: true });
+      expect(app()).toBe(true);
+      // On at the next page, which shows it, with everything before that shown already.
+      pageShown(week, 'schedule', shown);
+      expect(progressOf('first-week')).toEqual({ pages: [...shown, 'schedule'], here: true });
+    });
+
+  it('is over as it would have been, where it was gone back from the last page', () => {
+    for (const page of stretch.pages.slice(0, -1)) pageShown(stretch, page.id);
+    const shown = progressOf('first-stretch').pages;
+    goneTo('first-stretch', [], 'stretch-goals');
+    pageShown(stretch, 'finish', shown);
+    expect(progressOf('first-stretch').over).toBe('finished');
+  });
 });

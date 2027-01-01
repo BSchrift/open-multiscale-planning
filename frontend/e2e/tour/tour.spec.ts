@@ -179,7 +179,7 @@ test('takes the person round the app by itself once a week is planned, and ends 
   await expect(tip(page)).toContainText('5 of 5');
   await expect(main(page)).toHaveText(voice.finish);
   // There's nothing left to skip, so Escape is done too.
-  await expect(tip(page).getByRole('button')).toHaveCount(1);
+  await expect(tip(page).getByRole('button')).toHaveText([voice.back, voice.finish]);
   await page.keyboard.press('Escape');
   await gone(page);
   await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Today' })).toHaveAttribute('aria-current', 'page');

@@ -14,6 +14,8 @@ export interface Words {
 }
 
 interface Voice {
+  /** Goes back to the step before. */
+  back: string;
   /** Goes on to the next step. */
   next: string;
   /** A page's last step, which leaves the person to do the page. */
@@ -34,6 +36,7 @@ interface Voice {
 }
 
 export const voice: Voice = {
+  back: 'Back',
   next: 'Next',
   handOver: 'Go ahead',
   finish: "That's it",

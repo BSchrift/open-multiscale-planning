@@ -813,6 +813,7 @@ export function PlanFlow(props: { data: PlanData; tour: boolean; layout: Layout;
           <button
             key={key}
             type="button"
+            data-tour-to={key}
             className={`${phone ? 'flowstep' : 'steptab'}${key === step ? ' on' : ''}`}
             aria-current={key === step ? 'step' : undefined}
             aria-label={`${phone ? '' : `${i + 1}. `}${NAMES[key]}${done ? ', done' : ''}${n ? `, ${n.long}` : ''}`}

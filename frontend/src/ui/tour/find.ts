@@ -12,7 +12,7 @@ export const SHELL: Record<string, string> = {
 const named = (name: string) => [...document.querySelectorAll<HTMLElement>(SHELL[name] ?? `[data-tour="${name}"]`)];
 
 /** Laid out and on a page that's showing: not in a hidden tab, nor a page on its way out. */
-function drawn(el: HTMLElement): boolean {
+export function onPage(el: HTMLElement): boolean {
   if (el.parentElement?.closest('[aria-hidden="true"], [inert]')) return false;
   const { width, height } = el.getBoundingClientRect();
   return width > 0 && height > 0 && getComputedStyle(el).visibility !== 'hidden';
@@ -20,7 +20,7 @@ function drawn(el: HTMLElement): boolean {
 
 /** A step's component: the first drawn, or every one drawn for a step that lights them together. */
 export function componentsOf(name: string, together = false): HTMLElement[] {
-  const all = named(name).filter(drawn);
+  const all = named(name).filter(onPage);
   return together ? all : all.slice(0, 1);
 }
 
@@ -59,7 +59,7 @@ export function clipOf(el: HTMLElement, from = el.parentElement): Clip {
   }
   // Above everything, such as a sheet or the tab bar itself, nothing is over it.
   if (el.closest(`${FOOT}, .fab, .tabsearch, [role="dialog"]`)) return clip;
-  const over = (find: string) => [...document.querySelectorAll<HTMLElement>(find)].filter((b) => !b.contains(el) && drawn(b)).map((b) => b.getBoundingClientRect());
+  const over = (find: string) => [...document.querySelectorAll<HTMLElement>(find)].filter((b) => !b.contains(el) && onPage(b)).map((b) => b.getBoundingClientRect());
   const middle = (clip.top + clip.bottom) / 2;
   for (const r of over(FOOT)) if (r.top > middle) clip.bottom = Math.min(clip.bottom, r.top);
   if (el.closest('.planning, .today')) for (const r of over(HEAD)) if (r.bottom < middle) clip.top = Math.max(clip.top, r.bottom);
@@ -70,7 +70,7 @@ export function clipOf(el: HTMLElement, from = el.parentElement): Clip {
 export function clearOf(el: HTMLElement, scroller: HTMLElement): Clip {
   const clip = clipOf(el, scroller);
   const add = document.querySelector<HTMLElement>('.fab');
-  if (!add || add.contains(el) || !drawn(add)) return clip;
+  if (!add || add.contains(el) || !onPage(add)) return clip;
   const r = add.getBoundingClientRect();
   return el.getBoundingClientRect().right > r.left ? { ...clip, bottom: Math.min(clip.bottom, r.top) } : clip;
 }

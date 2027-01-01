@@ -325,6 +325,7 @@ function Flow(props: { week: LocalDate; current: LocalDate; tour: boolean; plans
           <button
             key={label}
             type="button"
+            data-tour-to={['inbox', 'pick', 'schedule', 'review'][i]}
             className={`${className === 'steps' ? 'steptab' : 'flowstep'}${i === step ? ' on' : ''}${n === 0 ? ' none' : ''}`}
             aria-current={i === step ? 'step' : undefined}
             aria-label={n === undefined ? undefined : `${label}, ${n ? left : 'nothing to decide'}`}

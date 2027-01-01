@@ -10,21 +10,22 @@ const firstWeek = {
   pages: [
     // What's spoken for already comes before anything is planned, or Does it fit? is wrong. The calendar's question isn't there when it's connected, or signed out.
     // A press on the hours would change one of them, with nothing said and no Undo.
-    { id: 'hours', setup: true, at: 'hours-free', steps: [{ id: 'hours-calendar' }, { id: 'hours-free', looks: 'always' }] },
-    { id: 'mind', setup: true, steps: [{ id: 'mind-add' }] },
-    { id: 'inbox', steps: [{ id: 'week-steps' }, { id: 'inbox-process', opens: true }] },
-    { id: 'process', steps: [{ id: 'process-time' }, { id: 'process-where', press: true }] },
+    { id: 'hours', in: 'setup', setup: true, at: 'hours-free', steps: [{ id: 'hours-calendar' }, { id: 'hours-free', looks: 'always' }] },
+    { id: 'mind', in: 'setup', setup: true, steps: [{ id: 'mind-add' }] },
+    { id: 'inbox', in: 'planning', steps: [{ id: 'week-steps' }, { id: 'inbox-process', opens: true }] },
+    { id: 'process', in: 'planning', on: 'inbox', over: 'process', steps: [{ id: 'process-time' }, { id: 'process-where', press: true }] },
     // The kinds of home are the app's one new idea, and they're read best on the rows that make them.
     { id: 'kinds', part: true, beside: true, back: 'process-where', steps: [{ id: 'process-kinds', clear: ['process-search'] }] },
-    { id: 'soon', part: true, needs: 'kinds', steps: [{ id: 'process-week', side: 'above' }] },
+    { id: 'soon', in: 'planning', on: 'inbox', over: 'process', part: true, needs: 'kinds', steps: [{ id: 'process-week', side: 'above' }] },
     // It's the next step the one before speaks of, for somebody whose first things each had a day, with no week to choose.
-    { id: 'pick', instead: ['soon'], steps: [{ id: 'pick-list' }] },
+    { id: 'pick', in: 'planning', instead: ['soon'], steps: [{ id: 'pick-list' }] },
     // As the first task goes into the week, or at once where there's one already.
-    { id: 'room', part: true, needs: 'pick', steps: [{ id: 'week-room', opens: true }] },
+    { id: 'room', in: 'planning', on: 'pick', part: true, needs: 'pick', steps: [{ id: 'week-room', opens: true }] },
     // Only once more is picked than there are hours for, which a first week may never be.
-    { id: 'fit', aside: true, instead: ['room'], steps: [{ id: 'week-fit', opens: true }] },
+    { id: 'fit', in: 'planning', on: 'pick', aside: true, instead: ['room'], steps: [{ id: 'week-fit', opens: true }] },
     {
       id: 'schedule',
+      in: 'planning',
       steps: [
         { id: 'schedule-block' },
         { id: 'schedule-other', acts: true },
@@ -32,7 +33,7 @@ const firstWeek = {
         { id: 'schedule-place', with: ['schedule-block', 'schedule-time'] },
       ],
     },
-    { id: 'review', at: 'review-week', steps: [{ id: 'review-unscheduled' }, { id: 'review-week' }] },
+    { id: 'review', in: 'planning', at: 'review-week', steps: [{ id: 'review-unscheduled' }, { id: 'review-week' }] },
   ],
 } as const satisfies Tour;
 
@@ -55,11 +56,11 @@ const firstStretch = {
   id: 'first-stretch',
   after: 'first-week',
   pages: [
-    { id: 'goals', steps: [{ id: 'stretch-dates', together: true }, { id: 'stretch-goals' }] },
-    { id: 'practices', steps: [{ id: 'stretch-practices', together: true }, { id: 'stretch-fit' }] },
-    { id: 'projects', steps: [{ id: 'stretch-project' }, { id: 'stretch-milestone', opens: true }] },
+    { id: 'goals', in: 'plan', steps: [{ id: 'stretch-dates', together: true }, { id: 'stretch-goals' }] },
+    { id: 'practices', in: 'plan', steps: [{ id: 'stretch-practices', together: true }, { id: 'stretch-fit' }] },
+    { id: 'projects', in: 'plan', steps: [{ id: 'stretch-project' }, { id: 'stretch-milestone', opens: true }] },
     // Somebody having another look isn't done with a stretch.
-    { id: 'finish', steps: [{ id: 'stretch-finish', together: true, looks: 'again' }] },
+    { id: 'finish', in: 'plan', steps: [{ id: 'stretch-finish', together: true, looks: 'again' }] },
   ],
 } as const satisfies Tour;
 

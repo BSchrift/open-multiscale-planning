@@ -15,11 +15,13 @@ export interface CardProps {
   at: readonly [n: number, of: number] | null;
   /** Next, or the button that hands over. While it asks, the one that stays. Null beside something open, where a press on that goes on. */
   main: { label: string; press(): void } | null;
+  /** To the card before, whichever page it was on. Not on a tutorial's first. */
+  back?: { label: string; press(): void } | null;
   /** Skip tutorial. While it asks, the one that leaves. Null at a tutorial's last step, with nothing left to skip. */
   other: { label: string; press(): void } | null;
 }
 
-export function Card({ title, body, titleId, bodyId, at, main, other }: CardProps) {
+export function Card({ title, body, titleId, bodyId, at, back, main, other }: CardProps) {
   const words = useRef<HTMLDivElement>(null);
   useWholeWords(words, useApp().layout === 'phone');
   // A line over the buttons while there's more to scroll to, which nothing else would say where it's cut between lines.
@@ -39,6 +41,13 @@ export function Card({ title, body, titleId, bodyId, at, main, other }: CardProp
     <>
       <span className="tour-arrow" aria-hidden="true" />
       <div ref={words} className="tour-words">
+        {at && (
+          <span className="tour-count" aria-hidden="true">
+            {Array.from({ length: at[1] }, (_, i) => (
+              <i key={i} data-on={i < at[0]} />
+            ))}
+          </span>
+        )}
         <h2 id={titleId}>{title}</h2>
         <p id={bodyId} hidden={!body}>
           {body.split('\n\n').map((said, i) => (
@@ -55,18 +64,18 @@ export function Card({ title, body, titleId, bodyId, at, main, other }: CardProp
             {other.label}
           </Button>
         )}
-        {at && (
-          <span className="tour-count" aria-hidden="true">
-            {Array.from({ length: at[1] }, (_, i) => (
-              <i key={i} data-on={i < at[0]} />
-            ))}
-          </span>
-        )}
-        {main && (
-          <Button variant="primary" className="tour-main" type="button" onClick={main.press}>
-            {main.label}
-          </Button>
-        )}
+        <span className="tour-go">
+          {back && (
+            <Button className="tour-back" type="button" onClick={back.press}>
+              {back.label}
+            </Button>
+          )}
+          {main && (
+            <Button variant="primary" className="tour-main" type="button" onClick={main.press}>
+              {main.label}
+            </Button>
+          )}
+        </span>
       </div>
     </>
   );

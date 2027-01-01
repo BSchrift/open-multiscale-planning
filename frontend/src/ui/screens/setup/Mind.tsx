@@ -129,7 +129,7 @@ export function Mind(props: ReturnType<typeof useMind> & { layout: Layout; ready
         {said}
       </div>
       <div className="row">
-        <Button {...btn} type="button" onClick={onBack}>
+        <Button {...btn} type="button" data-tour-to="hours" onClick={onBack}>
           Back
         </Button>
         <Button {...btn} variant="primary" type="button" disabled={!ready} onClick={() => onDone('planning')}>

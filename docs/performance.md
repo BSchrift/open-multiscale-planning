@@ -197,7 +197,8 @@ read too. It's report-only: it fails when a spec can't run, never on a timing.
   builds that commit too, takes samples from the two in turns of 10, alternating which goes first, and compares them.
 - **Samples:** `PERF_SAMPLES` per KPI per build (100), after `PERF_WARMUP` actions thrown away (20), and
   `PERF_LAUNCHES` cold and warm starts (5). A third of that for the task popup, Process, the drag, planning and the
-  notification's answer, each of which takes several times as long as a capture. A cold web start is a copy of a profile that holds the data, without its
+  notification's answer, each of which takes several times as long as a capture, and no more than 100 of the screens on
+  phone, whose pages slide at each step. A cold web start is a copy of a profile that holds the data, without its
   HTTP cache; a cold Mac start is the first launch of a pair.
 - **Results:** the raw samples, a summary per build and, with a base, the comparison as the PR comment shows it, in
   `frontend/test-results/perf`.
@@ -276,7 +277,7 @@ tests' seed waits for its blocks to fit in a day): every scenario on Linux, each
 timed in turn with the last night's commit on the same machine, and with itself a second time (an A/A run), each build
 going first, second and last as often, with the OS file cache emptied before each cold start:
 
-- the browser and the Mac app on a year (500 samples, 30 cold and warm starts, 10 on the phone), a new account and five
+- the browser and the Mac app on a year (500 samples, 30 cold and warm starts; on the phone 300 and 10), a new account and five
   years; the browser offline once loaded (`+offline`), which should stay within 10% of online; and the phone with its
   CPU slowed 6× for low-end phones (`+cpu6x`);
 - sync between two signed-in browsers through the local stack behind Toxiproxy (`PERF_SYNC=1`), on a good network, a

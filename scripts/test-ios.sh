@@ -35,7 +35,9 @@ device=""
 boot=""
 server=""
 stack=""
+watch=""
 cleanup() {
+  [ -n "$watch" ] && kill "$watch" 2>/dev/null || true
   [ -n "$server" ] && kill "$server" 2>/dev/null || true
   [ -n "$stack" ] && { kill "$stack" 2>/dev/null; wait "$stack" 2>/dev/null; } || true
   # A Simulator still booting can't be deleted.
@@ -96,11 +98,13 @@ port="$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0))
 python3 -m http.server "$port" --bind 127.0.0.1 --directory "$work" >/dev/null 2>&1 &
 server=$!
 
-# What the Simulator, then the Mac, said of starting processes in the last minutes given, for a page that never came. The
-# Simulator now and then holds every process it starts, the app's or WebKit's, and what it waits for isn't known: of 150
-# runs in December, 4 held the app's first launch past 120 s and one a test's. Only the systems' own words, and nothing of
-# the app's or the page's, since a run against a deployment has a public log.
+# What the Mac was busy with, and what the Simulator, then the Mac, said of starting processes in the last minutes given,
+# for a page that never came. What it waits for isn't known: of 150 runs in December, 4 held the app's first launch past
+# 120 s and one a test's, and one on January 1 stalled with WebKit's processes started, in a spell of slow launches. Only
+# the systems' own words, and nothing of the app's or the page's, since a run against a deployment has a public log.
 held() {
+  echo "The Mac as the page never came: $(uptime)"
+  ps -Aceo pcpu,rss,comm -r | head -n 15 || true
   local said='process IN {"launchd_sim", "xpcproxy_sim", "xpcproxy", "runningboardd", "syspolicyd"} AND (process == "syspolicyd" OR eventMessage CONTAINS "WebKit" OR eventMessage CONTAINS "multiscale")'
   echo "What the Simulator said of starting processes:"
   xcrun simctl spawn "$device" log show --last "$1m" --style compact --predicate "$said" 2>&1 | cut -c1-240 | tail -n 100 || true
@@ -210,6 +214,9 @@ for extensions in $runs; do
 
   # The test runner now and then never starts on CI's Simulator ("Early unexpected exit, operation never finished
   # bootstrapping"), and xcodebuild doesn't restart it. No test has run then, so the whole run goes again, once.
+  # A launch whose page never comes has its processes looked at then, since the other tests go on for up to an hour after.
+  (until grep -qs 'never loaded its page' "$work/test.log"; do sleep 5; done; held 5) &
+  watch=$!
   for attempt in 1 2; do
     results=()
     [ -z "$bundle" ] || { rm -rf "$bundle"; results=(-resultBundlePath "$bundle"); }
@@ -222,8 +229,9 @@ for extensions in $runs; do
     if [ "$status" = 0 ] || [ "$attempt" = 2 ] || ! grep -q 'never finished bootstrapping' "$work/test.log"; then break; fi
     echo "The test runner never started, so the run goes again"
   done
-  # With no bundle kept, this is all a failed launch leaves. A bundle has a recording and the Simulator's log.
-  [ -n "$bundle" ] || ! grep -q 'never loaded its page' "$work/test.log" || held 10
+  grep -q 'never loaded its page' "$work/test.log" || kill "$watch" 2>/dev/null || true
+  wait "$watch" 2>/dev/null || true
+  watch=""
   [ -z "$bundle" ] || report "$bundle" "$extensions"
   [ "$status" = 0 ] || exit "$status"
 

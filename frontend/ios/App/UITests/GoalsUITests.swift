@@ -210,7 +210,7 @@ final class GoalsUITests: ShellTestCase {
         app.tap(stretch, until: weekdays)
 
         // Monday, Tuesday and Friday, then Friday at 9:30 from the system's time picker.
-        weekdays.tap()
+        app.tap(weekdays)
         for day in ["Wednesday", "Thursday"] { app.tapLabeled(day) }
         let days = app.labeled("Time on each day")
         app.tapLabeled("Different time on some days", until: days)

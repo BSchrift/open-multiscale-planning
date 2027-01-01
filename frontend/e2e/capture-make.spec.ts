@@ -193,7 +193,7 @@ test('desktop: the list hangs under the popup from its button, a mouse at rest t
   expect(first.y).toBeGreaterThan(popup.y + popup.height);
   await screenStill(page);
   await expect(rows.first()).toBeFocused();
-  await page.mouse.move(button.x + 24, popup.y + popup.height + 62);
+  await page.mouse.move(button.x + 24, popup.y + popup.height + 62, { steps: 2 });
   await expect(rows.first()).not.toBeFocused();
   await page.keyboard.press('Escape');
   // Its key shows with the mouse on the button, or Tab.
@@ -203,6 +203,28 @@ test('desktop: the list hangs under the popup from its button, a mouse at rest t
   await make(page).dblclick();
   await expect(page.getByRole('menu')).toBeVisible();
   await expect(sheet(page)).toBeVisible();
+});
+
+test('desktop: the keys choose the row they reach, with the page told of a mouse at rest over another between them', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', "a mouse's list");
+  await open(page, false);
+  await capture(page, false);
+  await name(page).fill('Repaint the hallway');
+  await name(page).press('Alt+Enter');
+  const box = (await page.getByRole('menuitem', { name: 'Practice' }).boundingBox())!;
+  const rest = () => page.mouse.move(box.x + 40, box.y + box.height / 2);
+  await page.keyboard.press('Escape');
+  await page.mouse.move(5, 5);
+  await name(page).press('Alt+Enter');
+  // What a window gets as it comes to the front under the mouse, which was elsewhere when it last heard.
+  await rest();
+  await expect(page.getByRole('menuitem', { name: 'Task in a project…' })).toBeFocused();
+  await page.keyboard.press('ArrowUp');
+  await rest();
+  await expect(page.getByRole('menuitem', { name: 'Goal' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  await expect(toast(page)).toContainText('Added goal Repaint the hallway.');
 });
 
 test('phone at the largest text with the keyboard up: the name and the buttons stay in view, on one line, for a task and for a project', async ({ page }, info) => {

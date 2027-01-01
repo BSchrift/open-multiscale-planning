@@ -54,7 +54,7 @@ jobs:
           - { platform: web-desktop, scenario: empty, samples: "100", launches: "10" }
           - { platform: web-desktop, scenario: five-year, samples: "100", launches: "10" }
           - { platform: web-desktop, scenario: one-year+offline, samples: "100", launches: "0" }
-          - { platform: web-phone, scenario: one-year, samples: "500", launches: "10" }
+          - { platform: web-phone, scenario: one-year, samples: "300", launches: "10" }
           - { platform: web-phone, scenario: one-year+cpu6x, samples: "100", launches: "0" }
           - { platform: web-phone, scenario: one-year+offline, samples: "100", launches: "0" }
           - { platform: web-phone, scenario: five-year, samples: "100", launches: "10" }
@@ -70,7 +70,8 @@ jobs:
     container:
       image: ${{ matrix.platform != 'mac' && 'mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f' || '' }}
       options: --ipc=host --privileged
-    # The phone's year of data takes about 50 minutes, and twice that when a second round decides.
+    # The phone's year of data takes about 40 minutes, and twice that when a second round decides. Each round has an hour
+    # (e2e/perf/web.spec.ts), which 500 samples on three builds had outgrown.
     timeout-minutes: 150
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0

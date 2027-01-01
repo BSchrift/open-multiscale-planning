@@ -248,7 +248,9 @@ test("Today: a block's quick menu opens on a right-click or Shift-F10 on desktop
       expect(await edgeContrast(menu('Write the report').getByRole('menuitem', { name: 'Done' })), scheme).toBeGreaterThanOrEqual(3);
     }
     await shot('today-menu');
-    await menu('Write the report').getByRole('menuitem', { name: 'Move to' }).hover();
+    // In steps, as a mouse goes: a menu takes the first it hears of one as where it rests.
+    const moveTo = (await menu('Write the report').getByRole('menuitem', { name: 'Move to' }).boundingBox())!;
+    await page.mouse.move(moveTo.x + moveTo.width / 2, moveTo.y + moveTo.height / 2, { steps: 2 });
     await expect(menu('Move to').getByRole('menuitem')).toHaveText(['Next free time, 5pm', 'Tomorrow, 4pm', 'Choose a time…']);
     await shot('today-menu-move');
     await page.emulateMedia({ colorScheme: 'dark' });

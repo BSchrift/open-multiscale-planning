@@ -6,6 +6,8 @@
 name: iPhone tests on iOS 26
 
 on:
+  push:
+    branches: [ios-26-first-run]
   schedule:
     # After the iPhone's tests against staging, which hold a Mac for about 30 minutes from 06:41.
     - cron: '23 8 * * *'

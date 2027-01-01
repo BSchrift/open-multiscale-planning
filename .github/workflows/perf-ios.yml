@@ -1,8 +1,8 @@
 name: Performance on iPhone
 # The iPhone's performance KPIs (docs/performance.md, "In CI"): nightly when frontend/ changed since the last run, and
 # on a PR when someone adds the perf-ios label, never on every PR, since the macOS runners are few and shared. Then
-# battery's busy minute and 10-minute idle soak (docs/performance.md, Battery). One runner for about 65 minutes, at
-# most 90, at 05:00 UTC, away from midnight UTC when the iPhone tests' seed waits. Report-only. The nightly's results go
+# battery's busy minute and 10-minute idle soak (docs/performance.md, Battery). One runner for about 75 minutes, at
+# most 120, at 05:00 UTC, away from midnight UTC when the iPhone tests' seed waits. Report-only. The nightly's results go
 # to the perf-data branch.
 on:
   schedule:
@@ -43,7 +43,7 @@ jobs:
     needs: changed
     if: needs.changed.outputs.run == 'true'
     runs-on: macos-15
-    timeout-minutes: 90
+    timeout-minutes: 120
     permissions:
       contents: write
     steps:

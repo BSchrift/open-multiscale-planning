@@ -228,9 +228,7 @@ extension SignedInUITests {
         // To the Home Screen within about the two seconds an edit's sync waits, so as the app leaves the screen its sync
         // is due, under way, or only just done. Whichever it was, the item reaches the server once the app is back.
         app.capture(title)
-        XCUIDevice.shared.press(.home)
-        let left = NSPredicate { _, _ in app.state != .runningForeground }
-        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: left, object: nil)], timeout: patience), .completed, "the app never left the screen")
+        app.leaveForHome()
         app.activate()
         _ = try once([title], on: other)
         openInbox(app, until: app.webButton(title))

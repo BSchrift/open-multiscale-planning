@@ -170,7 +170,11 @@ const served = (s: ReturnType<typeof sandbox>, key: string) => {
   return r.manifest ? (JSON.parse(r.manifest) as { version: string }).version : r.version;
 };
 
-describe('scripts/pipeline.sh, from a Mac', { concurrency: true }, () => {
+// Each test has a repo of its own. Four at once, as many as GitHub's runner has cores: the scripts start hundreds of small
+// programs, and all of them together left the other files' tests waiting for a turn.
+const sideBySide = { concurrency: 4 };
+
+describe('scripts/pipeline.sh, from a Mac', sideBySide, () => {
   it("pauses and resumes main's releases with a parameter, signed in to the control account", async () => {
     const s = sandbox();
     assert.equal((await s.run(['pause'])).status, 0);
@@ -401,7 +405,7 @@ esac`);
   });
 });
 
-describe('scripts/pipeline.sh, in CodeBuild', { concurrency: true }, () => {
+describe('scripts/pipeline.sh, in CodeBuild', sideBySide, () => {
   // A folder's hash as the steps record it.
   const hash = async (s: ReturnType<typeof sandbox>, dir: string) => (await s.run(['tree-hash', dir])).stdout.trim();
   const configured = () => {

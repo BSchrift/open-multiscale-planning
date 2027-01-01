@@ -133,7 +133,7 @@ final class CaptureUITests: ShellTestCase {
         app.tapWeb("Capture a task", until: field)
         let home = app.webElement(startingWith: "#home, 1 item")
         app.tapWeb("Tag", until: home)
-        home.tap()
+        app.tap(home)
         let remove = app.webButton("Remove tag home")
         // The tags' own Close, after the scrims and Capture's, which have the same name.
         app.tapLast("Close")

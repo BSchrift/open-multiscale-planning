@@ -39,11 +39,15 @@ extension XCUIApplication {
         page.descendants(matching: .any).matching(NSPredicate(format: "label == %@ AND value == %@", label, ticked ? "1" : "0")).firstMatch
     }
 
-    /// Taps an element once it's there. With `until`, it waits for what the tap brings, and a lost tap goes again, as
+    /// Taps an element once it's there and nothing is sliding: one in a popup still coming up can't be scrolled to, and a
+    /// bare tap() on it fails. With `until`, it waits for what the tap brings, and a lost tap goes again, as
     /// tapWitnessed(_:until:) says.
     func tap(_ element: XCUIElement, until effect: XCUIElement? = nil, file: StaticString = #filePath, line: UInt = #line) {
         MultiscaleUITests.exists(element, file: file, line: line)
-        guard let effect else { return element.tap() }
+        guard let effect else {
+            nothingSliding()
+            return element.tap()
+        }
         if tapWitnessed(element, until: { effect.exists }) { return }
         XCTFail("\(effect) did not appear. On screen:\n\(debugDescription)", file: file, line: line)
     }

@@ -173,7 +173,7 @@ final class SettingsUITests: ShellTestCase {
         let box = app.page.descendants(matching: .any).matching(NSPredicate(format: "label == %@ AND elementType != %@", label, text)).firstMatch
         exists(box, file: file, line: line)
         let before = box.value as? String ?? ""
-        box.tap()
+        app.tap(box, file: file, line: line)
         let changed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value != %@", before), object: box)
         XCTAssertEqual(XCTWaiter.wait(for: [changed], timeout: patience), .completed, "\(label) still reads \(before)", file: file, line: line)
     }

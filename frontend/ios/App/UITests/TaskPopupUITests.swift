@@ -26,8 +26,7 @@ final class TaskPopupUITests: ShellTestCase {
         app.tapWeb("Weekdays")
         for day in ["Wednesday", "Thursday"] {
             let chip = app.page.descendants(matching: .any).matching(NSPredicate(format: "label == %@", day)).firstMatch
-            exists(chip)
-            chip.tap()
+            app.tap(chip)
         }
         // The summary as VoiceOver reads it.
         exists(app.webText("Summary: 30 minutes on Monday, Tuesday and Friday, around 7 AM"))
@@ -116,8 +115,7 @@ final class TaskPopupUITests: ShellTestCase {
 
         app.tapWeb(startingWith: "Mix the dough")
         let description = app.page.textViews["Description"]
-        exists(description)
-        description.tap()
+        app.tap(description)
         XCTAssertTrue(app.keyboards.element.waitForExistence(timeout: patience), "no software keyboard came up. On screen:\n\(app.debugDescription)")
         app.typeText("Use rye")
         let save = app.webButton("Save")
@@ -147,8 +145,7 @@ final class TaskPopupUITests: ShellTestCase {
         app.tapWeb(startingWith: "Bake a sourdough loaf")
         app.tapWeb(startingWith: "Mix the dough")
         let value = app.page.buttons.matching(NSPredicate(format: "label ENDSWITH ', edit time estimate'")).firstMatch
-        exists(value)
-        value.tap()
+        app.tap(value)
         // The system's own wheel, not the page's field: one wheel for hours and one for minutes, named for each.
         let hours = app.pickerWheels.element(boundBy: 0)
         exists(hours)
@@ -191,10 +188,8 @@ final class TaskPopupUITests: ShellTestCase {
         app.tapWeb(startingWith: "Bake a sourdough loaf")
         app.tapWeb(startingWith: "Mix the dough")
         let value = app.page.buttons.matching(NSPredicate(format: "label ENDSWITH ', edit time estimate'")).firstMatch
-        exists(value)
-        value.tap()
         let hours = app.pickerWheels.element(boundBy: 0)
-        exists(hours)
+        app.tap(value, until: hours)
         let screen = app.windows.firstMatch.frame
         for wheel in [hours, app.pickerWheels.element(boundBy: 1)] {
             XCTAssertTrue(screen.contains(wheel.frame), "a wheel at \(wheel.frame) runs off the screen at \(screen)")

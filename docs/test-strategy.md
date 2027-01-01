@@ -66,8 +66,10 @@ flowchart TB
 | iPhone | 66 XCUITest methods in 11 classes, beside a shared base class | `git grep -hP '^\s*func test\w*\(' -- frontend/ios/App/UITests` |
 | iPhone widgets | 96 tests: 84 in `WidgetCoreTests`, 12 renders in `WidgetUITests` | `git grep -cP '^\s*(@Test\|func test\w*\()' -- frontend/ios/App/MultiscaleWidgets` |
 
-Three of the iPhone classes don't run in CI's iPhone job: `SignedInUITests` needs a backend and runs against staging
-each night, `HistoryUITests` belongs to the history-scale test, and `PerfUITests` to the iPhone's performance run.
+Two of the iPhone classes don't run in CI's iPhone job: `SignedInUITests` needs a backend and runs against staging each
+night, and `HistoryUITests` belongs to the history-scale test. `PerfUITests` is timed only at night, but the job goes
+through its first test in a few rounds, so a change that breaks it fails there. Its battery test needs the app built for
+its stand-in API, so only the night runs that.
 
 To find code no test reaches, run `npx vitest run --coverage` in `frontend`, or `go test -cover ./...` in `backend` with
 the stand-ins' endpoints set. No coverage threshold gates either: the numbers are for finding what's untested.
@@ -209,7 +211,7 @@ the wait for a runner, from `gh run list --workflow ci.yml --status success` and
 | local-suite | yes | `make test-integration`: the Go integration suite on Docker stand-ins | 11.0 min | 12.5 min |
 | e2e-browser | yes | `scripts/e2e.sh browser`: the motion spec on a production build in phone WebKit, then screens and journeys, desktop Chromium and phone WebKit, now as three shards (see below) | 32.2 min on one runner | 41.0 min on one runner |
 | e2e-stack | yes | `scripts/e2e.sh stack`: two signed-in browsers, and the five-year journey | 7.8 min | 8.7 min |
-| e2e-compat | yes | `scripts/e2e.sh compat`: the last release's web bundle beside this one | 4.0 min | 4.3 min |
+| e2e-compat | yes | `scripts/e2e.sh compat`: the last release's web bundle beside this one, then on a PR this one beside itself on one device, about 3.5 minutes more than the times here | 4.0 min | 4.3 min |
 | e2e-staging-retention | yes | `RETENTION=staging scripts/e2e.sh stack compat`: both with staging's retention of minutes | 10.5 min | 11.8 min |
 | e2e-electron | yes | `scripts/e2e.sh electron`: the Mac app's own specs and the journeys, under xvfb | 4.3 min | 4.5 min |
 | e2e-electron-screens | no | `scripts/e2e.sh electron-screens`: the desktop screen specs in the Mac app, under xvfb, in four shards of one app at a time | 4.7 min, its longest shard on 21 December | — |

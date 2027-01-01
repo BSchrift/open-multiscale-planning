@@ -53,7 +53,7 @@ function DayShape(props: { ctx: SlotContext; placed: readonly Span[]; date: Loca
 export interface DayHint {
   suggested?: Slot | null;
   noFit?: boolean;
-  /** Unscheduled work for that day, such as a set day's practice session. */
+  /** Unscheduled work for that day alone, such as a set day's practice session: a clock marks it. */
   waiting?: number;
 }
 
@@ -115,7 +115,7 @@ export function DayStrip(props: {
           <button
             key={date}
             type="button"
-            className={`wday${props.suggestions ? ' sched' : ''}${on ? ' on' : ''}${date === today ? ' today' : ''}${tight ? ' tight' : ''}${noFit ? ' nofit' : ''}`}
+            className={`wday${props.suggestions ? ' sched' : ''}${on ? ' on' : ''}${tight ? ' tight' : ''}${noFit ? ' nofit' : ''}`}
             aria-pressed={on}
             aria-current={date === today ? 'date' : undefined}
             aria-label={said}
@@ -125,15 +125,19 @@ export function DayStrip(props: {
                 flex items, they're not drawn. */}
             <span>
               <span>{LETTERS[i]} </span>
-              <span className="strong">{Number(date.slice(8))}</span>
+              <span className={date === today ? 'todayfig' : undefined}>{Number(date.slice(8))}</span>
             </span>{' '}
-            {tasks > 0 && (
-              <span className="wtasks" aria-hidden="true">
-                <Icon name="list" size={16} />
-                {tasks}
+            {(tasks > 0 || !!waiting) && (
+              <span className="wmarks" aria-hidden="true">
+                {tasks > 0 && (
+                  <span className="wtasks">
+                    <Icon name="list" size={16} />
+                    {tasks}
+                  </span>
+                )}
+                {!!waiting && <Icon name="clock" size={16} />}
               </span>
             )}{' '}
-            {!!waiting && <span className="wwait" aria-hidden="true" />}
             {/* A suggestion at the block's own time is the block. */}
             <DayShape ctx={ctx} placed={props.placed} date={date} veiled={props.veiled} draft={draft} suggested={suggested && !(draft?.date === date && draft.start === suggested.start) ? suggested : null} />{' '}
             {props.suggestions ? (

@@ -82,7 +82,7 @@ describe('Settings', () => {
       const option = (name: string) => within(group).getByRole('button', { name });
       expect(within(group).getAllByRole('button').map((b) => b.textContent)).toEqual(['System', 'Light', 'Dark']);
       expect(option('System')).toHaveAttribute('aria-pressed', 'true');
-      expect(screen.getByText(/kept on this device only/i)).toBeVisible();
+      expect(screen.getByText('System follows this device.')).toBeVisible();
 
       await userEvent.click(option('Dark'));
       expect(option('Dark')).toHaveAttribute('aria-pressed', 'true');
@@ -94,10 +94,27 @@ describe('Settings', () => {
       expect(document.documentElement).not.toHaveAttribute('data-theme');
     });
 
+    it('sets the colours for this device: Brown until Orange or Blue is chosen, each by a swatch of its own', async () => {
+      await renderScreen('settings', { layout });
+      const group = within(await screen.findByRole('region', { name: 'Appearance' })).getByRole('group', { name: 'Colors' });
+      const option = (name: string) => within(group).getByRole('button', { name });
+      expect(within(group).getAllByRole('button').map((b) => b.textContent)).toEqual(['Brown', 'Orange', 'Blue']);
+      expect(option('Brown')).toHaveAttribute('aria-pressed', 'true');
+      for (const name of ['Brown', 'Orange', 'Blue']) expect(option(name).querySelector('[data-colors]')).toHaveAttribute('data-colors', name.toLowerCase());
+
+      await userEvent.click(option('Blue'));
+      expect(option('Blue')).toHaveAttribute('aria-pressed', 'true');
+      expect(option('Brown')).toHaveAttribute('aria-pressed', 'false');
+      expect(document.documentElement).toHaveAttribute('data-colors', 'blue');
+
+      await userEvent.click(option('Brown'));
+      expect(document.documentElement).not.toHaveAttribute('data-colors');
+    });
+
     it("reports how the app runs until Diagnostics is unticked, and keeps the choice on this device's storage", async () => {
       const sync = fakeSync();
       await renderScreen('settings', { layout, sync: sync as unknown as AppSync });
-      const reports = await screen.findByRole('checkbox', { name: 'Send diagnostics' });
+      const reports = await screen.findByRole('switch', { name: 'Send diagnostics' });
       expect(reports).toBeChecked();
       await userEvent.click(reports);
       expect(reports).not.toBeChecked();
@@ -120,17 +137,17 @@ describe('Settings', () => {
 
     it('has no privacy policy link in a build with no site to link to', async () => {
       await renderScreen('settings', { layout });
-      await screen.findByRole('checkbox', { name: 'Send diagnostics' });
+      await screen.findByRole('switch', { name: 'Send diagnostics' });
       expect(screen.queryByRole('link', { name: 'Privacy policy' })).toBeNull();
     });
   });
 
   it("offers single-key shortcuts in Process on desktop, off until switched on, and keeps the choice on this device's storage", async () => {
     await renderScreen('settings');
-    const keys = await screen.findByRole('checkbox', { name: 'Single-key shortcuts' });
+    const keys = await screen.findByRole('switch', { name: 'Single-key shortcuts' });
     expect(keys).not.toBeChecked();
     // Process has no number keys now: letters typed in its Add to field search.
-    expect(screen.getByText(/^Keys such as S to skip in Process and P to pause on Today work on their own, away from a field\./)).toBeInTheDocument();
+    expect(keys).toHaveAccessibleDescription('S skips in Process, P pauses on Today. Off: hold Option or Alt with the key. For this device only.');
     await userEvent.click(keys);
     expect(keys).toBeChecked();
     expect(localStorage.getItem('multiscale.processKeys')).toBe('true');
@@ -141,7 +158,7 @@ describe('Settings', () => {
   it("has no keyboard setting on phone, which has no keyboard", async () => {
     await renderScreen('settings', { layout: 'phone' });
     await screen.findByRole('heading', { level: 1, name: 'Settings' });
-    expect(screen.queryByRole('checkbox', { name: 'Single-key shortcuts' })).toBeNull();
+    expect(screen.queryByRole('switch', { name: 'Single-key shortcuts' })).toBeNull();
   });
 
   describe('your data and your account', () => {
@@ -346,12 +363,14 @@ describe('Settings', () => {
 
   describe('unavailable hours', () => {
     const rows = () => screen.getAllByRole('group', { name: /^Unavailable, / });
+    const days = (row: HTMLElement) => within(row).getByRole('group', { name: 'Days' });
+    const chosen = (row: HTMLElement) => within(days(row)).getAllByRole('checkbox', { checked: true }).map((c) => c.getAttribute('aria-label'));
 
     it('starts with 10pm to 7am every day, and sums the week', async () => {
       await renderScreen('settings');
       await waitFor(() => expect(rows()).toHaveLength(1));
       expect(rows()[0]).toHaveAccessibleName('Unavailable, 10pm to 7am');
-      expect(within(rows()[0]!).getByRole('combobox', { name: 'Days' })).toHaveValue('all');
+      expect(chosen(rows()[0]!)).toEqual(['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']);
       expect(screen.getByText('105h a week for projects and 105h for one offs.')).toBeVisible();
     });
 
@@ -428,8 +447,27 @@ describe('Settings', () => {
       await userEvent.click(await screen.findByRole('button', { name: 'Add unavailable time' }));
       await waitFor(() => expect(rows()).toHaveLength(2));
       expect(rows()[1]).toHaveAccessibleName('Unavailable, 12pm to 1pm');
-      await userEvent.selectOptions(within(rows()[1]!).getByRole('combobox', { name: 'Days' }), 'weekends');
+      await userEvent.click(within(days(rows()[1]!)).getByRole('button', { name: 'Weekends' }));
       await waitFor(async () => expect((await stored(t)).availability[1]).toMatchObject({ days: 'weekends', from: 720, to: 780 }));
+      // Any days at all, a day at a time, and back to a set of three stores as that set.
+      await userEvent.click(within(days(rows()[1]!)).getByRole('checkbox', { name: 'Wednesday' }));
+      await waitFor(async () => expect((await stored(t)).availability[1]).toMatchObject({ days: 'all', on: [2, 5, 6], from: 720, to: 780 }));
+      await waitFor(() => expect(chosen(rows()[1]!)).toEqual(['Wednesday', 'Saturday', 'Sunday']));
+      expect(await screen.findByText('102h a week for projects and 102h for one offs.')).toBeVisible();
+      await userEvent.click(within(days(rows()[1]!)).getByRole('checkbox', { name: 'Wednesday' }));
+      await waitFor(async () => expect((await stored(t)).availability[1]).toEqual({ days: 'weekends', from: 720, to: 780, projects: true, one_offs: true }));
+      // With no day left it says so and keeps the last ones saved, since a time closed on no day closes nothing.
+      const day = (name: string) => within(days(rows()[1]!)).getByRole('checkbox', { name });
+      await userEvent.click(day('Saturday'));
+      await waitFor(() => expect(chosen(rows()[1]!)).toEqual(['Sunday']));
+      await userEvent.click(day('Sunday'));
+      expect(within(rows()[1]!).getByText('Choose at least one day.')).toBeVisible();
+      expect(day('Monday')).toHaveAccessibleDescription('Choose at least one day.');
+      expect(day('Sunday')).not.toBeChecked();
+      expect((await stored(t)).availability[1]).toMatchObject({ on: [6] });
+      await userEvent.click(day('Friday'));
+      await waitFor(async () => expect((await stored(t)).availability[1]).toMatchObject({ on: [4] }));
+      expect(within(rows()[1]!).queryByText('Choose at least one day.')).toBeNull();
       await userEvent.click(within(rows()[1]!).getByRole('button', { name: 'Remove 12pm to 1pm' }));
       await waitFor(() => expect(rows()).toHaveLength(1));
       expect((await stored(t)).availability).toHaveLength(1);
@@ -547,10 +585,11 @@ describe('Settings', () => {
       expect(await within(cal).findByText('Connected. Blocks go to your Time blocks calendar.')).toBeVisible();
       expect(within(cal).getByText('Last pushed 1:58pm')).toBeVisible();
       expect(within(cal).getByText('Last pushed 1:58pm').childNodes).toHaveLength(1);
-      const selects = within(cal).getAllByRole('combobox');
-      expect(selects.map((s) => (s as HTMLSelectElement).labels[0]?.textContent)).toEqual(['Family', 'Work']);
-      expect(within(cal).getByRole('combobox', { name: 'Work' })).toHaveValue('block');
-      await userEvent.selectOptions(within(cal).getByRole('combobox', { name: 'Work' }), 'ignore');
+      const modes = within(cal).getAllByRole('group');
+      expect(modes.map((m) => m.getAttribute('aria-label'))).toEqual(['Family', 'Work']);
+      const mode = (name: string) => within(within(cal).getByRole('group', { name: 'Work' })).getByRole('button', { name });
+      expect(mode('Blocks my time')).toHaveAttribute('aria-pressed', 'true');
+      await userEvent.click(mode('Hidden'));
       await waitFor(async () => expect((await listRecords(t.db, 'calendar_source')).find((s) => s.name === 'Work')?.mode).toBe('ignore'));
       await userEvent.click(within(cal).getByRole('button', { name: 'Refresh' }));
       expect(sync.refreshCalendar).toHaveBeenCalledOnce();
@@ -589,7 +628,7 @@ describe('Settings', () => {
         },
       });
       expect(await screen.findByText('Not connected.')).toBeVisible();
-      expect(screen.queryByRole('combobox', { name: 'Work' })).toBeNull();
+      expect(screen.queryByRole('group', { name: 'Work' })).toBeNull();
     });
 
     it('shows the calendar’s own error', async () => {
@@ -709,15 +748,15 @@ describe('Settings', () => {
     it('switch off, and the check-in delay is a slider', async () => {
       const t = await renderScreen('settings');
       const rem = await screen.findByRole('region', { name: 'Reminders' });
-      await userEvent.click(within(rem).getByRole('checkbox', { name: 'Notify at block start' }));
-      await userEvent.click(within(rem).getByRole('checkbox', { name: 'Ask at block end' }));
+      await userEvent.click(within(rem).getByRole('switch', { name: 'Notify at block start' }));
+      await userEvent.click(within(rem).getByRole('switch', { name: 'Ask at block end' }));
       const delay = within(rem).getByRole('slider', { name: 'After' });
       expect(delay).toHaveAttribute('aria-valuetext', '5 minutes');
       expect(within(rem).getByText('A paused block also gets one reminder after 30 minutes.')).toBeVisible();
       expect(within(rem).getByText('A paused block also gets one reminder after 30 minutes.').childNodes).toHaveLength(1);
       fireEvent.change(delay, { target: { value: '15' } });
       await waitFor(() => expect(within(rem).getByRole('slider', { name: 'After' })).toHaveAttribute('aria-valuetext', '15 minutes'));
-      await userEvent.click(within(rem).getByRole('checkbox', { name: "Ask if I've started, unless I already tapped Start" }));
+      await userEvent.click(within(rem).getByRole('switch', { name: "Ask if I've started, unless I already tapped Start" }));
       await waitFor(() => expect(within(rem).queryByRole('slider', { name: 'After' })).toBeNull());
       expect((await stored(t)).reminders).toEqual({ block_start: false, check_in: false, check_in_delay_min: 15, block_end: false });
     });
@@ -725,8 +764,8 @@ describe('Settings', () => {
     it('has a heads-up switch first, off to begin with and kept on this device, with a lead time of 5, 10 or 15 minutes', async () => {
       const t = await renderScreen('settings');
       const rem = await screen.findByRole('region', { name: 'Reminders' });
-      const headsUp = within(rem).getByRole('checkbox', { name: 'Notify before block start and end' });
-      expect(within(rem).getAllByRole('checkbox')[0]).toBe(headsUp);
+      const headsUp = within(rem).getByRole('switch', { name: 'Notify before block start and end' });
+      expect(within(rem).getAllByRole('switch')[0]).toBe(headsUp);
       expect(headsUp).not.toBeChecked();
       expect(within(rem).getByText('For this device only.')).toBeVisible();
       expect(within(rem).queryByRole('slider', { name: 'Before block start and end' })).toBeNull();
@@ -769,12 +808,12 @@ describe('Settings', () => {
         await renderScreen('settings', { kind: 'web', notificationPermission: permission });
         const rem = await screen.findByRole('region', { name: 'Reminders' });
         expect(within(rem).getByText('Notifications are off in this browser')).toBeVisible();
-        expect(within(rem).getByRole('checkbox', { name: 'Notify before block start and end' })).toBeVisible();
+        expect(within(rem).getByRole('switch', { name: 'Notify before block start and end' })).toBeVisible();
         expect(permission.ask).not.toHaveBeenCalled();
         await userEvent.click(within(rem).getByRole('button', { name: 'Turn on notifications' }));
         expect(permission.ask).toHaveBeenCalledTimes(1);
         await waitFor(() => expect(within(rem).queryByText('Notifications are off in this browser')).toBeNull());
-        expect(within(rem).getByRole('checkbox', { name: 'Notify before block start and end' })).toHaveFocus();
+        expect(within(rem).getByRole('switch', { name: 'Notify before block start and end' })).toHaveFocus();
       });
 
       it("says when they're blocked, with no button, and follows the browser's own settings", async () => {
@@ -792,7 +831,7 @@ describe('Settings', () => {
       it('shows no row once allowed', async () => {
         await renderScreen('settings', { kind: 'web', notificationPermission: browser('granted') });
         const rem = await screen.findByRole('region', { name: 'Reminders' });
-        expect(within(rem).getAllByRole('checkbox')[0]).toHaveAccessibleName('Notify before block start and end');
+        expect(within(rem).getAllByRole('switch')[0]).toHaveAccessibleName('Notify before block start and end');
         expect(within(rem).queryByText(/Notifications are/)).toBeNull();
       });
     });
@@ -800,20 +839,20 @@ describe('Settings', () => {
     it("has no heads-up switch in a browser that can't show notifications", async () => {
       await renderScreen('settings', { kind: 'web' });
       const rem = await screen.findByRole('region', { name: 'Reminders' });
-      expect(within(rem).queryByRole('checkbox', { name: 'Notify before block start and end' })).toBeNull();
-      expect(within(rem).getByRole('checkbox', { name: 'Notify at block start' })).toBeVisible();
+      expect(within(rem).queryByRole('switch', { name: 'Notify before block start and end' })).toBeNull();
+      expect(within(rem).getByRole('switch', { name: 'Notify at block start' })).toBeVisible();
     });
 
     it("has a switch for the weekly reminder about next week's planning, on until switched off, kept when another changes", async () => {
       const t = await renderScreen('settings');
       const rem = await screen.findByRole('region', { name: 'Reminders' });
-      const weekly = within(rem).getByRole('checkbox', { name: "Remind me when next week's planning has no time" });
+      const weekly = within(rem).getByRole('switch', { name: "Remind me when next week's planning has no time" });
       expect(weekly).toBeChecked();
       await userEvent.click(weekly);
       await waitFor(async () => expect((await stored(t)).reminders?.planning).toBe(false));
-      await userEvent.click(within(rem).getByRole('checkbox', { name: 'Ask at block end' }));
+      await userEvent.click(within(rem).getByRole('switch', { name: 'Ask at block end' }));
       await waitFor(async () => expect((await stored(t)).reminders).toMatchObject({ block_end: false, planning: false }));
-      expect(within(rem).getByRole('checkbox', { name: "Remind me when next week's planning has no time" })).not.toBeChecked();
+      expect(within(rem).getByRole('switch', { name: "Remind me when next week's planning has no time" })).not.toBeChecked();
     });
   });
 

@@ -140,7 +140,7 @@ describe('the view Done opens on', () => {
     localStorage.setItem('multiscale.doneView', '"all"');
     const user = userEvent.setup();
     await renderApp({ now: NOW, zone: ZONE, seed: sample });
-    await user.click(await screen.findByRole('button', { name: /^Done today/ }));
+    await user.click(await screen.findByRole('button', { name: /^\d+ done.* today$/ }));
     expect(await screen.findByRole('heading', { name: 'Thursday, Nov 12' })).toBeVisible();
     expect(await pressed('By day')).toBeVisible();
     await user.click((await nav()).getByRole('button', { name: 'Done' }));

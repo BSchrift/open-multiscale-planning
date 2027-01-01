@@ -24,10 +24,10 @@ enum Render {
     /// The text sizes widgets get: the default, and the largest.
     static let textSizes: [(name: String, size: DynamicTypeSize)] = [("default", .large), ("largest", .accessibility5)]
 
-    static func draw<V: View>(_ view: V, size: CGSize, look: WidgetLook, text: DynamicTypeSize, redacted: Bool = false) -> Result {
+    static func draw<V: View>(_ view: V, size: CGSize, look: WidgetLook, colors: Snapshot.Colors = .brown, text: DynamicTypeSize, redacted: Bool = false) -> Result {
         let box = Measured()
         let room = CGSize(width: size.width - 32, height: size.height - 32)
-        let framed = WidgetFrame(look: look, size: size) {
+        let framed = WidgetFrame(look: look, colors: colors, size: size) {
             Probe(box: box) { view }.redacted(reason: redacted ? .privacy : [])
         }
         .drawnStill()
@@ -88,9 +88,10 @@ enum Render {
     }
 
     /// Draws, checks and saves one widget, failing the test with where it went wrong.
-    static func check<V: View>(_ view: V, size: CGSize, look: WidgetLook, text: (name: String, size: DynamicTypeSize), name: [String],
+    static func check<V: View>(_ view: V, size: CGSize, look: WidgetLook, colors: Snapshot.Colors = .brown, text: (name: String, size: DynamicTypeSize), name: [String],
                                redacted: Bool = false, file: StaticString = #filePath, line: UInt = #line) {
-        let result = draw(view, size: size, look: look, text: text.size, redacted: redacted)
+        let result = draw(view, size: size, look: look, colors: colors, text: text.size, redacted: redacted)
+        let name = colors == .brown ? name : name + [colors.rawValue]
         let label = (name + [look.rawValue, text.name]).joined(separator: " ")
         XCTAssertTrue(fits(result), "\(label) needs \(result.needed) in \(result.room)", file: file, line: line)
         XCTAssertGreaterThan(inked(result.image, look: look), 0.01, "\(label) is empty", file: file, line: line)

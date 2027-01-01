@@ -52,13 +52,13 @@
 
 .checkbox:checked,
 .tagrow[aria-selected='true'] .tagbox {
-  border-color: var(--accent);
-  background: var(--accent) var(--check) center / 100% no-repeat;
+  border-color: var(--accent-mark);
+  background: var(--accent-mark) var(--check) center / 100% no-repeat;
 }
 
 @media (hover: hover) {
   .checkbox:hover {
-    border-color: var(--accent);
+    border-color: var(--accent-mark);
   }
 }
 
@@ -103,10 +103,20 @@
 .btn.plain {
   border-color: transparent;
   background: transparent;
-  color: var(--accent-text);
+  color: var(--link);
   /* Its words are flush with the text above them, while its hover and focus ring reach as far before them as after. */
   margin-inline: calc(-1 * var(--space-2)) var(--space-1);
   padding-inline: var(--space-2);
+}
+
+/* Its icon is in the mark's colour. With none its words are underlined, as a link's are. */
+.btn.plain:not(.pills) > .ico:first-child {
+  color: var(--accent-mark);
+}
+
+.btn.plain.words {
+  text-decoration: underline var(--accent-mark) 1.5px;
+  text-underline-offset: 4px;
 }
 
 /* After another button in a row there's no text to be flush with, and its hover keeps clear of that button's edge. */
@@ -242,7 +252,7 @@
 }
 
 .switch[aria-checked='true'] .switchtrack {
-  background: var(--accent);
+  background: var(--accent-mark);
   box-shadow: none;
 }
 

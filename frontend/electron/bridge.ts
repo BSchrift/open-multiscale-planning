@@ -5,7 +5,7 @@ import type { Row, SqlValue } from '../src/core/db';
 import type { Energy } from '../src/core/telemetry';
 import type { Reminder } from '../src/core/types';
 import type { NativeUpdates } from '../src/core/updates';
-import type { Appearance, CaptureShortcut, NativeMenuItem, ReminderResponse, UndoItem } from '../src/platform/types';
+import type { Appearance, CaptureShortcut, Colors, NativeMenuItem, ReminderResponse, UndoItem } from '../src/platform/types';
 
 export interface ElectronBridge {
   signInRedirectUri: string;
@@ -36,10 +36,15 @@ export interface ElectronBridge {
   onFind?(listener: () => void): () => void;
   /** The capture window asks for a saved title. Reports back with done, passing the error if it failed. */
   onCapture(listener: (id: string, title: string) => void): () => void;
+  /** ⌥Enter in the capture window asks for the app's own Capture, with what was typed. Done says it opened. Apps from before it lack it. */
+  onCaptureOpen?(listener: (id: string, words: string) => void): () => void;
+  /** The capture shortcut, pressed with the window in front; the listener returns false to leave it to the panel. Apps from before it lack it. */
+  onCaptureKey?(listener: () => boolean): () => void;
   captureDone(id: string, error?: string): void;
   /** The page can now take captures and deep links. */
   ready(): void;
-  setAppearance(appearance: Appearance): Promise<void>;
+  /** Apps from before Colors take only the first. */
+  setAppearance(appearance: Appearance, colors: Colors): Promise<void>;
   /** A menu macOS draws at the pointer: the chosen item's id, or null. Apps from before it lack it. */
   showMenu?(items: readonly NativeMenuItem[]): Promise<string | null>;
   /** Edit › Undo; the listener returns false to leave it to a text field. Apps from before it lack it. */

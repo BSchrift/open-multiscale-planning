@@ -11,7 +11,7 @@ final class DoneUITests: ShellTestCase {
 
         // Nothing is left on the day, so what got done leads Today, above the week's strip. Shape the dough's block ended
         // with no answer, which it asks on itself on the day, and Done lists it meanwhile.
-        let line = app.labeled("Done today: 1 done, 1h worked")
+        let line = app.labeled("1 done, 1h worked today")
         exists(line)
         // Done is under More, so its back button says it's open, and where it goes back to.
         app.tap(line, until: app.labeled("Back to Today"))
@@ -44,12 +44,12 @@ final class DoneUITests: ShellTestCase {
         XCTAssertFalse(app.labeled("Next day").isEnabled, "Next day goes past today")
 
         // Back returns to Today, where Done was opened from, whose line now has both.
-        onToday(app.labeled("Done today: 2 done, 2h worked"), in: app) { app.tapLabeled("Back to Today") }
+        onToday(app.labeled("2 done, 2h worked today"), in: app) { app.tapLabeled("Back to Today") }
 
         // Week has no tab on the phone: Today's strip is the week, and a day gone by there opens Done on it. Previous week
-        // shows the week before on its Monday, which has always gone by, whatever day the test runs. Opened from Today,
+        // shows the week before on its Monday, when Buy yeast was finished, whatever day the test runs. Opened from Today,
         // this Done goes back to Today too.
-        let heading = app.labeled("Done on Monday, nothing done, \(written(lastMonday, "MMM d"))")
+        let heading = app.labeled("1 done on Monday, \(written(lastMonday, "MMM d"))")
         app.tapLabeled("Previous week", until: heading)
         app.tap(heading, until: app.labeled("Back to Today"))
         exists(app.labeled(written(lastMonday, "EEEE, MMM d")))
@@ -57,7 +57,7 @@ final class DoneUITests: ShellTestCase {
 
         // Done lives under More, whose row says the day so far. The tree can hold More as first read, before its lines
         // arrive; onTab reads it once they're drawn.
-        let row = app.labeled(containing: "2 done today, 2h worked")
+        let row = app.labeled(containing: "2 done · 2h worked")
         onTab("More", row, in: app)
         app.tap(row, until: app.labeled("Back to More"))
         exists(app.labeled(todayTitle))
@@ -65,7 +65,7 @@ final class DoneUITests: ShellTestCase {
 
     func testADoneTaskIsUnmarkedInAllFromItsCircleAndItsPopupWithUndoAndDoneOpensOnAllNext() {
         let app = launchApp(seed: "Seed done", toastsStay: true)
-        let row = app.labeled(containing: "1 done today, 1h worked")
+        let row = app.labeled(containing: "1 done · 1h worked")
         onTab("More", row, in: app)
         app.tap(row, until: app.labeled("Back to More"))
         let search = app.searchField("Search done tasks")
@@ -85,10 +85,12 @@ final class DoneUITests: ShellTestCase {
         app.tapWeb("Unmark done", until: app.webButton("Mark done"))
         app.tapWeb("Cancel", until: unticked)
 
-        // Left and opened again, Done is on All, where only what's done is.
-        let nothing = app.labeled(containing: "Nothing done yet today")
-        app.tapLabeled("Back to More", until: nothing)
-        app.tap(nothing, until: search)
+        // Its block's hour was still worked, which is all More's row says now. Opened again, Done is on All, where only
+        // what's done is.
+        let worked = app.labeled(containing: "1h worked")
+        app.tapLabeled("Back to More", until: worked)
+        gone(app.labeled(containing: "1 done"))
+        app.tap(worked, until: search)
         gone(unticked)
     }
 }

@@ -78,6 +78,8 @@ interface ScheduleStepProps {
   onChoices(change: (was: Choices) => Choices): void;
   /** Moves on to Review. */
   onContinue(): void;
+  /** On phone, whether a block is being placed or changed, whose own button is then the one filled. */
+  onPlacing?(on: boolean): void;
 }
 
 const { from: DAY_FROM, to: DAY_TO } = DRAWN_DAY;
@@ -86,6 +88,16 @@ const same = (a: Slot, b: Slot) => a.date === b.date && a.start === b.start && a
 const lines = (parts: string) => parts.replace(/( · .*) · /, '$1\n');
 /** 'A', 'A and B', 'A, B and C' */
 const listed = (names: readonly string[]) => (names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
+
+/** Drawn while the phone's dock has a filled button of its own, to say so. */
+function Placing(props: { tell: ((on: boolean) => void) | undefined }) {
+  const { tell } = props;
+  useLayoutEffect(() => {
+    tell?.(true);
+    return () => tell?.(false);
+  }, [tell]);
+  return null;
+}
 
 export function ScheduleStep(props: ScheduleStepProps) {
   const { week, layout, data, model, choices, onChoices } = props;
@@ -590,7 +602,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
       {g.later && <span className="sr"> placed later</span>}
     </>
   );
-  /** Drawn as Week draws its blocks: a one off with a purple edge, a practice teal with a double edge. */
+  /** Drawn as Week draws its blocks: each kind's edge in its colour, a practice's double. */
   const kindCls = (r: SchedRow) => (r.oneOff ? ' is-maint' : r.practice ? ' is-practice' : '');
   const removeAction = (r: SchedRow) => (
     <button
@@ -695,15 +707,15 @@ export function ScheduleStep(props: ScheduleStepProps) {
       // Drawn again for each one asked about, so a press never lands on the next one's button and focus moves to its name.
       <div key={`${cur?.id} ${skipDay}`} className="row schchoices">
         {draftSlot && (
-          <Button {...choice} variant="primary" onClick={() => void place()}>
+          <Button {...choice} variant="primary" data-tour="schedule-place" onClick={() => void place()}>
             Place here
           </Button>
         )}
-        <Button {...choice} onClick={() => cur && leave(cur)}>
+        <Button {...choice} data-tour="schedule-other" onClick={() => cur && leave(cur)}>
           Leave unscheduled
         </Button>
         {cur?.practice ? (
-          <Button {...choice} onClick={() => void (skipDay ? skipThatDay() : skipThisWeek())}>
+          <Button {...choice} data-tour="schedule-remove" data-tour-kind="practice" onClick={() => void (skipDay ? skipThatDay() : skipThisWeek())}>
             {/* Phone's narrow buttons break every label in two. */}
             <span>
               Skip {phone && <br />}
@@ -711,7 +723,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
             </span>
           </Button>
         ) : (
-          <Button {...choice} aria-haspopup="dialog" aria-expanded={!!removing?.current} onClick={() => cur && setRemoving({ id: cur.id, current: true })}>
+          <Button {...choice} data-tour="schedule-remove" aria-haspopup="dialog" aria-expanded={!!removing?.current} onClick={() => cur && setRemoving({ id: cur.id, current: true })}>
             Remove from this week
           </Button>
         )}
@@ -784,7 +796,11 @@ export function ScheduleStep(props: ScheduleStepProps) {
                         {name}
                       </h4>
                       <div className="small quiet">{context}</div>
-                      {b && <div className="strong">{when}</div>}
+                      {b && (
+                        <div className="strong" data-tour="schedule-time">
+                          {when}
+                        </div>
+                      )}
                       {said}
                       {buttons('sm')}
                       {removing?.current && confirm}
@@ -1015,6 +1031,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
           )}
         </div>
         <div className="flowdock stack8" data-dock={phone || undefined}>
+          {b && <Placing tell={props.onPlacing} />}
           <button className="flowsum schsum" type="button" aria-label={`All picked tasks, ${progress}`} onClick={() => setListOpen(true)}>
             <span className="small quiet schlines">{lines(progress)}</span>
             <span className="small strong schlink">All tasks <Icon name="chevron-right" size={16} /></span>
@@ -1026,7 +1043,7 @@ export function ScheduleStep(props: ScheduleStepProps) {
             </div>
           ) : (
             <>
-              <div ref={dockRef} className={oneOffCls} role="group" aria-label={title} tabIndex={-1} onFocus={dockFocus}>
+              <div ref={dockRef} className={oneOffCls} role="group" aria-label={title} tabIndex={-1} data-tour="schedule-time" onFocus={dockFocus}>
                 <div className="strong">{name}</div>
                 <div className="small quiet">{context}</div>
                 {b && (

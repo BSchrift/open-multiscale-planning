@@ -354,6 +354,16 @@ describe('moving a block on the timeline', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
+  it('on desktop a half-hour block has its time and an edge to drag, at the size the calendar opens at', async () => {
+    await open(async (w) => {
+      await task(w, 't1', 'Write the report');
+      await block(w, 'b1', 't1', '16:00', '16:30');
+    });
+    const el = await report();
+    expect(el).toHaveTextContent('4pm to 4:30pm');
+    expect(el.querySelector('.evh')).not.toBeNull();
+  });
+
   describe('a 15-minute block, drawn too short for an edge to drag', () => {
     const short = async (w: Writer) => {
       await task(w, 't1', 'Write the report');
@@ -379,9 +389,9 @@ describe('moving a block on the timeline', () => {
     it('under way on desktop, says Shift and arrows change its length', async () => {
       await open(async (w) => {
         await task(w, 't1', 'Write the report');
-        await block(w, 'b1', 't1', '13:45', '14:15');
+        await block(w, 'b1', 't1', '13:50', '14:05');
       });
-      const el = await report(/^Now, Write the report, 1:45pm to 2:15pm/);
+      const el = await report(/^Now, Write the report, 1:50pm to 2:05pm/);
       expect(el.querySelector('.evh')).toBeNull();
       expect(el).toHaveAccessibleDescription('Use Shift and the up and down arrow keys to change its length.');
     });

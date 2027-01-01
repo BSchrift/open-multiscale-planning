@@ -48,8 +48,10 @@ const drag = (el: Element, from: { x: number; y: number }, to: { x: number; y: n
 
 describe('the week grid', () => {
   it('keeps a short block to one line, so its title reads instead of being cut through', () => {
-    draw({ blocks: [{ ...report, end: report.start + 120 }, { ...piano, end: piano.start + 15 }] });
+    // An hour, 32px, has no room for a second whole line either; an hour and a quarter, 40px, does.
+    draw({ blocks: [{ ...report, end: report.start + 75 }, { ...piano, end: piano.start + 15 }, fence] });
     expect(screen.getByRole('button', { name: /Piano practice/ })).toHaveClass('short');
+    expect(screen.getByRole('button', { name: /Paint the fence/ })).toHaveClass('short');
     expect(screen.getByRole('button', { name: /Write the report/ })).not.toHaveClass('short');
   });
 
@@ -181,8 +183,8 @@ describe('the week grid', () => {
       expect(container.querySelectorAll('.nowline')).toHaveLength(1);
       expect(line).toHaveClass('nowline');
       expect(container.querySelectorAll('.colbody')[2]).toContainElement(line);
-      // 8 hours after 6am, at 26px an hour, or 40 while editing.
-      expect(line).toHaveStyle({ top: `${8 * (editing ? 40 : 26)}px` });
+      // 8 hours after 6am, at 32px an hour, or 40 while editing.
+      expect(line).toHaveStyle({ top: `${8 * (editing ? 40 : 32)}px` });
     });
 
     it.each([false, true])('is drawn over closed time but before events, blocks and suggestions, so it passes behind them, editing %s', (editing) => {
@@ -211,7 +213,7 @@ describe('the week grid', () => {
     });
 
     it('is where the darker past ends: whole days gone by, today down to now, and nothing still to come', () => {
-      // 17 hours a day, from 6am to 11pm, at 26px an hour.
+      // 17 hours a day, from 6am to 11pm, at 32px an hour.
       const past = (at: typeof now) => {
         const { container, unmount } = draw({ now: at });
         const heights = [...container.querySelectorAll('.colbody')].map((c) => c.querySelector<HTMLElement>('.pasttime')?.style.height ?? null);
@@ -220,9 +222,9 @@ describe('the week grid', () => {
         unmount();
         return heights;
       };
-      expect(past(now)).toEqual(['442px', '442px', '208px', null, null, null, null]);
-      expect(past({ ...now, minutes: 5 * 60 })).toEqual(['442px', '442px', null, null, null, null, null]);
-      expect(past({ date: '2026-11-11', minutes: 14 * 60 })).toEqual(Array(7).fill('442px'));
+      expect(past(now)).toEqual(['544px', '544px', '256px', null, null, null, null]);
+      expect(past({ ...now, minutes: 5 * 60 })).toEqual(['544px', '544px', null, null, null, null, null]);
+      expect(past({ date: '2026-11-11', minutes: 14 * 60 })).toEqual(Array(7).fill('544px'));
       expect(past({ date: '2026-10-30', minutes: 14 * 60 })).toEqual(Array(7).fill(null));
     });
   });
@@ -310,7 +312,7 @@ describe('the week grid', () => {
   });
 
   it.each([
-    [false, 1.6, 42],
+    [false, 1.6, 51],
     [true, 2.4, 96],
   ])('zoomed, editing %s, draws its hours taller, labels each one once there is room, and a drag counts by the hour as drawn', (editing, zoom, hr) => {
     const t = draw({ editing, zoom, now: { date: '2026-11-04', minutes: 14 * 60 } });

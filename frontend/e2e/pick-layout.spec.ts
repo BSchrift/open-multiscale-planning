@@ -2,6 +2,7 @@
 // week's time doesn't move Does it fit?'s row, and a list row's name keeps its room in a narrow window. Each is measured
 // on the screen as drawn. Nothing here waits a fixed time.
 
+import { atRest } from './fits';
 import { openGoal, openProject } from './journeys/journey';
 import { expect, onMac, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
@@ -104,6 +105,15 @@ test("a change in the week's time shows by Does it fit? without moving anything 
 /** The Mac app's window is never narrower than 900. */
 const NARROW = onMac ? 900 : 768;
 
+/**
+ * The window at a new width, once a frame is drawn at it: a layout that goes by the window's room takes it up in that
+ * frame, before it's painted, and measured sooner the page is still as it was.
+ */
+async function resize(page: Page, width: number) {
+  await page.setViewportSize({ width, height: 900 });
+  await atRest(page, 1);
+}
+
 /** The narrowest a list row's name may be, about fifteen letters across. */
 const ROOM = 120;
 
@@ -122,7 +132,7 @@ test('in a window 768 to 1000 pixels wide, no list squeezes its rows’ names', 
     );
   const check = async (where: string, names: Locator) => {
     for (const width of [768, 820, 900, 1000].filter((w) => w >= NARROW)) {
-      await page.setViewportSize({ width, height: 900 });
+      await resize(page, width);
       await expect(names.first()).toBeVisible();
       expect(await squeezed(names), `${where} at ${width}`).toEqual([]);
     }
@@ -137,7 +147,7 @@ test('in a window 768 to 1000 pixels wide, no list squeezes its rows’ names', 
   await openCurrentPlan(page);
   await check('Plan', pane(page, 'Plan').getByText(LONG));
   for (const width of [NARROW, 1000, 1360]) {
-    await page.setViewportSize({ width, height: 900 });
+    await resize(page, width);
     const date = pane(page, 'Plan').locator('.pcitemwords', { hasText: LONG }).locator('.small').first();
     const [its, card] = await date.evaluate((el) => [el, el.closest('.card')!].map((x) => x.getBoundingClientRect()).map((r) => ({ right: r.right, width: r.width })));
     expect(its!.right, `the date in Plan's row at ${width} stays in its card`).toBeLessThanOrEqual(card!.right);

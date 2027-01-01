@@ -64,6 +64,7 @@ export interface HarnessOptions {
   showMenu?: Platform['showMenu'];
   /** As in the Mac app, whose Edit › Undo asks the page first. */
   onUndo?: Platform['onUndo'];
+  onCaptureKey?: Platform['onCaptureKey'];
   /** As in the Mac app, whose Edit › Undo names what it would undo. */
   setUndoItem?: Platform['setUndoItem'];
   /** As on an iPhone with the App Group the widgets read: usually memoryWidgets(). */
@@ -106,6 +107,7 @@ async function prepare(options: HarnessOptions) {
     options.openFile ? { openFile: options.openFile } : {},
     options.showMenu ? { showMenu: options.showMenu } : {},
     options.onUndo ? { onUndo: options.onUndo } : {},
+    options.onCaptureKey ? { onCaptureKey: options.onCaptureKey } : {},
     options.setUndoItem ? { setUndoItem: options.setUndoItem } : {},
     options.widgets ? { widgets: options.widgets } : {},
   );
@@ -130,6 +132,12 @@ function harness(
     </AppProvider>,
   );
   return { ...result, platform, db: platform.db, clock, write, nav: getNav, history };
+}
+
+/** Chooses a place in Capture's Send to: a project's milestone by its own name, as its row in the list shows it. */
+export async function sendTo(place: string, at: HTMLElement = document.body) {
+  await userEvent.click(within(at).getByRole('button', { name: /^Send to, / }));
+  await userEvent.click(await within(screen.getByRole('dialog', { name: 'Send to' })).findByText(place));
 }
 
 /** How many times a milestone the app reports (core/reached.ts) has been reached in this file's tests. */

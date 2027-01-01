@@ -124,26 +124,24 @@
 
 /* From here the notes are in sight beside the tasks, so nothing has to go to them. They span what comes after the tasks
    too, and the last row takes what's left of a long list of them. */
-@media (min-width: 1200px) {
-  [data-layout='desktop'] .ppgoal > .ppjump {
-    display: none;
-  }
+[data-layout='desktop']:where([data-room='wide']) .ppgoal > .ppjump {
+  display: none;
+}
 
-  [data-layout='desktop'] .projectbody:has(> .ppnotes) {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 340px;
-    grid-template-rows: auto auto 1fr;
-    align-items: start;
-  }
+[data-layout='desktop']:where([data-room='wide']) .projectbody:has(> .ppnotes) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) calc(340px * var(--text));
+  grid-template-rows: auto auto 1fr;
+  align-items: start;
+}
 
-  /* Of any project's page, as it does nothing without the columns: asked with :has(), it slowed every screen. */
-  [data-layout='desktop'] .projectbody > :first-child {
-    grid-column: 1 / -1;
-  }
+/* Of any project's page, as it does nothing without the columns: asked with :has(), it slowed every screen. */
+[data-layout='desktop']:where([data-room='wide']) .projectbody > :first-child {
+  grid-column: 1 / -1;
+}
 
-  [data-layout='desktop'] .projectbody > .ppnotes {
-    grid-area: 2 / 2 / 4 / auto;
-  }
+[data-layout='desktop']:where([data-room='wide']) .projectbody > .ppnotes {
+  grid-area: 2 / 2 / 4 / auto;
 }
 
 /* Each milestone group, Done included, is a small card. */
@@ -286,7 +284,7 @@
 }
 
 /* At the accessibility text sizes it goes under the label, still at the line's end, rather than squeezing it. */
-[data-text='large'] .glabel {
+[data-text='large']:where([data-layout='phone']) .glabel {
   flex-wrap: wrap;
 }
 
@@ -442,7 +440,7 @@
 }
 
 [data-layout='desktop'] .goalname .field {
-  flex: 1 1 220px;
+  flex: 1 1 calc(220px * var(--text));
 }
 
 [data-layout] .msgroup.dropon {

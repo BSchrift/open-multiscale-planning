@@ -400,12 +400,8 @@ export interface Made {
   goal: string | null;
 }
 
-/**
- * Makes a project, practice or goal from an Inbox item, with a new goal if asked, all in the caller's one transaction.
- * An item that becomes what was made closes as a finish with its completion, as a ticked one off does, so it lists under Done tasks, and links to it; one kept is left as
- * it is, for the caller to add; one filed in a new goal's backlog takes extra with it. Returns what was made and the exact reverse.
- */
-export async function makeHome(w: Writer, itemId: string, home: Home, clock: Clock, extra: Fields<'task'> = {}): Promise<{ made: Made; reverse: PlanChange }> {
+/** Makes a project, practice or goal, with a new goal if asked. Returns what was made and the exact reverse. */
+export async function addHome(w: Writer, home: Home, clock: Clock): Promise<{ made: Made; reverse: PlanChange }> {
   const now = nowInstant(clock);
   const pick = home.kind === 'goal' ? null : home.goal;
   const goal = pick && 'title' in pick ? await w.create('objective', { title: pick.title, state: 'active' }) : null;
@@ -421,18 +417,27 @@ export async function makeHome(w: Writer, itemId: string, home: Home, clock: Clo
     made = { type: 'objective', id: await w.create('objective', { title, state: 'active' }), goal };
   }
   const gone = (type: RecordWrite['type'], id: string): RecordWrite => ({ type, id, fields: { deleted_at: now } });
-  const tombstones = [gone(made.type, made.id), ...(goal ? [gone('objective', goal)] : [])];
+  return { made, reverse: { writes: [gone(made.type, made.id), ...(goal ? [gone('objective', goal)] : [])] } };
+}
 
+/**
+ * Makes a project, practice or goal from an Inbox item (addHome), all in the caller's one transaction.
+ * An item that becomes what was made closes as a finish with its completion, as a ticked one off does, so it lists under Done tasks, and links to it; one kept is left as
+ * it is, for the caller to add; one filed in a new goal's backlog takes extra with it. Returns what was made and the exact reverse.
+ */
+export async function makeHome(w: Writer, itemId: string, home: Home, clock: Clock, extra: Fields<'task'> = {}): Promise<{ made: Made; reverse: PlanChange }> {
+  const now = nowInstant(clock);
+  const { made, reverse } = await addHome(w, home, clock);
   let filed: RecordWrite[] = [];
   if (home.kind === 'goal' && home.backlog) {
     // The backlog is as new as its goal, so it goes with it on Undo.
-    filed = [...(await fileToBacklog(w, made.id, [itemId], clock, extra)).writes, gone('project', backlogId(made.id))];
+    filed = [...(await fileToBacklog(w, made.id, [itemId], clock, extra)).writes, { type: 'project', id: backlogId(made.id), fields: { deleted_at: now } }];
   } else if (!home.keep) {
     const closed = await tickOneOff(w, itemId, clock);
     const linked = await applyPlanChange(w, { writes: [{ type: 'task', id: itemId, fields: { became: { type: made.type, id: made.id } } }] });
     filed = [...linked.writes, ...closed.writes];
   }
-  return { made, reverse: { writes: [...filed, ...tombstones] } };
+  return { made, reverse: { writes: [...filed, ...reverse.writes] } };
 }
 
 /**

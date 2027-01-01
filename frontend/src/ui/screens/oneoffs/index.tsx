@@ -193,7 +193,7 @@ export default function OneOffsScreen({ layout }: ScreenProps) {
         {filter && all.length > 0 && rows.length === 0 ? (
           <p className="quiet">{nothingTagged('One offs', filter)}</p>
         ) : once.length > 0 ? (
-          <div className="card tasklist dllist">
+          <div className="card tasklist dllist" data-tour="oneoffs-list">
             {list(once.filter((r) => showCompleted || !r.checked))}
             <div className="taskfoot">
               <ShowCompleted count={once.filter((r) => r.checked).length} list="One offs" />
@@ -205,7 +205,7 @@ export default function OneOffsScreen({ layout }: ScreenProps) {
         {repeating.length > 0 && (
           <section className="oogroup" aria-labelledby={repeatingId}>
             <h2 id={repeatingId}>Repeating</h2>
-            <div className="card tasklist dllist">{list(repeating)}</div>
+            <div className="card tasklist dllist" data-tour="oneoffs-list">{list(repeating)}</div>
           </section>
         )}
         {laterRows.length > 0 && (

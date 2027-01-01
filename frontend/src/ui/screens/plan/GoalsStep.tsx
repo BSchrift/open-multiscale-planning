@@ -43,7 +43,6 @@ import { useLater } from '../../app/laterSetting';
 import { OneOffsLater } from './LaterReview';
 import { Button } from '../../components/ds/Button';
 import { Fold } from '../../components/ds/Fold';
-import { Icon } from '../../components/ds/Icon';
 import { TagPills } from '../../components/ds/TagPill';
 import { MAX_TITLE } from '../../../core/captureTitle';
 import { useFieldError } from '../../components/ds/Controls';
@@ -311,8 +310,7 @@ function BacklogPreview(props: {
 function Turn(props: { open: boolean; controls: string; words: string; name?: string; onTurn(): void }) {
   return (
     <div>
-      <Button variant="quiet" size="compact" className="rowend turn" type="button" aria-expanded={props.open} aria-controls={props.controls} aria-label={props.name} onClick={props.onTurn}>
-        <Icon name={props.open ? 'chevron-down' : 'chevron-right'} size={16} />
+      <Button variant="quiet" size="compact" icon={props.open ? 'chevron-down' : 'chevron-right'} className="rowend turn" type="button" aria-expanded={props.open} aria-controls={props.controls} aria-label={props.name} onClick={props.onTurn}>
         {props.words}
       </Button>
     </div>
@@ -413,7 +411,7 @@ export function GoalsStep(props: {
   };
   const previewed = preview && plans.find((p) => p.project.id === preview.id);
   const backlogOf = (g: Objective) => data.backlogs.find((b) => b.project.id === backlogId(g.id) && b.project.state === 'active');
-  // A goal's backlog, after its projects, in blue with a thin edge and no stripe. With nothing open it isn't shown.
+  // A goal's backlog, after its projects, in projects' colour with a thin edge and no stripe. With nothing open it isn't shown.
   const backlogBlock = (g: Objective, asks: boolean) => {
     const plan = backlogOf(g);
     const open = plan?.tasks.filter(isOpenTask) ?? [];
@@ -462,7 +460,7 @@ export function GoalsStep(props: {
     const time = behind ? hours(g.id) : 0;
     const titleId = `goal-${g.id}`;
     return (
-      <section key={g.id} className="card stack8 goalcard" aria-labelledby={titleId}>
+      <section key={g.id} className="card stack8 goalcard" data-tour="stretch-goals" aria-labelledby={titleId}>
         <div className="between">
           {renaming === g.id ? (
             <Rename

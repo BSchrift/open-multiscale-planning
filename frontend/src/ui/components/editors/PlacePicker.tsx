@@ -1,5 +1,6 @@
-// The list of places a closing project's task can go, opened from its row in the close dialog: on desktop a popover
-// under the row, or over it where there's no room below, and on phone a sheet named for the task, as Belongs to's.
+// The one list of places a task can go: a closing project's, opened from its row in the close dialog, and a captured
+// one's, opened from Send to (PlaceField) or Make it a…. On desktop it's a popover under the row or field, or over it
+// where there's no room below, and on phone a sheet named for the task or the field, as Belongs to's.
 // Search is a combobox over the list, focused on desktop. Nothing is lit as it opens: the arrows or typing light a row,
 // and the place the row has now is ticked, the only one selected. Mark done and Delete stay pinned at the foot. Picking
 // a place closes the list and gives focus back to the row; Esc closes just the list. Typing finds each word from a
@@ -14,12 +15,13 @@ import { count, mark, optionId, RowName, SearchList, step } from '../SearchList'
 import type { Choice, ChoiceGroup } from '../SearchList';
 import { Sheet } from '../Sheet';
 import { useDialogFocus } from '../useDialogFocus';
+import './close.css';
 
 export interface PlaceOption {
   key: string;
   /** Its full name, as the row shows it once chosen and as search matches it: "Build the garden shed, Lay the base". */
   label: string;
-  /** Its name in the list, under its project, if shorter. */
+  /** Its name in the list, under its project or its goal's heading, if shorter. */
   shown?: string;
   /** What a screen reader hears, if not its label: "Lay the base, in Build the garden shed". */
   said?: string;
@@ -44,6 +46,8 @@ export function PlacePicker(props: {
   /** The task's name, or the bulk button's, naming the list. */
   label: string;
   anchor: HTMLElement | null;
+  /** Where on the screen it hangs from, if not its anchor's right end. */
+  at?: { x: number; y: number } | undefined;
   groups: readonly PlaceGroup[];
   value: string | null;
   onChoose(key: string): void;
@@ -64,7 +68,7 @@ export function PlacePicker(props: {
         key: g.key,
         ...(g.label ? { label: g.label } : {}),
         ...(g.pinned ? { pinned: true } : {}),
-        choices: found.map((o) => choice(o, typed, found.some((p) => p.key === o.under))),
+        choices: found.map((o) => choice(o, typed, !o.under || found.some((p) => p.key === o.under))),
       };
     })
     .filter((g) => g.choices.length);
@@ -89,7 +93,8 @@ export function PlacePicker(props: {
       setAt(step(choices, lit < 0 ? (down ? -1 : choices.length) : lit, down ? 1 : -1));
     } else if (event.key === 'Enter') {
       event.preventDefault();
-      if (lit >= 0) choose(choices[lit]);
+      // Held down, it's still the Enter that opened this.
+      if (lit >= 0 && !event.repeat) choose(choices[lit]);
     }
   };
 
@@ -136,14 +141,14 @@ export function PlacePicker(props: {
     );
   }
   return (
-    <Hanging label={props.label} anchor={props.anchor} onClose={close}>
+    <Hanging label={props.label} anchor={props.anchor} at={props.at} onClose={close}>
       {body}
     </Hanging>
   );
 }
 
 function choice(o: PlaceOption, typed: string, under: boolean): Choice {
-  const when = under ? undefined : o.when;
+  const when = o.under && under ? undefined : o.when;
   return {
     key: o.key,
     said: [under ? (o.said ?? o.label) : o.label, when].filter(Boolean).join(', '),
@@ -163,18 +168,20 @@ const WIDTH = 400;
  * Fixed under its row's right edge, so the dialog's own scrolling can't clip it, or over the row when there's more room
  * above. Placed as it opens, then moved over the row once its height is known, before it's drawn.
  */
-function Hanging(props: { label: string; anchor: HTMLElement | null; onClose(): void; children: ReactNode }) {
+function Hanging(props: { label: string; anchor: HTMLElement | null; at?: { x: number; y: number } | undefined; onClose(): void; children: ReactNode }) {
   const ref = useDialogFocus<HTMLDivElement>(props.onClose);
   const { anchor, onClose } = props;
+  const wide = WIDTH * useApp().text;
   const [style, setStyle] = useState<CSSProperties>(() => {
     const r = anchor?.getBoundingClientRect();
-    return r ? { top: r.bottom + 4, left: Math.max(8, r.right - WIDTH) } : {};
+    const { x, y } = props.at ?? { x: (r?.right ?? 0) - wide, y: (r?.bottom ?? 0) + 4 };
+    return r ? { top: y, left: Math.max(8, Math.min(x, innerWidth - wide - 8)) } : {};
   });
   useLayoutEffect(() => {
     const r = anchor?.getBoundingClientRect();
     const el = ref.current;
     if (!r || !el) return;
-    const below = innerHeight - r.bottom - 12;
+    const below = innerHeight - (props.at?.y ?? r.bottom + 4) - 8;
     const above = r.top - 12;
     if (el.offsetHeight > below && above > below) setStyle((s) => ({ ...s, top: undefined, bottom: innerHeight - r.top + 4, maxHeight: above }));
     else setStyle((s) => ({ ...s, maxHeight: below }));

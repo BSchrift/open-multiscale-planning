@@ -51,7 +51,7 @@ test('signed in, it reports every 5 minutes the syncs it made and their bytes', 
   await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
   // Saved before the reload, which otherwise can come before phone WebKit's save and open a first-run app. Before the
   // sign-in, too, since that can take a few seconds on OPFS, and a page signed in that long syncs before the reload.
-  await saved(page, 'setup_done_at');
+  await saved(page, '"setup_done_at":"');
   await signIn(page);
   await page.reload();
   await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
@@ -76,7 +76,7 @@ test('signed in, it reports the first task and the Inbox emptied, by name only, 
   const api = await standInApi(context, baseURL!);
   await openSeeded(page);
   await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
-  await saved(page, 'setup_done_at');
+  await saved(page, '"setup_done_at":"');
   await signIn(page);
   await page.reload();
   const nav = page.getByRole('navigation', { name: 'Main' });
@@ -132,12 +132,12 @@ test('Diagnostics off in Settings drops what waits to be sent and sends nothing 
   await page.clock.install({ time: NOW });
   await openSeeded(page);
   await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
-  await saved(page, 'setup_done_at');
+  await saved(page, '"setup_done_at":"');
   await signIn(page);
   await page.reload();
   await expect.poll(() => api.syncs).toBe(1);
   await goSettings(page, phone);
-  const reports = page.getByRole('checkbox', { name: 'Send diagnostics' });
+  const reports = page.getByRole('switch', { name: 'Send diagnostics' });
   await expect(reports).toBeChecked();
   // Its start waits up to a minute to be sent, and now never is.
   await reports.uncheck();

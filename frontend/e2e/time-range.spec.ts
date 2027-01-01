@@ -43,7 +43,7 @@ for (const theme of ['light', 'dark'] as const) {
     const rail = page.locator('.rngrail.k-inbox');
     const [r, block] = [(await rail.boundingBox())!, (await page.locator('[data-block="b-dentist"]').boundingBox())!];
     // Two hours tall, and the block at 4pm ends before the rail.
-    const hour = info.project.name === 'phone' ? 72 : 30;
+    const hour = info.project.name === 'phone' ? 72 : 48;
     expect(r.height).toBeCloseTo(2 * hour, -1);
     expect(block.x + block.width).toBeLessThanOrEqual(r.x);
     await expect(railRow(page, 'Call the bank').getByText('Overdue')).toBeVisible();

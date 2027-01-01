@@ -5,8 +5,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: var(--tap-compact);
-  height: var(--tap-compact);
+  width: max(var(--tap-compact), calc(var(--icon-md) + var(--space-4)));
+  height: max(var(--tap-compact), calc(var(--icon-md) + var(--space-4)));
   /* Its own room is most of the gap from the words before it. */
   margin-inline-start: calc(-1 * var(--space-2));
   padding: 0;

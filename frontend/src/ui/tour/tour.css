@@ -1,0 +1,355 @@
+/* The guided tour: a layer over the window, the light on one part of the page, the card that says what it's for, and
+   Mosa. The card is drawn behind its words, so it can come in while she's already on her way. */
+
+.tour {
+  --tour-width: calc(340px * var(--text));
+  --tour-pointer: 14px;
+
+  position: fixed;
+  inset: 0;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  /* The card keeps inside this (find.ts viewOf). */
+  padding: calc(env(safe-area-inset-top) + var(--space-3)) calc(env(safe-area-inset-right) + var(--space-4)) calc(env(safe-area-inset-bottom) + var(--space-3))
+    calc(env(safe-area-inset-left) + var(--space-4));
+  border: 0;
+  overflow: hidden;
+  background: none;
+  color: var(--ink);
+  animation: tour-in var(--dur-slow) var(--ease) backwards;
+}
+
+[data-layout='phone'] .tour {
+  --tour-width: calc(358px * var(--text));
+}
+
+.tour::backdrop {
+  background: none;
+}
+
+.tour[data-state='closing'] {
+  opacity: 0;
+  animation: tour-out var(--dur-medium) var(--ease) backwards;
+}
+
+/* She drops behind the card before the card goes. */
+@media (prefers-reduced-motion: no-preference) {
+  .tour[data-state='closing']:has(.mosa path) {
+    animation-delay: calc(var(--dur-medium) * 0.9);
+  }
+}
+
+/* A toast from the page before would lie over what's lit, out of reach. It's back once the tour has gone. */
+body:has(.tour) :is(.toast, .toastgone, .pktoast) {
+  visibility: hidden;
+}
+
+/* A shadow as wide as any window is the dim, so what's lit has no layer over it at all. The gap inside the edge is an outline
+   over where they begin, as a shadow's would let a hair of the edge through at the corners. */
+.tour-light {
+  position: absolute;
+  outline: 3px solid var(--raised);
+  outline-offset: -1px;
+  box-shadow:
+    0 0 0 4px var(--tour-edge),
+    0 0 0 9999px var(--scrim);
+}
+
+.tour-dark {
+  position: absolute;
+  inset: 0;
+  background: var(--scrim);
+}
+
+.tour-tip {
+  position: absolute;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: min(var(--tour-width), calc(100vw - 2 * var(--space-4)));
+  border-radius: var(--radius-sheet);
+}
+
+/* While a page is waited for, the way out. */
+.tour-wait {
+  position: absolute;
+  inset: auto 0 calc(var(--space-6) + env(safe-area-inset-bottom));
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: fit-content;
+  margin-inline: auto;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-sheet);
+  background: var(--raised);
+  box-shadow: var(--shadow-3);
+}
+
+.tour-tip::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-sheet);
+  background: var(--raised);
+  box-shadow: var(--shadow-3);
+}
+
+/* They take focus only to be read out. The buttons show theirs. */
+[data-layout] .tour:is(:focus, :focus-visible),
+[data-layout] .tour .tour-tip:is(:focus, :focus-visible) {
+  outline: none;
+}
+
+.tour[data-state='coming'] .tour-tip {
+  visibility: hidden;
+}
+
+.tour[data-state='shown'] .tour-tip::before,
+.tour[data-state='shown'] :is(.tour-words, .tour-foot) {
+  animation: tour-tip var(--dur-slow) var(--ease) backwards;
+}
+
+/* The card comes from the component it's about. */
+.tour-tip[data-side='below'] {
+  --from-y: calc(-1 * var(--space-2));
+}
+
+.tour-tip[data-side='above'] {
+  --from-y: var(--space-2);
+}
+
+.tour-tip[data-side='right'] {
+  --from-x: calc(-1 * var(--space-2));
+}
+
+.tour-tip[data-side='left'] {
+  --from-x: var(--space-2);
+}
+
+.tour-arrow {
+  position: absolute;
+  width: var(--tour-pointer);
+  height: var(--tour-pointer);
+  background: var(--raised);
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+
+[data-side='below'] > .tour-arrow {
+  left: var(--tour-arrow);
+  top: 0;
+}
+
+[data-side='above'] > .tour-arrow {
+  left: var(--tour-arrow);
+  top: 100%;
+}
+
+[data-side='right'] > .tour-arrow {
+  left: 0;
+  top: var(--tour-arrow);
+}
+
+[data-side='left'] > .tour-arrow {
+  left: 100%;
+  top: var(--tour-arrow);
+}
+
+/* She points at what's lit herself, but where she's on the card with it under her. */
+[data-side='over'] > .tour-arrow,
+.tour-tip:is([data-guide='gap'], [data-guide='lit']) > .tour-arrow,
+.tour-beside .tour-arrow {
+  display: none;
+}
+
+/* Only the words scroll, at the largest text, so the buttons stay in reach. */
+.tour-words {
+  position: relative;
+  flex: 0 1 auto;
+  min-height: 0;
+  padding: var(--space-4) var(--space-4) 0;
+  overflow-y: auto;
+  overflow-wrap: break-word;
+}
+
+/* At the largest text the title grows no further than this, so there's room for what it's the title of. */
+.tour-words h2 {
+  margin: 0;
+  color: var(--ink);
+  font-size: clamp(var(--fs-meta), 10vw, var(--fs-heading));
+  line-height: 1.3;
+  font-weight: var(--fw-strong);
+}
+
+.tour-words p {
+  margin: var(--space-1) 0 0;
+  color: var(--ink);
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+}
+
+/* A paragraph each. */
+.tour-words p > span {
+  display: block;
+}
+
+.tour-words p > span + span {
+  margin-top: 0.5em;
+}
+
+.tour-foot {
+  position: relative;
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-3) var(--space-4) var(--space-4);
+}
+
+/* There's more to scroll to, where the words are cut between two lines and nothing else would say so. */
+.tour-words[data-more] + .tour-foot {
+  box-shadow: inset 0 1px 0 var(--ink-2);
+}
+
+.tour-main {
+  margin-left: auto;
+}
+
+[data-layout] .tour .tour-other {
+  margin-left: calc(-1 * var(--space-2));
+  padding-inline: var(--space-2);
+  color: var(--ink-2);
+  font-weight: var(--fw-regular);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* How far along it is: a ringed tail, a ring for each page, filled as far as this one. */
+.tour-count {
+  display: inline-flex;
+}
+
+.tour-count i {
+  width: 10px;
+  height: 12px;
+  box-sizing: border-box;
+  border: solid var(--ink);
+  border-width: 1.5px 0 1.5px 2.5px;
+}
+
+.tour-count i:first-child {
+  border-left-width: 1.5px;
+  border-radius: var(--radius-block) 0 0 var(--radius-block);
+}
+
+.tour-count i:last-child {
+  width: 13px;
+  border-right-width: 1.5px;
+  border-radius: 0 var(--radius-block) var(--radius-block) 0;
+}
+
+.tour-count i[data-on='true'] {
+  background: var(--accent);
+}
+
+/* On a narrow phone the buttons need the room: how far along it is isn't drawn there, only read out. */
+@media (max-width: 374px) {
+  .tour-count {
+    display: none;
+  }
+}
+
+/* On the narrowest the words do too, and at the largest text the buttons have a line each. */
+@media (max-width: 359px) {
+  .tour-words {
+    padding: var(--space-3) var(--space-4) 0;
+  }
+
+  .tour-foot {
+    padding: var(--space-2) var(--space-3) var(--space-3) var(--space-4);
+  }
+
+  .tour .tour-foot .tour-main.tour-main.tour-main,
+  .tour .tour-foot .tour-other.tour-other.tour-other {
+    font-size: clamp(var(--fs-meta), 12vw, var(--fs-body));
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+}
+
+/* Beside something open that's being used: over it, and in the way of nothing but by its own card. */
+.tour-beside {
+  z-index: var(--z-toast);
+  pointer-events: none;
+}
+
+.tour-beside .tour-tip {
+  pointer-events: auto;
+}
+
+/* A line, where the menu needs the height. */
+.tour-beside .tour-tip[data-short] {
+  flex-flow: row wrap;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.tour-beside .tour-tip[data-short] .tour-words {
+  padding: var(--space-2) 0 var(--space-2) var(--space-4);
+}
+
+.tour-beside .tour-tip[data-short] .tour-foot {
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+}
+
+.tour-beside .tour-tip[data-short] .tour-count {
+  display: none;
+}
+
+/* Her, from where her feet are. All of her is drawn outside the box, whose side is a hundred of her units. */
+.mosa {
+  position: absolute;
+  z-index: var(--z-raised);
+  overflow: visible;
+  pointer-events: none;
+}
+
+/* A theme that sets its own colours draws no shadows, so the light and the card have edges instead. */
+@media (forced-colors: active) {
+  .tour-light {
+    outline: 3px solid Highlight;
+  }
+
+  .tour-tip::before {
+    border: 2px solid CanvasText;
+  }
+
+  .tour-count i[data-on='true'] {
+    background: CanvasText;
+    forced-color-adjust: none;
+  }
+}
+
+@keyframes tour-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes tour-out {
+  from {
+    opacity: 1;
+  }
+}
+
+@keyframes tour-tip {
+  from {
+    opacity: 0;
+    transform: translate(calc(var(--from-x, 0px) * var(--motion-distance)), calc(var(--from-y, 0px) * var(--motion-distance)));
+  }
+}

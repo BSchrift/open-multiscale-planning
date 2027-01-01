@@ -43,7 +43,7 @@ import { Menu, nativeMenu } from '../../components/Menu';
 import type { MenuChoice, MenuEntry } from '../../components/Menu';
 import { useToast } from '../../components/Toast';
 import { NowLine, PastTime } from '../../components/NowLine';
-import { columnStyle, holdToDrag, MORE_INSET, MORE_PX, overlapGroups, overlapNote, overlapsText, shownColumns, useWidth } from '../../components/weekgrid';
+import { columnStyle, holdToDrag, moreInset, MORE_PX, overlapGroups, overlapNote, overlapsText, shownColumns, useWidth } from '../../components/weekgrid';
 import { edgeScroll, swallowClick, timeDrop } from '../../components/weekgrid/drop';
 import { MoreButton } from '../../components/weekgrid/MoreButton';
 import { DraftBlock, HoldRing, overlapWords, SECOND_LINE, useHoldToCreate } from '../../components/weekgrid/holdCreate';
@@ -74,6 +74,8 @@ export const PHONE_ZOOM = 72;
 const HOUR_PX = 30;
 /** An hour's height at each of the zoom buttons' steps: 30, 48, 72 and 96px. */
 export const ZOOM = LEVELS.map((z) => hourHeight(HOUR_PX, z));
+/** Desktop's hour until a zoom is chosen: each hour labelled, and half an hour tall enough for a block's name. */
+const OPEN_ZOOM = ZOOM[1]!;
 /**
  * What the phone's Today hands its day: the header's view and zoom, the block raised out of its lane and how a tap
  * changes it, where today opens, and Start something.
@@ -150,14 +152,17 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
   const { data, events } = props;
   const cal = props.tags;
   const filtering = !!cal?.filter?.tags.length;
-  const { clock, layout, platform } = useApp();
+  const { clock, layout, platform, text } = useApp();
   const zone = clock.zone();
   const phone = layout === 'phone';
   const pd = phone ? props.phoneDay : undefined;
   const [stickyView, setView] = useStickyState<'calendar' | 'list'>('today.view', 'calendar');
-  const [localPh, setLocalPh] = useState(ZOOM[0]!);
+  // Its own key: the phone's pinch keeps 'today.zoom', as a multiple.
+  const [localPh, setLocalPh] = useStickyState('today.desktopZoom', OPEN_ZOOM);
   const view = pd?.view ?? stickyView;
-  const ph = pd?.ph ?? localPh;
+  // The zoom chosen, and an hour as it's drawn: a computer's larger text has taller hours, so a block holds the same words.
+  const zoom = pd?.ph ?? localPh;
+  const ph = Math.round(zoom * text);
   const setPh = pd?.setPh ?? setLocalPh;
   /** The card that was raised, settling back into its lane, and each card's last height for it. */
   const [settling, setSettling] = useState<string | null>(null);
@@ -224,6 +229,8 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
   // Another day of the week, on the phone's Today, has no now: nothing under way, next or free till then.
   const isToday = data.date === today(clock);
   const nextTagged = !!pd && isToday && !cur && !!nextUp && localDate(nextUp.start, zone) === data.date ? nextUp.id : null;
+  // What the tour says to tap to start: this one or the next, and none once one's going.
+  const toStart = cur ? (cur.started_at ? null : cur.id) : nextTagged;
   const records = {
     tasks: new Map(data.tasks.map((t) => [t.id, t])),
     projects: new Map(data.projects.map((p) => [p.id, p])),
@@ -281,7 +288,7 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
   const y = (m: number) => ((m - from) * ph) / 60;
   const nowMin = localMinutes(clock.now(), zone);
   const hours: number[] = [];
-  for (let h = from / 60; h < to / 60; h += hourLabelStep(ph)) hours.push(h);
+  for (let h = from / 60; h < to / 60; h += hourLabelStep(zoom)) hours.push(h);
   const others = (i: Item) => laneOf.get(i.id)?.with ?? [];
   // A block's name holds the words on it in the order they're shown (WCAG 2.5.3 Label in Name): Now, Partly or Not done,
   // its title, then its time, which an Inbox item's block shows after the word Inbox.
@@ -299,7 +306,7 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
   const rails = rangesOn(data.tasks, data.date, clock).map((r) => {
     const start = Math.max(from, r.between.from ?? from);
     const end = Math.min(to, r.between.to ?? to);
-    const rowEnd = Math.min(end, start + (RAIL_ROW_PX * 60) / ph);
+    const rowEnd = Math.min(end, start + (RAIL_ROW_PX * text * 60) / ph);
     const beside = items.some((o) => o.block && o.from < rowEnd && start < o.to);
     return { range: r, start, end, beside };
   });
@@ -313,7 +320,7 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
       .map((group) => {
         const clash = group.items.some((c) => overlaps(blockItems.find((i) => i.id === c.item.id)!));
         const room = width && (clash ? width * 0.6 : width - 4) - 4;
-        return [group, { right: clash ? '40%' : '4px', shown: shownColumns(group.cols, room, MORE_PX) }] as const;
+        return [group, { right: clash ? '40%' : '4px', shown: shownColumns(group.cols, room && room / text, MORE_PX) }] as const;
       }),
   );
   // A block opens its popup, as its task or practice does anywhere else, with the block's section at its top.
@@ -606,7 +613,7 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
 
   // How each block is drawn: never over the one after it, and pressed from no further than halfway to its neighbours.
   const slots = blockItems.map((i) => ({ start: i.from, end: i.to }));
-  const boxOf = (i: Item) => ({ top: y(i.from), bottom: y(i.from) + (i.block ? drawnHeight({ start: i.from, end: i.to }, slots, y, 13, 1) : Math.max(13, y(i.to) - y(i.from) - 1)) });
+  const boxOf = (i: Item) => ({ top: y(i.from), bottom: y(i.from) + (i.block ? drawnHeight({ start: i.from, end: i.to }, slots, y, 13 * text, 1) : Math.max(13 * text, y(i.to) - y(i.from) - 1)) });
   const boxes = blockItems.map(boxOf);
   // Where short blocks are close together, a press brings up the ones it could have meant (useLift).
   const lift = useLift({
@@ -651,12 +658,15 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
     if (!lift.click(e)) tap(i);
   };
 
+  // The tour comes to a day that's planned, not one whose week is being planned now.
+  const toured = cur?.task_kind === 'planning' ? undefined : 'today-day';
   const calendar = (
     <div
       className="daywrap"
+      data-tour={toured}
       {...(pd?.pinch ?? {
         onTouchStart: (e: TouchEvent) => {
-          if (e.touches.length === 2) pinch.current = { gap: touchGap(e), ph };
+          if (e.touches.length === 2) pinch.current = { gap: touchGap(e), ph: zoom };
         },
         onTouchMove: (e: TouchEvent) => {
           if (pinch.current && e.touches.length === 2) setPh(Math.max(ZOOM[0]!, Math.min(ZOOM[ZOOM.length - 1]!, Math.round((pinch.current.ph * touchGap(e)) / pinch.current.gap))));
@@ -728,7 +738,7 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
             day={data.date}
             today={today(clock)}
             top={y(r.start)}
-            height={Math.max(RAIL_ROW_PX, y(r.end) - y(r.start))}
+            height={Math.max(RAIL_ROW_PX * text, y(r.end) - y(r.start))}
             beside={r.beside}
             onToggle={(row) => void (row.done ? ticks.untick(row) : ticks.tick(row))}
           />
@@ -750,7 +760,9 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
           const top = i.from;
           const box = boxOf(i);
           const height = box.bottom - box.top;
-          const compact = height < 24 ? ' compact' : '';
+          const compact = height < 24 * text ? ' compact' : '';
+          // Half an hour at desktop's first size is 23px, room on its one line for its time, and an edge to drag.
+          const roomy = height >= (phone ? 24 : 23 * text);
           const apart = overlaps(i);
           const lane = laneOf.get(i.id);
           const shape = lane && shapes.get(lane.group);
@@ -763,19 +775,19 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
               group={lane.group}
               shown={shape.shown}
               className="cev cevmore"
-              style={{ top: y(Math.max(lane.group.start, from)), height: Math.max(44, y(lane.group.end) - y(Math.max(lane.group.start, from))), left: 'auto', right: shape.right, width: MORE_PX }}
+              style={{ top: y(Math.max(lane.group.start, from)), height: Math.max(44, y(lane.group.end) - y(Math.max(lane.group.start, from))), left: 'auto', right: shape.right, width: MORE_PX * text }}
               onOpen={(x) => openItem(items.find((o) => o.id === x.id)!)}
             />
           );
           const side =
             lane && shape
-              ? columnStyle(lane.col, shape.shown, '4px', hiding ? `(${shape.right} + ${MORE_INSET})` : shape.right)
+              ? columnStyle(lane.col, shape.shown, '4px', hiding ? `(${shape.right} + ${moreInset(text)})` : shape.right)
               : { left: apart && !i.block ? '62%' : '4px', right: apart && i.block ? '40%' : '4px' };
           const style = { top: y(top), height, ...side };
           // Its press area on phone, and the button's on it.
           const past = phone && i.block ? reach(box, boxes) : null;
           const area = past && { '--up': `${past.up}px`, '--down': `${past.down}px`, '--tall': `${height}px` };
-          const time = (pd ? height >= SECOND_LINE[layout] : !phone && height >= 24) && <span className="time">{i.time}</span>;
+          const time = (pd ? height >= SECOND_LINE[layout] * text : !phone && roomy) && <span className="time">{i.time}</span>;
           if (!i.block) {
             return (
               <div key={i.id} className={`cev ${blockClass('event', 'planned', { short: !!compact })}${compact}${filtering ? ' veiled' : ''}${railed(i) ? ' railclear' : ''}`} title={i.time} style={style}>
@@ -788,7 +800,7 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
           const look = LOOK[i.kind!];
           const cls = blockClass(look, state, { short: !!compact });
           // An Inbox item's block says so in words, where there's room, since no kind's colour marks it.
-          const said = look === 'inbox' ? height >= SECOND_LINE[layout] && <span className="time">Inbox, {i.time}</span> : time;
+          const said = look === 'inbox' ? height >= SECOND_LINE[layout] * text && <span className="time">Inbox, {i.time}</span> : time;
           const move = movable(i.block);
           const resize = resizable(i.block);
           const lifted = drag?.id === i.id && !!drag.held;
@@ -814,10 +826,11 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
                 : { type: 'button' as const })}
               {...opens}
               data-block={i.block.id}
+              data-tour={phone && toStart === i.id ? 'today-now' : undefined}
               title={i.time}
               style={{ ...style, ...area }}
               aria-label={pd?.selected === i.id && !inLane(i) ? `${alt(i)} Selected.` : alt(i)}
-              aria-describedby={helpOf(move, resize, !!compact)}
+              aria-describedby={helpOf(move, resize, !roomy)}
               // The release after a drag also clicks the block; press() stops that click before it gets here.
               onClick={clicked(i)}
               onPointerDown={move ? press(i, 'move') : phone && menuOf(i) ? hold(i) : undefined}
@@ -836,7 +849,7 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
               </span>{' '}
               {said}
               {pills(i)}
-              {resize && !phone && !compact && <span className="evh" aria-hidden="true" onPointerDown={press(i, 'resize')} />}
+              {resize && !phone && roomy && <span className="evh" aria-hidden="true" onPointerDown={press(i, 'resize')} />}
               {resize && phone && !compact && (
                 <span className="rz" aria-hidden="true" onPointerDown={press(i, 'resize')}>
                   <i />
@@ -977,7 +990,7 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
       </span>
     );
     return (
-      <div className={`tdlist${pd.big ? ' big' : ''}`}>
+      <div className={`tdlist${pd.big ? ' big' : ''}`} data-tour={toured}>
         <span id={`${helpId}-list`} hidden>
           {tapWords}
         </span>
@@ -1065,7 +1078,7 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
           // The block's own button stays the same element as it's selected, so focus stays on it: a row's face, or over
           // its card, under the card's buttons.
           return (
-            <div key={i.id} className={`tlrow${sel ? (lane ? ' tlsel tlin' : ' tlsel') : ''}`} {...mark(k)}>
+            <div key={i.id} className={`tlrow${sel ? (lane ? ' tlsel tlin' : ' tlsel') : ''}`} data-tour={toStart === i.id ? 'today-now' : undefined} {...mark(k)}>
               {timeCol(formatTime(i.start, zone), true)}
               <div className={`tlcard ${blockClass(look, state)}${i.tags?.veiled ? ' veiled' : ''}${sel ? ` cev raised r-${raise}${lane ? ' inlane' : ''}` : ''}`} data-raised={sel ? b.id : undefined}>
                 <button
@@ -1106,9 +1119,9 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
         <div className="between tlhead">
           <h3>Timeline</h3>
           <div className="row">
-            {/* Beside Calendar and List, out of the calendar, so they never cover a block. */}
-            {view === 'calendar' && <ZoomButtons zoom={ph / HOUR_PX} onZoom={(z) => setPh(hourHeight(HOUR_PX, z))} />}
             <Segmented label="Timeline view" options={[['calendar', 'Calendar'], ['list', 'List']]} value={view} onChange={setView} />
+            {/* Last, so Calendar and List stay put as they come and go. */}
+            {view === 'calendar' && <ZoomButtons zoom={zoom / HOUR_PX} onZoom={(z) => setPh(hourHeight(HOUR_PX, z))} />}
           </div>
         </div>
       )}

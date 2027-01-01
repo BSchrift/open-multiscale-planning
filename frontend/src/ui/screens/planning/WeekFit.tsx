@@ -172,6 +172,8 @@ export function WeekFit(props: { week: LocalDate; phone: boolean; preview: FitPr
 
   // The larger ring keeps off the row just added, and on phone, off Process's next card.
   const off = () => pressed.current?.closest('li') ?? (props.phone ? document.querySelector('.pxitem') : null);
+  // The tutorial has something to say of it once there's something in the week, and after the larger ring has played.
+  const tour = pop ? undefined : state === 'over' ? 'week-fit' : numbers.planned.total > 0 ? 'week-room' : undefined;
   const larger = pop && <FitPop add={pop} ring={() => (opener.current ?? bar.current)!.querySelector('.fitring')} off={off} onGone={() => setPop(null)} />;
 
   if (props.phone) {
@@ -181,7 +183,7 @@ export function WeekFit(props: { week: LocalDate; phone: boolean; preview: FitPr
     };
     return (
       <>
-        <button ref={opener} className="fitline" type="button" aria-haspopup="dialog" aria-label={`Does it fit? ${said}`} onClick={() => setSheet(true)}>
+        <button ref={opener} className="fitline" type="button" data-tour={tour} aria-haspopup="dialog" aria-label={`Does it fit? ${said}`} onClick={() => setSheet(true)}>
           {body}
           <Icon name="chevron-right" size={16} className="fend" />
         </button>
@@ -191,7 +193,7 @@ export function WeekFit(props: { week: LocalDate; phone: boolean; preview: FitPr
     );
   }
   return (
-    <section ref={bar} className="fitbar" aria-label="Does it fit?">
+    <section ref={bar} className="fitbar" data-tour={tour} aria-label="Does it fit?">
       {body}
       {larger}
     </section>

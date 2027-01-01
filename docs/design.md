@@ -10,10 +10,11 @@ Tokens and components change here first, in the same pull request as the code.
 1. **Now, then next, then the rest.** The strongest contrast on a screen goes to what's happening now and the one
    thing to do next. The past recedes, and detail waits behind a tap.
 2. **One loud thing per view.** A surface has at most one filled button. Secondary actions are outlined at 3:1 so they
-   still read as buttons; tertiary actions are text. Two filled buttons never compete in one card or sheet.
-3. **Colour says what kind; shape, icon and word say what state.** Hue is kept for the kind of work: blue projects,
-   teal practices, purple one offs, and orange for the block being placed; and for tags, inside their pills. Done,
-   Partly, Not done, gone by and in progress are carried by fill, outline, strike, icon and a word, so they survive
+   still read as buttons; tertiary actions are text, underlined, or beside an icon in the mark's colour. Two filled buttons never
+   compete in one card or sheet. On a computer the sidebar's Capture is filled as well, but while planning, whose step has
+   the one filled button; and on phone, Continue is outlined while Schedule has a block to place.
+3. **Colour says what kind; shape, icon and word say what state.** Hue is kept for the kind of work: a hue each
+   for projects, practices and one offs, and ink for the block being placed; and for tags, inside their pills. Done, Partly, Not done, gone by and in progress are carried by fill, outline, strike, icon and a word, so they survive
    colour blindness, dark mode and greyscale.
 4. **The same thing looks the same everywhere.** A component has one design, changed per layout only where the
    platform needs it: a bottom sheet on phone and a dialog on desktop, 44pt targets on phone, hover on desktop.
@@ -22,32 +23,58 @@ Tokens and components change here first, in the same pull request as the code.
 
 ## Colour
 
-Twenty-seven roles, with the same names in light and dark. A role is a job, not a shade: pick by what the thing is,
-never by how it looks, and never add a colour for one screen.
+Twenty-nine roles, with the same names in light and dark. A role is a job, not a shade: pick by what the thing is,
+never by how it looks, and never add a colour for one screen. They come in three **sets**, picked in Settings ›
+Appearance and kept on the device: Brown, the default, whose values are below, Orange and Blue.
 
 | Role | Light | Dark | For |
 | --- | --- | --- | --- |
-| `--ground` | `#efefea` | `#0d0e10` | The page. Page titles and section labels sit on it. |
-| `--card` | `#fff` | `#1d1f22` | Section cards and list groups. |
-| `--raised` | `#fff` | `#2a2c30` | Dialogs, sheets, popovers and the tab bar. In dark, a step above the card. |
-| `--ink` | `#1e2126` | `#e4e5e1` | Main text, and the toast's surface. |
-| `--ink-2` | `#3d424a` | `#c3c6c9` | Secondary text and icons. |
-| `--ink-3` | `#5e646e` | `#9ea3aa` | Meta text, hour labels and chevrons. |
-| `--line` | `#85877f` | `#787d84` | Control boundaries at 3:1: fields, checkboxes, check circles, outlined buttons, the slider's track. |
-| `--accent` | `#1f5f8b` | `#72b3e3` | The one filled button. |
-| `--on-accent` | `#fff` | `#1d1f22` | Text and icons on the accent. |
-| `--accent-text` | `#1f5f8b` | `#72b3e3` | Links, quiet buttons and selected labels. |
-| `--accent-tint` | `#e8f0f6` | `#1b2d3c` | A value picked, and nothing else (States, below). |
-| `--focus` | `#1f5f8b` | `#72b3e3` | The focus ring. |
-| `--project`, `--practice`, `--oneoff` | | | A kind's edge, dot and solid fill. |
-| `--project-tint`, `--practice-tint`, `--oneoff-tint` | | | A kind's block fill. |
-| `--project-ink`, `--practice-ink`, `--oneoff-ink` | | | Text on a kind's tint. |
-| `--on-kind` | `#fff` | `#1d1f22` | Text on a solid kind fill. |
-| `--placing` | `#c2410c` | `#f5944d` | The block being placed, whatever its kind. |
-| `--danger` | `#b3261e` | `#f08a80` | Overdue, Past end date, Delete. |
-| `--warn` | `#8a5300` | `#e0a040` | Behind, No tasks. Never Not done. |
-| `--ok` | `#1e6b3e` | `#6fcf97` | On track; the tick of the clear check. |
-| `--ink-action` | `#bfe0f5` | `#1f5f8b` | Undo, and the focus ring, on the toast. |
+| `--ground` | `#efece8` | `#16130f` | The page. Page titles and section labels sit on it. |
+| `--card` | `#fffdf9` | `#252320` | Section cards and list groups. |
+| `--raised` | `#fffdf9` | `#35322d` | Dialogs, sheets, popovers and the tab bar. In dark, a step above the card. |
+| `--ink` | `#262220` | `#f1e9dc` | Main text, and the toast's surface. |
+| `--ink-2` | `#48433d` | `#cec6bc` | Secondary text and icons. |
+| `--ink-3` | `#665c50` | `#b7ac9f` | Meta text, hour labels and chevrons. |
+| `--line` | `#837362` | `#86796a` | Control boundaries at 3:1: fields, checkboxes, check circles, outlined buttons, the slider's track. |
+| `--accent` | `#b05f25` | `#c26f37` | The one filled button, and what else is filled: a day picked, a count. |
+| `--on-accent` | `#fffdf9` | `#16130f` | Text and icons on the accent. |
+| `--accent-text` | `#954d18` | `#efa46c` | Selected labels, and words that lead somewhere from a line of others. |
+| `--accent-mark` | `#c26f37` | `#c26f37` | The accent where nothing is written on it, the orange of the app's icon: switches, sliders, ticked boxes, rings, progress, the line at now, a quiet button's icon and the line under a link. |
+| `--link` | `#262220` | `#f1e9dc` | A link's and a quiet button's words. |
+| `--accent-tint` | `#fbe7d8` | `#51321e` | A value picked, and nothing else (States, below). |
+| `--focus` | `#954d18` | `#efa46c` | The focus ring, and the edge of the row the keys or the pointer lit in a menu or a list. |
+| `--project`, `--practice`, `--oneoff` | `#314c6b` `#5f8871` `#756179` | `#7898bd` `#9dcab1` `#b29cb6` | A kind's edge, dot and solid fill. |
+| `--project-tint`, `--practice-tint`, `--oneoff-tint` | `#e0e8f1` `#ddeade` `#efe3ec` | `#2d3c4d` `#293f33` `#433546` | A kind's block fill. |
+| `--project-ink`, `--practice-ink`, `--oneoff-ink` | `#1d3f63` `#0b492f` `#4e2f55` | `#c4dcf7` `#c1e3cf` `#e7d0ec` | Text on a kind's tint. |
+| `--placing` | `#262220` | `#f1e9dc` | The block being placed, whatever its kind. |
+| `--on-placing` | `#fffdf9` | `#16130f` | Text on it. Nothing is written on a kind's own colour. |
+| `--danger` | `#ac0c2d` | `#f8959d` | Overdue, Past end date, Delete. |
+| `--warn` | `#5a500f` | `#d5c66f` | Behind, No tasks. Never Not done. |
+| `--ok` | `#2e663c` | `#82c795` | On track; the tick of the clear check. |
+| `--ink-action` | `#f6be8e` | `#974b21` | Undo, and the focus ring, on the toast. |
+
+**Orange and Blue** share Brown's surfaces, text, lines and tags. Orange has clearer hues for the kinds of work. Blue has
+blue for the accent, the mark and links too, orange for practices, and a red and a yellow that stay apart from it. In
+light, then dark:
+
+| | Orange | Blue |
+| --- | --- | --- |
+| `--accent` | as Brown | `#2a597f` `#679bc6` |
+| `--accent-text` | as Brown | `#2a597f` `#8dbbe2` |
+| `--accent-mark` | as Brown | `#2a597f` `#679bc6` |
+| `--link` | as Brown | `#2a597f` `#8dbbe2` |
+| `--focus` | as Brown | `#2a597f` `#8dbbe2` |
+| `--project` | `#1a4e75` `#6498c3` | `#2a597f` `#679bc6` |
+| `--practice` | `#607b4a` `#95b37e` | `#c26f37` `#c26f37` |
+| `--oneoff` | `#79547b` `#b78fb8` | `#90607e` `#b688a4` |
+| `--danger` | as Brown | `#b51e23` `#f99690` |
+| `--warn` | as Brown | `#775801` `#d7bc66` |
+
+`tokens.css` holds what differs under `[data-colors]`, tints and inks too, so a set never has a role of its own, and
+`tokens.test.ts` holds each to every rule here. What's drawn outside the stylesheet follows the choice too, in copies the
+tests keep the same: the Mac's quick capture and the iPhone's duration wheel are told it with Light or Dark, at launch
+and on each change, and the iPhone's widgets find it in the snapshot the app writes them. The Mac's window, the iPhone's
+launch screen and the bars of a phone's browser take the ground, which all three share. The site is Brown.
 
 **Tag colours** are eight more pairs of roles, an ink and the fill under it, for TagPill and nothing else: a tag's
 colour is only ever inside its pill, so it never stands in for a kind or a state. A tag takes one from its name
@@ -57,14 +84,14 @@ its fill, and the focus ring 3:1.
 
 | Colour | `--tag-<colour>` light | `-fill` light | Dark | `-fill` dark |
 | --- | --- | --- | --- | --- |
-| Red | `#862726` | `#feddda` | `#ffc8c3` | `#572f2c` |
-| Orange | `#803100` | `#ffded0` | `#fecab3` | `#563120` |
-| Yellow | `#614900` | `#f3e5c5` | `#efd596` | `#493a11` |
-| Green | `#005d28` | `#d2efd7` | `#b0e8ba` | `#23452b` |
-| Teal | `#005959` | `#c5f0ef` | `#91eae9` | `#014545` |
-| Blue | `#004f8b` | `#d4e9ff` | `#badbff` | `#223e5a` |
-| Purple | `#593888` | `#eae1fe` | `#deceff` | `#413457` |
-| Pink | `#7e2757` | `#ffdbea` | `#ffc4de` | `#532e40` |
+| Red | `#652b2b` | `#f9d7d1` | `#fcccc9` | `#553231` |
+| Orange | `#62310d` | `#f6d9c6` | `#f8d0b8` | `#523524` |
+| Yellow | `#4f3d01` | `#ebdfc1` | `#e7d8b0` | `#473c1c` |
+| Green | `#1e4b21` | `#d4e6cd` | `#c3e3c3` | `#2c442d` |
+| Teal | `#004a4a` | `#c7e8e3` | `#afe5e4` | `#164545` |
+| Blue | `#16426b` | `#d0e2f3` | `#beddfd` | `#283f57` |
+| Purple | `#463466` | `#e4dbf1` | `#ddd2fa` | `#403754` |
+| Pink | `#602b46` | `#f5d6df` | `#f7cbde` | `#513241` |
 
 **Derived colours** are made from the roles and never chosen on their own; `tokens.test.ts` checks each against its
 recipe. Most are a colour at a strength, written as eight hex digits, so they read the same on any surface.
@@ -98,8 +125,9 @@ One look each, on every screen, and never by colour alone.
 - **A row ticked in a list** needs no edge, since its box is ticked: the tint alone, or in the Inbox the box alone.
 - **A kind's colour marks only work:** a block, a row's edge, a bar, a project's mark. A page's title, a heading, a row
   in Settings and a frame, such as Capture's, have none.
-- **Days** keep marks of their own, since a ring already marks today: the day shown on phone takes the tint without its
-  edge, and a day picked in the one-row calendar is filled.
+- **Days** on the phone's strip: the day shown is where you are, and today's number is on a disc of `--ink` whichever day
+  is shown. A clock beside a day's count of tasks marks work waiting for a time on that day alone. A day picked in the
+  one-row calendar is filled.
 
 ## Type
 
@@ -119,10 +147,10 @@ One family, Instrument Sans, self-hosted. Seven text styles at two weights, 400 
 Phone sizes are set under `[data-layout='phone']`. In the iPhone app they're in points that follow the phone's text-size
 setting: the root takes Body's size from the phone (`font: -apple-system-body`, 17pt at the default setting) and every
 style keeps its ratio to it, so at the default each matches its Apple text style. Layouts must survive text at 200%.
-Bars of fixed columns, the tab bar, the days of a week strip, and the months, weeks or hours along a chart, a day or a
-slider, take Caption only as far as its size at 23pt Body, the largest of the usual sizes, as iOS's own bars do, and
-less on a phone narrower than 385pt; past it their words would run into each other. Each of their controls' names says
-its words in full.
+Bars of fixed columns, the tab bar, the phone's week strip with its head and foot, and the months, weeks or hours along
+a chart, a day or a slider, take Caption only as far as its size at 23pt Body, the largest of the usual sizes, as iOS's
+own bars do, and less on a phone narrower than 385pt; past it their words would run into each other. Each of their
+controls' names says its words in full.
 
 Past 23pt, at the accessibility sizes, the root says `data-text="large"`, and the shared parts give way there once for
 every screen (the end of `styles/shell.css`): the second of two on a line goes under the first, at the line's end, once
@@ -131,6 +159,22 @@ a word wider than its line breaks, a page's title with a hyphen, once it's a fif
 with its words, in a sheet too.
 `e2e/large-text-screens.spec.ts` looks at every page at the largest and at the usual size, on a 390pt and a 320pt phone,
 and at every sheet and popup on the narrower.
+A heading in a sheet never breaks inside a word there: one whose longest word doesn't fit beside the × is drawn just
+small enough that it does (`wholeWords.ts`), down to half its size.
+
+A computer has a **Text size** of its own in Settings: Default, Large (Body 19) and Larger (Body 23), kept on the device
+and marked on the root as `data-textsize` before the first paint. `--text` is how many times the usual size words then
+are, 1 at Default, and what holds words in px is multiplied by it: a column, a popup's width, a line's height. An hour on
+a calendar is too, by `useApp().text` in code, so a block holds the same words. A window with larger text has the room of
+one that many times narrower, so it takes that one's layout: `data-room` is `wide` from 1200px and `narrow` up to 880px,
+or as many times those, in place of a media query on the width. A narrow window has room for one column: Today's list is
+over the Now card, and a practice's weeks in Analytics are under its name. With larger text in a window as small as the
+Mac app's smallest, it's laid out with `data-text="large"` as well, though its titles and buttons wrap as a computer's do;
+and a browser's window narrower than that takes the phone's layout. The sidebar widens with the text up to
+24% of the window, and drops a shortcut that doesn't fit beside its button's word.
+What hangs from a control moves in from a side that would cut it off (`keepIn.ts`), and a message goes above the prompt
+in the corner where it would reach it. `e2e/screen-sizes.spec.ts` looks at every page at both sizes in three windows, and
+at the usual size in two narrower, and opens each menu, popup and note at both sizes in two.
 
 ## Space, shape and depth
 
@@ -192,6 +236,8 @@ and at every sheet and popup on the narrower.
       tabs' order. Neither dims, so a tab change never looks like going into a page.
     - The new page is the live page from its first frame, so it takes a tap straight away. Focus, the scroll and what a
       screen reader hears change with the screen, never after the motion.
+    - A press on a page still sliding, or on a popup or sheet still coming up, holds it where it is until the press is
+      done (`components/holdStill.ts`), so the tap lands on what it began on. Then it goes on in.
     - The page left stays drawn until the new one has come in, on its own layer, with what it floats, such as Inbox's
       Process button, moving with it. It's out of reach and read by nothing; a page that back takes away stays as a
       still copy.
@@ -230,6 +276,10 @@ and at every sheet and popup on the narrower.
   toast itself goes at once: Undo can be pressed until then, and what fades is a still copy (`fadeAway` in `motion.ts`)
   that nothing presses, focuses or reads, over whatever took its place. One that takes another's place is there at once,
   as the old one fades off it. With `prefers-reduced-motion` a toast is there and gone at once.
+- **The ring of time spent** (`SpentRing`, `screens/today/NowCard.tsx`) is Pause and Resume for the block under way, on the
+  Now card and the phone's raised block: one arc on a thin track, filling toward the block's end, the sign of what a press
+  does in the middle, and its word under it. Paused, the arc is `--ink-3`. Its name goes on to the time spent and the share
+  of the block. On a block not raised, the same arc is small and silent beside the words (`MiniRing`).
 - **The week-fit ring as you add in planning** (`FitRing`, `FitPop`): the small ring beside Does it fit? sweeps to every
   change. When the person here adds to the week planned, a larger one, 1.5 times `--mark` across on a `--raised` disc
   with `--shadow-2`, also grows out of it in `--dur-fast`, sweeps in `--dur-slow` once it has had `--dur-medium` to be
@@ -281,6 +331,28 @@ word. Answer badges are round, in ink rather than the kind's colour: 16px on Tod
 
 Only Done is ever struck through. The current-time line passes behind blocks, with only its dot in front.
 
+### What a day came to
+
+One line says it on Today, Week's day headings, a day gone by on phone, More and Done: "4 done · 4h 30m worked", from
+`doneWords` in `core/done.ts`. Done counts what Done lists as finished, so a block answered Done whose task isn't finished
+only adds its time. Each part shows only when there is some, and with neither there's no line.
+
+### Esc on a page
+
+Esc closes what's open, then answers what the page is asking, then goes back a page (`app/goBack.ts`). A panel in the
+page that has no focus of its own, such as a block being placed or a question about one just moved, marks its Cancel,
+Close or No with `data-esc`, and Esc presses that button. On the web the browser's Back closes what's open too, one
+popup or menu at a time: whatever opens over the page calls `useOver`, as `useDialogFocus` and `Menu` do for theirs, and
+`components/over.test.ts` finds one that doesn't. A list under a field in a page closes first; in a popup, Capture and
+Process included, it goes with the popup. Process closes as its Exit does, but from Later's choices or the backlogs,
+which go back to the card. In setup Back goes back a page of setup.
+
+### Hours and zoom on desktop
+
+Today opens at 48px an hour. Week rests at 32px and edits at 40px, as planning's Schedule step does. Both keep the zoom
+chosen on the device. Its two buttons are quiet icons: at the end of Today's calendar heading, and in the corner over
+Week's hours, beside the days' headings.
+
 ### Short blocks close together
 
 - **A press counts for the block it's on.** A block is drawn at least 13px tall, 24px where it's dragged on phone, but
@@ -313,6 +385,12 @@ One offs sit among projects, as in planning's Planned and Review's Aims, theirs 
 `projmark pr` and `projmark oo` (`KindMark`), and a goal's is the goal icon. In a row of its own beside projects', on a
 goal's card, and on Analytics, a practice's is the round arrow, the `practice` icon in `--practice`, so its shape alone
 tells it from a project.
+
+**The app's icon** is a tick over three patches, in Brown's near-white, ink, orange and `--line`, whichever set is
+picked. `site/logo.svg` is it, with its corners. It has two simpler drawings, with a heavier tick and smaller patches,
+for 29 to 40pt and for 16 and 20pt, so the iPhone's catalog and the Mac's `icon.icns` hold every size rather than one to
+scale down. The iPhone has dark and tinted ones too. The Mac's menu bar has it in one colour, without the smallest
+patch.
 
 ## Components
 
@@ -348,7 +426,7 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
 - **An empty page** says so in one line where its list would start, at the title's left edge, as Inbox clear, No notes yet
   and No one offs yet do. Nothing is centred in the room left over, and no empty card is drawn.
 - **Ticks**: there are two, and which one says what it does. **`CheckCircle`** (`components/TaskRow.tsx`) marks work done or
-  not done, and nothing else does: a 28px circle in `--line`, inside a 44pt target, filled with the accent under a tick
+  not done, and nothing else does: a 28px circle in `--line`, inside a 44pt target, filled with the mark's colour under a tick
   once done. **`Checkbox`** chooses: a row in Select, an option in a form, a setting. It's a box in `--line` on
   `--radius-block`, 20px and growing with the text to the circle's 28px, filled the same way, with its label or its row as the target:
   `<Checkbox checked={on} onChange={...} />`. The system's own square is neither, and never shows, except with forced
@@ -356,6 +434,10 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
 - **`Chip`**: a toggle, such as a day or a filter: `<Chip pressed={on} onClick={...}>Mon</Chip>`.
 - **`Switch`**: an on-off setting, such as Add to this week: `<Switch checked={on} onChange={setOn} label="Add to this
   week" />`. Its name stays the same; on or off says the rest.
+- **A row in Settings** (`SettingRow` and `SwitchRow`, `screens/settings/Rows.tsx`): its words and one line about it, then
+  its control at the card's end, in one column down the card. On and off is a `Switch`, two or three choices a `Segmented`,
+  and a tick only says which of several something counts for, as Closed to does. Where the two don't fit on a line, and at
+  the large text sizes, the control goes under the words.
 - **`WeekPills`**: Add to a week: "Add to", then two toggle pills, This week and Next week. `<WeekPills value={week}
   onChange={setWeek} keys={{ this: 'Alt+W', next: 'Alt+N' }} />`, with `value` `'this'`, `'next'` or `null`. In the tag
   pill's geometry, sides at 0.9 of the text size and 0.15 above and below, with the 3:1 control line for an edge; the
@@ -377,7 +459,7 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   and All on Done have the title, the views, the day or the search, then the tags, each at one height.
 - **A task's day and time** (`TimeFields`, with `.whenfield`, `.whenline` and `.whenadd` in `shell.css`): one section in
   Capture, the task popup and One offs' add form. Day, then Add time or Time, then Add deadline or Deadline. Each label sits above its
-  fields, or in desktop's Capture in the column Time estimate's label is in, every control starting at one edge. A field
+  fields, in desktop's Capture too, every control starting at one edge. A field
   and its Clear button share a line and a height, the button at the line's end, so Clear day sits over Clear time; at
   the larger text sizes each field takes the whole width and the Clear button a line of its own at the end, Day's and
   Time's together. Add day, Add end date, Add time and Add end time are quiet buttons under what they add to. Time is
@@ -388,8 +470,17 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   to Add end time, the estimate as it was. Add tag lines up with them, its plus as big and growing with the text alike.
   On a phone only the press that asks for a date, such as Add day, puts focus on its field: iOS opens its calendar over
   the sheet for one, and the next tap only closes that. One filled in from the words typed leaves focus on the line that
-  says it, or on Add time with none. Capture's Add day and Add deadline stay links in its foot, beside Add details; at the larger text sizes, while the
-  list of tasks you have shows, Add deadline is in the details, as Time estimate is.
+  says it, or on Add time with none. Capture's Add day and Add deadline stay links in its foot, beside Add details; on
+  phone, while the list of tasks you have shows, Add deadline is in the details, as Time estimate is.
+- **`DayField`** (`components/DayField.tsx`): a day in words, Tomorrow or Wed Dec 2, picked from the platform's own
+  calendar and never typed, as every day in Capture is: Day, Deadline, and a project's Starts and Ends. On desktop it's a
+  button that opens the calendar, named "Day, Tomorrow"; on phone the date input itself lies unseen over the words, so a
+  tap opens the system's picker. With no day it says Choose a day. Once a day is picked on desktop, `onPick` lets focus go
+  on from the button, which Enter would open again: Capture's goes back to the name, where Enter saves.
+- **`PlaceField`** (`components/editors/PlaceField.tsx`): where a task goes, as one field over the one list of places,
+  `PlacePicker`: Capture's Send to. It holds the whole place, "Kitchen renovation, Order the cabinets". The list has a
+  search, then the Inbox and One offs, each goal over its projects and No project, and No goal, with a project's milestones
+  under it. It opens under the field on desktop and in a sheet on phone.
 - **A task's deadline** (`DeadlineField`, `AddDeadline`): the day it must be done by, a date of its own with its own
   Clear button, apart from the day it's planned for. Either can be there without the other, and with any time. A deadline
   never plans a task, hides it or stops it being planned: only a planned day counts as planned time, and giving, moving or
@@ -406,14 +497,15 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   what: title, run }}`. While it's open the view's primary button is outlined, so there's still one filled. A name past
   three lines is cut, so the answers stay in reach. The button or choice that opens it ends in an ellipsis, Delete….
 - **`TextField`**: a field with its label above, and help and error text tied to it.
-- **`MilestoneField`**: a new task's milestone, in the forms that add one to a project and in Capture's details, laid
+- **`MilestoneField`**: a new task's milestone, in the forms that add one to a project, laid
   out as Day and Time are. It starts as Add to milestone, since a task with none goes to Project end; pressed, it's the
   milestones to choose from, with × (Remove from milestone) at the end of their line. Focus goes with each press. Enter
   does nothing until one is chosen, rather than adding the task from a choice just opened.
 - **Sliders**: `EstimateSlider` sets a time estimate or an aim. Its value keeps the width of its none label, such as
   No estimate, whatever it reads, so the track keeps its length and place; on phone the label takes its words' room
-  first, on one line at the usual sizes. Every `<input type="range">` takes one look from `shell.css`: a 6px `--line`
-  track, filled with `--accent` up to a 24px handle. The browsers' own tracks fall under 3:1. The hour slider in
+  first, on one line at the usual sizes. In Capture the label is over the track, as every field's there is, with the value
+  at the end of its line. Every `<input type="range">` takes one look from `shell.css`: a 6px `--line`
+  track, filled with `--accent-mark` up to a 24px handle. The browsers' own tracks fall under 3:1. The hour slider in
   Settings draws its own two handles.
 - **`Card`**: a section card named by its heading, with the section's actions beside it.
 - **`ListRow`**: a row's title and meta line, then its trailing icons in one fixed column, so a pencil and a chevron
@@ -540,6 +632,15 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   - Changes not saved keep it open on the ×, Esc, a press outside and a drag: it says so by the field, with focus on
     Save. An editor inside says when it has any with `useLeave`, and the sheet asks it by itself.
   - Capture keeps what's typed instead, for the next time it opens; its Cancel clears it.
+  - `onEscape` is for one where Esc goes back a step first, as Capture's does after Make it a….
+- **Capture's Make it a…** (`screens/capture/make.tsx`): a button after its Add buttons, or ⌥Enter from any field, lists
+  what else it can make: a task in a project, a project, a practice or a goal. The list is a `Menu` under the popup, which
+  typing shuts and goes on in the name (`onType`), and on phone a sheet of rows. Choosing one saves nothing. What was
+  chosen takes the button's place, in bold with a chevron, a place on a line of its own; a kind's own fields take the
+  task's; and Back, with Esc, takes Cancel's. Save to Inbox, Add task, Add project, Add practice or Add goal says what
+  Enter does, on the filled button. At the accessibility text sizes on phone the button is that name's first word, since the
+  heading over it says the rest. For half a second after the popup or a list changes, a tap or a click on what has just
+  come does nothing, and a key held down never does more than its first press.
 - **`Pill`** and **`useToast`** were built before the folder and are exported from it.
 - **`EstimateSlider`** (`components/EstimateSlider.tsx`), also built before the folder: every time estimate and aim, in
   5-minute steps from none, all the way left, to 16h. The track's stops are 5 minutes apart to 2h and further apart past
@@ -626,7 +727,8 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
 - **`Menu`** (`components/Menu.tsx`), also built before the folder: what can be done to one thing, as a right-click
   opens. On desktop it hangs at a point in the popover look; the Mac app draws the same items as macOS's own menu
   (`nativeMenu`). A choice's `shortcut`, such as `"Alt+D"`, shows as a keycap at the item's end and in macOS's menu,
-  where it's shown but never registered: the screen handles the key itself. It has no type-to-select and shows labels
+  where it's shown but never registered: the screen handles the key itself. A mouse at rest where it opens lights
+  nothing until it moves. It has no type-to-select and shows labels
   only, so a list to search or one with a second line per row is a `SearchList` in a `Popover` instead. It's drawn at
   a point over the page, so the reference page doesn't hold it; its component test does.
 
@@ -635,6 +737,43 @@ Everything is imported from `components/ds`. **The reference page** draws every 
 only page is `index.html`. `e2e/reference.spec.ts` screenshots it in both themes at both sizes and CI compares the
 screenshots, so a change to how anything looks shows in review. After a deliberate change, `scripts/reference-shots.sh`
 redraws them on Linux, as CI runs; other systems skip the comparison.
+
+## The tour
+
+Somebody new is shown round by three short tutorials: the first week, which begins in setup; around the app, once a week
+is planned; and the first stretch. They're in `src/ui/tour`: what's lit and in what order in `tours.ts`, every word in
+`words.ts`. Its code and Mosa's colours load only while there's something left to show. The app's first load
+has only what says whether there is (`needed.ts`, `load.tsx`), and none of the names the tour finds the shell's buttons by.
+
+- **One part of the page is lit** and the rest dims. A card by it says what it's for and why. A press on Next goes on, and
+  at a page's last step the tour steps aside for the person to do the page.
+- **Nothing it draws covers what's lit, its own words or a button**, and all of the card is on the screen, at every size
+  and text (`e2e/tour/sizes.spec.ts`). Where the words don't fit, they scroll and the buttons stay.
+- **Something being used isn't covered or held up.** Beside an open menu the words go on the menu's own rows, the menu
+  keeps its keys and every press, and choosing a row is what goes on. On a phone the card has focus there, so the keyboard
+  waits until the field is pressed. Closed with nothing chosen, the menu is pointed out once more, then that item is left
+  alone.
+- **Nothing is lost under it.** A toast it comes over keeps its time until it can be read. If the tour can't load or fails,
+  the app goes on without it, and what it has shown stays as it was.
+- **Mosa, a cat, stands between the card and what's lit** and shows by what she does where to look. She comes up over an
+  edge, does one thing in under five seconds, keeps still, and drops behind the edge as the person goes on. She never
+  holds up a press, never speaks, and is hidden from screen readers. No two steps running have the same move. With
+  reduced motion she's a held pose, and at the accessibility text sizes the words have her room.
+- **Skip is always there** and asks first, saying what's missed. Escape and the browser's Back ask it too.
+- **Settings, Tutorials, shows any of them again, or starts all three over, as often as somebody likes.** Each opens where it
+  starts, setup's two pages, Today or planning a stretch, and begins at once. One shown again is kept in memory only: left
+  part way, nothing of it comes back another day. Started over, they come in turn on that device, as for somebody new.
+- **Looking round changes nothing.** Planning opened by a tutorial starts at its first step, and keeps no step, no time and no
+  automatic pick until the person changes something in it themselves. A step with nothing to point at is passed over, once its page
+  says it has drawn (`app/drawn.ts`): a slow page is waited for as long as it takes, with Skip in reach.
+- **What comes in the middle changes nothing** (`e2e/tour/interrupted.spec.ts`). A key too many after a card presses no button:
+  focus goes to a field or a heading. A card goes when its page does, or when something is opened over it from outside, and
+  what was opened then has the cursor. Around the app puts each tab's first page over what was open
+  there, and takes it off again at the end.
+- **It's never shown to somebody who was here before it**, unless they ask: not on a second device, nor to somebody who
+  signs in part way through setup.
+- **Its colours are the app's** (`styles/tokens.css`), so it goes with whichever are chosen. Mosa's coat is her own
+  (`tour/tokens.css`).
 
 ## Words
 

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import type { RefObject } from 'react';
 
 // WebKit doesn't focus a button you tap, so the opener is the last button pressed, until a key is used instead. The
 // screens' data modules load this with the week grid, and run with no page in the tests of a long history.
@@ -13,17 +14,44 @@ const focused = () => {
   return tip ? document.querySelector<HTMLElement>(`[aria-controls="${tip.id}"]`) : el;
 };
 
+/** What's open over the page, in the order it opened, with what the browser's Back does to it (app/goBack.ts). */
+export const over: { el: HTMLElement; back(): void }[] = [];
+/** Told as something opens over the page or closes. */
+export const overChanged = new Set<() => void>();
+/**
+ * Has the browser's Back close this while it's open. Every popup, menu and list Esc closes says so here (over.test.ts). A
+ * list passes the field it's under: in a page Back closes the list first, and in a popup the popup, list and all.
+ */
+export function useOver(ref: RefObject<HTMLElement | null>, back: () => void, open = true) {
+  const latest = useRef(back);
+  latest.current = back;
+  useEffect(() => {
+    const el = ref.current;
+    if (!open || !el || (el instanceof HTMLInputElement && el.closest('[role="dialog"]'))) return;
+    const mine = { el, back: () => latest.current() };
+    const tell = () => overChanged.forEach((f) => f());
+    over.push(mine);
+    tell();
+    return () => {
+      over.splice(over.indexOf(mine), 1);
+      tell();
+    };
+  }, [ref, open]);
+}
+
 /**
  * Traps Tab inside a dialog, but for a toast's Undo, closes on Esc, and returns focus to where it was on close. A
  * dialog that isn't modal, such as desktop's corner prompt, passes `modal: false`: Tab goes in and out of it as the
- * page's order has it, and it takes focus only with `focus`, when the person asked for it.
+ * page's order has it, and it takes focus only with `focus`, when the person asked for it. The browser's Back closes it as
+ * Esc does, unless `onBack` says what Back does instead.
  */
-export function useDialogFocus<E extends HTMLElement>(onClose: () => void, opts: { modal?: boolean; focus?: boolean } = {}) {
+export function useDialogFocus<E extends HTMLElement>(onClose: () => void, opts: { modal?: boolean; focus?: boolean; onBack?: () => void } = {}) {
   const modal = opts.modal ?? true;
   const focus = opts.focus ?? modal;
   const ref = useRef<E>(null);
   const close = useRef(onClose);
   close.current = onClose;
+  useOver(ref, opts.onBack ?? onClose, modal);
   // Read while rendering, before an autoFocus field inside can take focus. A menu's item, or a block's card
   // (crowd/Lift.tsx), goes as it's chosen, so a dialog it opens goes back to where its opener put focus instead.
   const [returnTo] = useState(() => (pressed?.isConnected && !pressed.closest('[role="menu"], .liftcards') ? pressed : focused()));
@@ -39,7 +67,8 @@ export function useDialogFocus<E extends HTMLElement>(onClose: () => void, opts:
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.stopPropagation();
-        close.current();
+        // Held down, it closes one thing, not each thing under it in turn.
+        if (!event.repeat) close.current();
       } else if (event.key === 'Tab' && modal) {
         const items = focusables();
         const first = items[0];

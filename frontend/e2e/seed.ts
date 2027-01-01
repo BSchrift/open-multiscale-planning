@@ -119,7 +119,7 @@ export async function savedFile(page: Page): Promise<Buffer | null> {
 /**
  * Waits until the database file the app keeps has this text in it, so a reload keeps it. The app's own writes
  * after a launch or a sync, such as its planning tasks and the sync that sends them, can keep changing it for several
- * seconds.
+ * seconds. For a field, look for '"name":"': its bare name is in the file from the start, among the columns.
  */
 export async function saved(page: Page, text: string): Promise<void> {
   await expect.poll(async () => (await savedFile(page))?.toString('utf8').includes(text) ?? false, { timeout: SAVED_TIMEOUT_MS }).toBe(true);
@@ -189,7 +189,7 @@ export async function expectCaptureFits(page: Page): Promise<void> {
   const inside = () => sheet.evaluate((e) => ({ top: e.getBoundingClientRect().top >= 0, bottom: e.getBoundingClientRect().bottom <= innerHeight }));
   await expect.poll(inside, { message: 'Capture is inside the window' }).toEqual({ top: true, bottom: true });
   const foot = async () => {
-    for (const name of ['Cancel', 'Save']) await expect(sheet.getByRole('button', { name, exact: true })).toBeInViewport({ ratio: 1 });
+    for (const name of ['Cancel', /^(Save to Inbox|Add task)$/]) await expect(sheet.getByRole('button', { name, exact: true })).toBeInViewport({ ratio: 1 });
   };
   await foot();
   // Its fields are read once Add details has finished unfolding, which uncovers them a frame at a time.
@@ -202,6 +202,17 @@ export async function expectCaptureFits(page: Page): Promise<void> {
   // And once it has finished growing.
   await expect.poll(inside, { message: 'Capture is still inside the window' }).toEqual({ top: true, bottom: true });
 }
+
+/** Chooses a place in Capture's Send to, by its row in the one list of places, said as a screen reader hears it. */
+export async function sendTo(page: Page, place: string | RegExp): Promise<void> {
+  await page.getByRole('dialog', { name: 'Capture' }).getByRole('button', { name: /^Send to, / }).click();
+  const list = page.getByRole('dialog', { name: 'Send to' });
+  await list.getByRole('option', { name: place }).click();
+  await expect(list).toHaveCount(0);
+}
+
+/** A day in Capture as it's seen and pressed, in words, over the date input a test fills. */
+export const dayBox = (sheet: Locator, label = 'Day'): Locator => sheet.locator('.daybox').filter({ has: sheet.page().getByLabel(label, { exact: true }) }).locator('.field');
 
 /** At an accessibility text size, as the iPhone app's text follows the phone's setting; read as the app comes back from Settings, where it's changed. */
 export async function textSize(page: Page, body: number): Promise<void> {

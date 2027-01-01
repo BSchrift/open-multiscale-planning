@@ -3,15 +3,14 @@ import type { Page, Route } from '@playwright/test';
 // By pane rather than by content, so this keeps working whatever each screen goes on to render.
 import { openSeeded, pane, screenStill, settled, textSize } from './seed';
 import type { Seed } from './seed';
+import { pastSetup } from './setup';
 
 test('starts at setup on an empty database, then shows the shell', async ({ page }, info) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Welcome' })).toBeVisible();
-  await page.getByRole('button', { name: 'Skip' }).click();
-  await page.getByRole('button', { name: 'Next' }).click();
-  await page.getByRole('button', { name: 'Skip' }).click();
+  await pastSetup(page);
   await expect(pane(page, 'Today')).toBeVisible();
 
   const nav = page.getByRole('navigation', { name: 'Main' });
@@ -69,6 +68,18 @@ test("a tab's page is out of the layout while another tab shows, and comes back 
   await expect(inbox).toBeVisible();
   expect(await inbox.evaluate((el) => el.scrollTop)).toBe(600);
   expect((await row.boundingBox())!.y).toBe(at);
+});
+
+// The number after it changes with the picture, so no browser keeps the old one. The Mac app serves files by path alone.
+test("the tab's icon is served with the number its link ends in", async ({ page }) => {
+  await page.goto('/');
+  const icon = await page.locator('link[rel="icon"]').evaluate(async (link: HTMLLinkElement) => {
+    const image = new Image();
+    image.src = link.href;
+    await image.decode();
+    return { from: new URL(link.href).pathname, number: new URL(link.href).search, size: [image.naturalWidth, image.naturalHeight] };
+  });
+  expect(icon).toEqual({ from: '/favicon.png', number: '?v=2', size: [64, 64] });
 });
 
 test('desktop: the first Tab shows Skip to content, which takes focus past the nav to the page', async ({ page }, info) => {

@@ -1,0 +1,1 @@
+In Capture and Process, a task with a day goes in the week of that day.

@@ -29,7 +29,7 @@
 /* The row Enter adds to. */
 [data-layout] .pkopt[aria-selected='true'] {
   background: var(--wash);
-  box-shadow: inset 4px 0 0 var(--accent);
+  box-shadow: inset 4px 0 0 var(--focus);
 }
 
 [data-layout] .pkopt b {
@@ -165,6 +165,12 @@
   justify-content: space-between;
   gap: var(--space-2);
   text-align: left;
+}
+
+/* A word longer than the field, as at the largest text, breaks rather than pushing the arrow out of it. */
+[data-layout] .ssbutton > span {
+  min-width: 0;
+  hyphens: auto;
 }
 
 /* A list that ticks what something has now (current): that row is the selected one, in bold with a tick, and the row

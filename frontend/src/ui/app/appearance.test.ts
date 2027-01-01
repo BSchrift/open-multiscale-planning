@@ -55,6 +55,19 @@ describe('appearance', () => {
     expect(root).toHaveAttribute('data-theme', 'dark');
   });
 
+  it("keeps the choice for this session where storage reads but won't take it", () => {
+    setAppearance('light');
+    const full = vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
+      throw new Error('quota');
+    });
+    const { result } = renderHook(() => useAppearance());
+    act(() => setAppearance('dark'));
+    expect(result.current).toBe('dark');
+    full.mockRestore();
+    act(() => setAppearance('system'));
+    expect(result.current).toBe('system');
+  });
+
   // The app's own code loads after the first paint, which would flash the system's theme before a chosen one.
   it('is applied before the first paint, by a plain script at the top of the page', () => {
     const html = readFileSync(join(frontend, 'index.html'), 'utf8');
@@ -70,5 +83,21 @@ describe('appearance', () => {
     root.removeAttribute('data-theme');
     new Function(script)();
     expect(root).not.toHaveAttribute('data-theme');
+  });
+
+  it("colours a phone browser's own bars as the page, by the choice where there is one", () => {
+    const html = readFileSync(join(frontend, 'index.html'), 'utf8');
+    document.head.innerHTML = [...html.matchAll(/<meta name="theme-color"[^>]*>/g)].map((m) => m[0]).join('');
+    const media = () => [...document.querySelectorAll('meta')].map((meta) => meta.getAttribute('media'));
+    const system = ['(prefers-color-scheme: light)', '(prefers-color-scheme: dark)'];
+    expect(media()).toEqual(system);
+    act(() => setAppearance('dark'));
+    expect(media()).toEqual(['not all', 'all']);
+    act(() => setAppearance('system'));
+    expect(media()).toEqual(system);
+    localStorage.setItem('multiscale.appearance', 'light');
+    new Function(readFileSync(join(frontend, 'public/appearance.js'), 'utf8'))();
+    expect(media()).toEqual(['all', 'not all']);
+    document.head.innerHTML = '';
   });
 });

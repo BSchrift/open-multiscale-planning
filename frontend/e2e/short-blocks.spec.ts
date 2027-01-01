@@ -12,6 +12,9 @@ import { block, BLOCKS, NAMES, NOW, PLANNED, RECORDS, SAMPLE, ZONE } from './sho
 import { firstStretchRow, phoneView, pressDay, todayRead } from './today';
 
 test.use({ timezoneId: ZONE });
+// A computer's Today zoomed all the way out, where short blocks are closest: at the size it opens at, a press in the middle
+// of a quarter hour is clear of the ones beside it.
+test.beforeEach(({ page }) => page.addInitScript(() => localStorage.setItem('multiscale.today.desktopZoom', localStorage.getItem('multiscale.today.desktopZoom') ?? '30')));
 
 async function open(page: Page, records: readonly Seed[] = SAMPLE, now = NOW) {
   const errors: string[] = [];

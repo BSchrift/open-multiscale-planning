@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { localToInstant } from '../../../core/dates';
 import { listRecords } from '../../../core/records';
 import type { Writer } from '../../../core/records';
-import { holdTimers, pass, renderApp, renderScreen } from '../../app/testing';
+import { holdTimers, pass, renderApp, renderScreen, sendTo } from '../../app/testing';
 import { EST_STEPS } from '../../components/EstimateSlider';
 
 // Capture's own day and time: it opens with neither, Add day shows Day and, once a day is chosen, Add time shows Starts
@@ -62,7 +62,7 @@ const addDay = () => screen.getByRole('button', { name: 'Add day' });
 const addTime = () => screen.getByRole('button', { name: 'Add time' });
 const clearDay = () => screen.getByRole('button', { name: 'Clear day' });
 const clearTime = () => screen.getByRole('button', { name: 'Clear time' });
-const save = () => screen.getByRole('button', { name: 'Save' });
+const save = () => screen.getByRole('button', { name: 'Save to Inbox' });
 /** The hidden line a screen reader hears the row through, beside desktop's visible "Saved". */
 const said = () => within(screen.getByRole('dialog', { name: 'Capture' })).getAllByRole('status').find((s) => s.classList.contains('sr'))!;
 /** A field typed in or turned, then left: React hears the value, and the row settles it as focus leaves. */
@@ -90,6 +90,10 @@ describe.each(['desktop', 'phone'] as const)('Capture with a day and time, on %s
     await screen.findByRole('combobox', { name: 'Capture to Inbox' });
     return { ...t, close };
   };
+  /** What takes focus for a day: on desktop the button that opens the calendar, and on phone the date itself. */
+  const dayField = (label: 'Day' | 'Deadline' = 'Day') => (layout === 'desktop' ? screen.getByRole('button', { name: new RegExp(`^${label}, `) }) : screen.getByLabelText(label));
+  /** The day in words, as both show it. */
+  const dayWords = (label: 'Day' | 'Deadline' = 'Day') => screen.getByLabelText(label).closest('.daybox')!.querySelector('.pickvalue')!.textContent;
   /** Today at 3pm, as a person gives it: Add day, the day, Add time, the time. */
   const opened = async () => {
     const t = await open();
@@ -125,11 +129,29 @@ describe.each(['desktop', 'phone'] as const)('Capture with a day and time, on %s
     expect(screen.getByRole('button', { name: 'Undo' })).not.toHaveFocus();
   });
 
+  it('a day picked from the calendar on desktop gives focus back to the name, saying it, so Enter saves', async () => {
+    if (layout === 'phone') return;
+    const t = await open();
+    await userEvent.type(field(), 'Call mum');
+    await userEvent.click(addDay());
+    // As the calendar's arrows move, then as Enter picks one there.
+    fireEvent.input(day(), { target: { value: '2026-12-02' } });
+    expect(dayWords()).toBe('Tomorrow');
+    expect(field()).not.toHaveFocus();
+    fireEvent(day(), new Event('change', { bubbles: true }));
+    expect(field()).toHaveFocus();
+    await waitFor(() => expect(heard()).toHaveTextContent('Day, Tomorrow.'), { timeout: 2000 });
+    await userEvent.keyboard('{Enter}');
+    expect(await screen.findByText('Saved to Inbox, tomorrow')).toBeVisible();
+    expect(await tasks(t.db)).toMatchObject([{ title: 'Call mum' }]);
+  });
+
   it('Add day shows Day, empty and focused, with Clear day, and Add time once a day is chosen', async () => {
     await open();
     await userEvent.click(addDay());
     expect(day().value).toBe('');
-    await waitFor(() => expect(day()).toHaveFocus());
+    await waitFor(() => expect(dayField()).toHaveFocus());
+    expect(dayWords()).toBe('Choose a day');
     expect(clearDay()).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Add day' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Add time' })).toBeNull();
@@ -252,9 +274,13 @@ describe.each(['desktop', 'phone'] as const)('Capture with a day and time, on %s
     fireEvent.change(starts(), { target: { value: '09:07' } });
     expect(starts().value).toBe('09:07');
     expect(screen.getByText('Tomorrow, 9am to 9:30am')).toBeVisible();
-    fireEvent.change(day(), { target: { value: '2026-01-02' } });
-    expect(day().value).toBe('2026-01-02');
+    // The phone's picker turns through days gone by before it's left; desktop's calendar offers none.
+    if (layout === 'phone') {
+      fireEvent.change(day(), { target: { value: '2026-01-02' } });
+      expect(day().value).toBe('2026-01-02');
+    }
     fireEvent.change(day(), { target: { value: '2027-01-05' } });
+    expect(dayWords()).toMatch(/^Tue Jan 5/);
     fireEvent.focusOut(day());
     expect(day().value).toBe('2027-01-05');
     fireEvent.focusOut(starts());
@@ -444,9 +470,9 @@ describe.each(['desktop', 'phone'] as const)('Capture with a day and time, on %s
       await userEvent.click(addDay());
       set(day(), '2026-12-02');
       await userEvent.click(screen.getByRole('button', { name: 'Add details' }));
-      await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Send to' }), 'One offs');
+      await sendTo('One offs');
       await userEvent.type(field(), 'Renew passport');
-      await userEvent.click(save());
+      await userEvent.click(screen.getByRole('button', { name: 'Add task' }));
       expect(await screen.findByText('Saved to One offs, tomorrow')).toBeVisible();
       const [task] = await tasks(t.db);
       expect(task).toMatchObject({ kind: 'one_off', schedule: { type: 'once', from: '2026-12-02' }, next_due: '2026-12-02' });
@@ -458,8 +484,9 @@ describe.each(['desktop', 'phone'] as const)('Capture with a day and time, on %s
       const t = await open();
       expect(screen.queryByLabelText('Deadline')).toBeNull();
       await userEvent.click(addDeadline());
-      expect(deadline()).toHaveFocus();
+      expect(dayField('Deadline')).toHaveFocus();
       set(deadline(), '2026-12-04');
+      expect(dayWords('Deadline')).toBe('Fri Dec 4');
       expect(screen.getByText('Due Fri Dec 4')).toBeVisible();
       await userEvent.type(field(), 'Renew the car insurance');
       await userEvent.click(save());
@@ -480,9 +507,9 @@ describe.each(['desktop', 'phone'] as const)('Capture with a day and time, on %s
       set(starts(), '15:00');
       expect(screen.getByText('Tomorrow, 3pm to 3:30pm, due Fri Dec 4')).toBeVisible();
       await userEvent.click(screen.getByRole('button', { name: 'Add details' }));
-      await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Send to' }), 'One offs');
+      await sendTo('One offs');
       await userEvent.type(field(), 'Renew passport');
-      await userEvent.click(save());
+      await userEvent.click(screen.getByRole('button', { name: 'Add task' }));
       expect(await screen.findByText('Saved to One offs, Tomorrow, 3pm to 3:30pm, due Fri Dec 4')).toBeVisible();
       const [task] = await tasks(t.db);
       expect(task).toMatchObject({ kind: 'one_off', next_due: '2026-12-04', deadline: true, planned_for: { from: '2026-12-02', time: 900 } });
@@ -517,7 +544,7 @@ describe.each(['desktop', 'phone'] as const)('Capture with a day and time, on %s
       set(day(), '2026-12-05');
       await userEvent.click(addDeadline());
       set(deadline(), '2026-12-04');
-      expect(deadline()).toHaveAccessibleDescription('Planned after its deadline (Dec 4)');
+      expect(dayField('Deadline')).toHaveAccessibleDescription('Planned after its deadline (Dec 4)');
       await userEvent.click(clearDay());
       expect(deadline()).toHaveValue('2026-12-04');
       await userEvent.click(screen.getByRole('button', { name: 'Clear deadline' }));
@@ -568,9 +595,9 @@ describe.each(['desktop', 'phone'] as const)('Capture with a day and time, on %s
   it('places it in a project chosen in Send to', async () => {
     const t = await opened();
     await userEvent.click(screen.getByRole('button', { name: 'Add details' }));
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Send to' }), 'p1');
+    await sendTo('Paint the fence');
     await userEvent.type(field(), 'Buy brushes');
-    await userEvent.click(save());
+    await userEvent.click(screen.getByRole('button', { name: 'Add task' }));
     expect(await screen.findByText('Saved to Paint the fence, 3pm to 3:30pm')).toBeVisible();
     const [task] = await tasks(t.db);
     expect(task).toMatchObject({ kind: 'project', project_id: 'p1', title: 'Buy brushes' });
@@ -582,9 +609,9 @@ describe.each(['desktop', 'phone'] as const)('Capture with a day and time, on %s
     set(day(), '2026-12-02');
     set(starts(), '09:00');
     await userEvent.click(screen.getByRole('button', { name: 'Add details' }));
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Send to' }), 'One offs');
+    await sendTo('One offs');
     await userEvent.type(field(), 'Renew passport');
-    await userEvent.click(save());
+    await userEvent.click(screen.getByRole('button', { name: 'Add task' }));
     expect(await screen.findByText('Saved to One offs, Tomorrow, 9am to 9:30am')).toBeVisible();
     const [task] = await tasks(t.db);
     expect(task).toMatchObject({ kind: 'one_off', schedule: { type: 'once', from: '2026-12-02' }, next_due: '2026-12-02', time: 540, estimate_min: 30 });
@@ -706,9 +733,10 @@ describe.each(['desktop', 'phone'] as const)('Capture with a day and time, on %s
       expect(addTime()).toBeVisible();
       expect(slider()).toHaveAttribute('aria-valuetext', 'No estimate');
       expect(field()).toHaveValue('Call mum');
-      // A phone opens its calendar over the sheet for a date field in focus, and this one is filled in already.
-      await waitFor(() => expect(layout === 'phone' ? addTime() : day()).toHaveFocus());
-      await waitFor(() => expect(heard()).toHaveTextContent('Name changed to Call mum. Day set to Fri Dec 4.'));
+      // On desktop Enter on Day would open its calendar, so focus is in the name, where it saves. A phone opens its calendar
+      // over the sheet for a date field in focus, and this one is filled in already, so it goes on to Add time.
+      await waitFor(() => expect(layout === 'desktop' ? field() : addTime()).toHaveFocus());
+      await waitFor(() => expect(heard()).toHaveTextContent('Fri Dec 4 added. Name changed to Call mum.'), { timeout: 2000 });
     });
 
     it('offers nothing for words it doesn’t know, nor for a repeat', async () => {
@@ -728,7 +756,7 @@ describe.each(['desktop', 'phone'] as const)('Capture with a day and time, on %s
       expect(screen.getByText('Due Fri Dec 4')).toBeVisible();
       expect(field()).toHaveValue('Renew the car insurance');
       // On a phone the line, which VoiceOver reads, as a day and time's is: a date field in focus opens a calendar over Save.
-      await waitFor(() => expect(layout === 'phone' ? screen.getByText('Due Fri Dec 4').closest('p') : deadline()).toHaveFocus());
+      await waitFor(() => expect(layout === 'phone' ? screen.getByText('Due Fri Dec 4').closest('p') : field()).toHaveFocus());
       await userEvent.click(screen.getByRole('button', { name: 'Clear deadline' }));
       expect(field()).toHaveValue('Renew the car insurance by Friday');
       await userEvent.click(await screen.findByRole('button', { name: 'Add this deadline: Due Fri Dec 4' }));

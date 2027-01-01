@@ -52,8 +52,8 @@
 
 [data-layout] .kcard {
   --kmark: 10px;
-  --kweek: 48px;
-  --ksum: 136px;
+  --kweek: calc(16px + 32px * var(--text));
+  --ksum: calc(136px * var(--text));
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
@@ -192,79 +192,80 @@
 }
 
 [data-layout] .kadvice p {
-  flex: 1 1 260px;
+  flex: 1 1 calc(260px * var(--text));
   margin: 0;
 }
 
-[data-layout='desktop'] .kdrawn {
+/* A computer's rows have the weeks beside the name, and a narrow window's have them under it, as the phone's do. */
+[data-layout='desktop']:where(:not([data-room='narrow'])) .kdrawn {
   grid-template-columns: var(--kmark) minmax(0, 1fr) calc(5 * var(--kweek) + 4 * var(--space-2)) var(--ksum) var(--icon-sm);
   gap: var(--border-emphasis) var(--space-3);
 }
 
-[data-layout='desktop'] .kdrawn > :is(.prmark, .kname, .kweeks, .ico) {
+[data-layout='desktop']:where(:not([data-room='narrow'])) .kdrawn > :is(.prmark, .kname, .kweeks, .ico) {
   grid-row: 1 / 3;
 }
 
-[data-layout='desktop'] .kname {
+[data-layout='desktop']:where(:not([data-room='narrow'])) .kname {
   grid-column: 2;
 }
 
-[data-layout='desktop'] .kweeks {
+[data-layout='desktop']:where(:not([data-room='narrow'])) .kweeks {
   grid-column: 3;
 }
 
-[data-layout='desktop'] :is(.kpill, .ksum) {
+[data-layout='desktop']:where(:not([data-room='narrow'])) :is(.kpill, .ksum) {
   grid-column: 4;
 }
 
-[data-layout='desktop'] .kdrawn > .ico {
+[data-layout='desktop']:where(:not([data-room='narrow'])) .kdrawn > .ico {
   grid-column: 5;
 }
 
-[data-layout='desktop'] .khead {
+[data-layout='desktop']:where(:not([data-room='narrow'])) .khead {
   width: calc(5 * var(--kweek) + 4 * var(--space-2));
   margin-right: calc(var(--ksum) + var(--icon-sm) + 2 * var(--space-3));
   margin-left: auto;
 }
 
-[data-layout='phone'] .kdrawn {
+:is([data-layout='phone'], [data-room='narrow']) .kdrawn {
   grid-template-rows: auto 1fr auto;
   grid-template-columns: var(--kmark) minmax(0, 1fr) auto var(--icon-sm);
   gap: var(--border-emphasis) var(--space-2);
 }
 
-[data-layout='phone'] .kdrawn > .prmark {
+:is([data-layout='phone'], [data-room='narrow']) .kdrawn > .prmark {
   grid-area: 1 / 1;
   align-items: center;
   align-self: start;
   height: var(--lh-body);
 }
 
-[data-layout='phone'] .kname {
+:is([data-layout='phone'], [data-room='narrow']) .kname {
   grid-area: 1 / 2 / 3 / 3;
   align-self: start;
 }
 
-[data-layout='phone'] .kpill {
+:is([data-layout='phone'], [data-room='narrow']) .kpill {
   grid-area: 1 / 3;
   align-self: start;
 }
 
-[data-layout='phone'] .ksum {
+:is([data-layout='phone'], [data-room='narrow']) .ksum {
   grid-area: 2 / 3;
   align-self: start;
 }
 
-[data-layout='phone'] .kdrawn > .ico {
+:is([data-layout='phone'], [data-room='narrow']) .kdrawn > .ico {
   grid-area: 1 / 4 / 3 / 5;
 }
 
-[data-layout='phone'] .kweeks {
+:is([data-layout='phone'], [data-room='narrow']) .kweeks {
   grid-area: 3 / 2 / 4 / 5;
   margin-top: var(--space-1);
 }
 
-[data-layout='phone'] :is(.khead, .kadvice) {
+:is([data-layout='phone'], [data-room='narrow']) :is(.khead, .kadvice) {
   margin-left: calc(var(--kmark) + var(--space-2));
 }
 
@@ -343,7 +344,7 @@
 
 /* The week's name and its count, either side of its days. */
 [data-layout] .kgrid tr > :is(:first-child, :last-child) {
-  width: 80px;
+  width: calc(80px * var(--text));
   color: var(--ink-2);
   white-space: nowrap;
 }

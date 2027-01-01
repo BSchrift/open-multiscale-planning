@@ -39,7 +39,7 @@ const names = () => within(cards()!).getAllByRole('button').map((b) => b.getAttr
 describe('the cards of short blocks on the week', () => {
   it('say each block in full, with Cancel last', () => {
     draw();
-    fireEvent.click(screen.getByRole('button', { name: /^Weigh the flour/ }), FLOUR(26));
+    fireEvent.click(screen.getByRole('button', { name: /^Weigh the flour/ }), FLOUR(32));
     expect(cards()).toHaveAccessibleName('Which block? 3 are here');
     expect(names()).toEqual(['Feed the starter, 11am to 11:15am. One off.', 'Weigh the flour, 11:15am to 11:30am. One off.', 'Order the yeast, 11:30am to 11:45am. One off.', 'Cancel']);
     expect(within(cards()!).getByRole('button', { name: /^Weigh the flour/ })).toHaveFocus();
@@ -47,14 +47,14 @@ describe('the cards of short blocks on the week', () => {
 
   it('stay away for a press from the keys or a screen reader', () => {
     const t = draw();
-    fireEvent.click(screen.getByRole('button', { name: /^Weigh the flour/ }), { ...FLOUR(26), detail: 0 });
+    fireEvent.click(screen.getByRole('button', { name: /^Weigh the flour/ }), { ...FLOUR(32), detail: 0 });
     expect(cards()).toBeNull();
     expect(t.onOpen).toHaveBeenCalledWith('flour');
   });
 
   it('keep up with their blocks: one that changes says so, one that goes takes its card, and the last closes them', () => {
     const t = draw();
-    fireEvent.click(screen.getByRole('button', { name: /^Weigh the flour/ }), FLOUR(26));
+    fireEvent.click(screen.getByRole('button', { name: /^Weigh the flour/ }), FLOUR(32));
     t.redraw({ blocks: [bread[0]!, { ...bread[1]!, title: 'Weigh the rye' }] });
     expect(names()).toEqual([expect.stringMatching(/^Feed the starter/), expect.stringMatching(/^Weigh the rye/), 'Cancel']);
     t.redraw({ blocks: [] });
@@ -89,7 +89,7 @@ describe('the cards of short blocks on the week', () => {
  * A mouse pressed on a block, moved through `path` and let go over another element. Then, as a browser does where the
  * two differ, the click on what holds both, the day.
  */
-function slide(from: Element, over: Element, path: readonly number[], at = FLOUR(26)) {
+function slide(from: Element, over: Element, path: readonly number[], at = FLOUR(32)) {
   const to = (dy: number) => ({ clientX: at.clientX, clientY: at.clientY + dy, button: 0, pointerType: 'mouse', pointerId: 1 });
   fireEvent.pointerDown(from, to(0));
   for (const dy of path) fireEvent.pointerMove(over, to(dy));
@@ -98,7 +98,7 @@ function slide(from: Element, over: Element, path: readonly number[], at = FLOUR
 }
 const blockNamed = (name: RegExp) => screen.getByRole('button', { name });
 const alone = quarter('loaves', 'Shape the loaves', 960);
-const LOAVES = { clientX: 50, clientY: ((960 + 7.5 - 360) * 26) / 60, detail: 1 };
+const LOAVES = { clientX: 50, clientY: ((960 + 7.5 - 360) * 32) / 60, detail: 1 };
 
 describe('a click whose mouse slides off a short block', () => {
   it.each([3, 4, 9])('by %ipx is a click on the block it began on', (by) => {

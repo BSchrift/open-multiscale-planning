@@ -45,6 +45,8 @@ export interface DbChange {
   source: 'local' | 'remote' | 'status';
   /** The records that changed, when known. */
   ids?: readonly string[];
+  /** All of it was written by the app on its own, as a practice's sessions at its set times are. */
+  automatic?: boolean;
   /** A page of a pull of everything, such as a first sync, with more pages to come. */
   landing?: boolean;
   /**

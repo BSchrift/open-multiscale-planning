@@ -524,6 +524,33 @@ describe('Toast', () => {
     }
   });
 
+  it('sits above the prompt in the corner only where it would cover it', async () => {
+    await inApp(
+      <>
+        <Host />
+        <div className="prompt" data-dock>Block ended</div>
+      </>,
+    );
+    const prompt = screen.getByText('Block ended');
+    let left = 700;
+    vi.spyOn(prompt, 'getBoundingClientRect').mockImplementation(() => DOMRect.fromRect({ x: left, y: window.innerHeight - 200, width: 300, height: 176 }));
+    const rects = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(() => DOMRect.fromRect({ x: 350, y: window.innerHeight - 70, width: 300, height: 46 }));
+    Object.defineProperty(document, 'elementFromPoint', { configurable: true, value: () => prompt });
+    try {
+      fireEvent.click(screen.getByText('go'));
+      const toast = () => toastOf(screen.getByText('Moved'));
+      // The page isn't measured as the change that showed the toast is made, but before the next frame is drawn.
+      expect(rects).not.toHaveBeenCalled();
+      await waitFor(() => expect(rects).toHaveBeenCalled());
+      expect(toast()).not.toHaveAttribute('data-docked');
+      left = 500;
+      await waitFor(() => expect(toast()).toHaveAttribute('data-docked'));
+      expect(toast().style.getPropertyValue('--dock')).toBe('200px');
+    } finally {
+      Reflect.deleteProperty(document, 'elementFromPoint');
+      vi.restoreAllMocks();
+    }
+  });
   it('never covers what a bar marks inside itself: it shrinks above the first of them where it fits nowhere, and goes on to the next bar once they have gone by', async () => {
     // A dock taller than the screen, as at the largest text, two of its buttons marked, and the flow's own bar under it.
     let scrolled = 0;
@@ -852,6 +879,46 @@ describe('Sheet', () => {
     );
   }
 
+  it("at the phone's largest text draws a heading just small enough for its longest word, and one too long for that at half its size, broken", async () => {
+    const style = document.head.appendChild(document.createElement('style'));
+    style.textContent = '[data-layout] { font-size: 53px; } h2 { font-size: 53px; line-height: 75px; }';
+    // A letter is half as wide as it's tall, in the 248px beside the ×.
+    const longest = (el: Element) => Math.max(...el.textContent!.split(' ').map((word) => word.length));
+    vi.spyOn(Element.prototype, 'clientWidth', 'get').mockImplementation(function (this: Element) {
+      return this.matches('h2') ? 248 : 0;
+    });
+    vi.spyOn(Element.prototype, 'scrollWidth', 'get').mockImplementation(function (this: Element) {
+      return this.matches('h2') ? Math.max(248, (longest(this) * parseFloat(getComputedStyle(this).fontSize)) / 2) : 0;
+    });
+    let rename: (label: string) => void = () => undefined;
+    function Named() {
+      const [label, setLabel] = useState('Plan today');
+      rename = setLabel;
+      return (
+        <Sheet label={label} onClose={() => undefined}>
+          {null}
+        </Sheet>
+      );
+    }
+    const root = document.body.appendChild(document.createElement('div'));
+    root.dataset.layout = 'phone';
+    await inApp(<Named />, 'phone');
+    const heading = () => screen.getByRole('heading', { level: 2 });
+    expect(heading().style.fontSize).toBe('');
+    act(() => rename('Unscheduled'));
+    await waitFor(() => expect(parseFloat(heading().style.fontSize)).toBeCloseTo(248 / 5.5, 0));
+    expect(parseFloat(heading().style.fontSize)).toBeLessThanOrEqual(248 / 5.5);
+    expect(heading()).toHaveAttribute('data-whole');
+    act(() => rename('Donaudampfschifffahrtsgesellschaft'));
+    await waitFor(() => expect(heading().style.fontSize).toBe('26.5px'));
+    expect(heading()).not.toHaveAttribute('data-whole');
+    act(() => rename('Plan today'));
+    await waitFor(() => expect(heading().style.fontSize).toBe(''));
+    style.remove();
+    root.remove();
+    vi.restoreAllMocks();
+  });
+
   it.each(['desktop', 'phone'] as const)('is a labelled modal that traps focus and closes on Esc, on %s', async (layout) => {
     await inApp(<Host layout={layout} />, layout);
     const opener = screen.getByText('open');
@@ -1151,6 +1218,57 @@ describe('Popover', () => {
     expect(onClose).toHaveBeenCalledOnce();
   });
 
+  it('stays inside a panel that scrolls: moved in from its sides, no wider than it, and above its anchor only with room there', async () => {
+    // A panel 280px wide and 100px down the window, and a popover 320px wide at the end of a row in it, 300px tall.
+    let row = { top: 340, bottom: 380 };
+    let wide = 280;
+    vi.spyOn(Element.prototype, 'clientWidth', 'get').mockImplementation(function (this: Element) {
+      return this.id === 'panel' ? wide : 0;
+    });
+    const sizes = new Map<Element, () => void>();
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(readonly sized: () => void) {}
+      observe(el: Element) {
+        sizes.set(el, this.sized);
+      }
+      disconnect() {}
+    });
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(300);
+    vi.spyOn(HTMLElement.prototype, 'offsetParent', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.parentElement;
+    });
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      const box = (left: number, right: number, top = 0, bottom = 0) => ({ left, right, top, bottom, width: right - left, height: bottom - top }) as DOMRect;
+      if (this.id === 'panel') return box(600, 880, 100, 768);
+      if (this.id === 'row') return box(616, 864, row.top, row.bottom);
+      return this.classList.contains('popover') ? box(864 - (parseFloat((this as HTMLElement).style.maxWidth) || 320), 864) : box(0, 0);
+    });
+    vi.stubGlobal('innerHeight', 600);
+    const hung = () => (
+      <div id="panel" style={{ overflowX: 'auto' }}>
+        <div id="row" style={{ overflowX: 'visible' }}>
+          <Popover label="Day" onClose={vi.fn()}>{null}</Popover>
+        </div>
+      </div>
+    );
+    const first = await inApp(hung());
+    const day = () => screen.getByRole('dialog', { name: 'Day' });
+    expect(day()).toHaveStyle({ maxWidth: '264px', translate: '8px' });
+    // 340px down the window, but only 240px down the panel.
+    expect(day()).not.toHaveClass('up');
+    // A scrollbar that takes room, as Windows and Linux draw one, comes with it, and it moves in again.
+    wide = 265;
+    sizes.get(document.getElementById('panel')!)!();
+    expect(day()).toHaveStyle({ maxWidth: '249px', translate: '-7px' });
+    wide = 280;
+    first.unmount();
+    row = { top: 440, bottom: 480 };
+    await inApp(hung());
+    expect(day()).toHaveClass('up');
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
   it('on phone is a sheet with its heading and ×, and on desktop has a heading only with a title', async () => {
     const onClose = vi.fn();
     const phone = await inApp(<Popover label="Add" onClose={onClose}>{null}</Popover>, 'phone');
@@ -1318,6 +1436,52 @@ describe('Menu', () => {
     // Alt away from a Mac, as the test browser is.
     expect(cap).toHaveTextContent('Alt+D');
     expect(screen.getByRole('menuitem', { name: 'All keys' }).querySelector('kbd.keycap')).toHaveTextContent(/^H$/);
+  });
+
+  it('gives what is typed to its opener when that takes it, choosing nothing, and a held Enter or Esc does nothing more', async () => {
+    const [chose, closed, typed] = [vi.fn(), vi.fn(), vi.fn()];
+    const rows = [{ id: 'one', label: 'One' }, { id: 'two', label: 'Two' }];
+    await inApp(<Menu label="More" entries={rows} at={{ x: 0, y: 0 }} onChoose={chose} onClose={closed} onType={typed} />);
+    const one = screen.getByRole('menuitem', { name: 'One' });
+    expect(one).toHaveFocus();
+    for (const key of ['Enter', 'Escape']) expect(fireEvent.keyDown(one, { key, repeat: true })).toBe(false);
+    expect(closed).not.toHaveBeenCalled();
+    await userEvent.keyboard('t ');
+    expect(typed.mock.calls).toEqual([['t'], [' ']]);
+    expect(chose).not.toHaveBeenCalled();
+    await userEvent.keyboard('{Enter}');
+    expect(chose).toHaveBeenCalledWith('one');
+    // Once the arrows have moved, Space chooses.
+    await userEvent.keyboard('{ArrowDown} ');
+    expect(chose).toHaveBeenLastCalledWith('two');
+    expect(typed).toHaveBeenCalledTimes(2);
+  });
+
+  it('gives focus to the first item when the one that has it goes', async () => {
+    const rows = [{ id: 'one', label: 'One' }, { id: 'two', label: 'Two' }];
+    const menu = (entries: typeof rows) => <Menu label="More" entries={entries} at={{ x: 0, y: 0 }} onChoose={() => undefined} onClose={() => undefined} />;
+    const Shrinks = () => {
+      const [few, setFew] = useState(false);
+      return (
+        <>
+          <button onClick={() => setFew(true)}>Fewer</button>
+          {menu(few ? rows.slice(1) : rows)}
+        </>
+      );
+    };
+    await inApp(<Shrinks />);
+    expect(screen.getByRole('menuitem', { name: 'One' })).toHaveFocus();
+    fireEvent.click(screen.getByText('Fewer'));
+    expect(screen.getByRole('menuitem', { name: 'Two' })).toHaveFocus();
+  });
+
+  it('lights nothing under a mouse at rest where it opens, only once the mouse moves', async () => {
+    await inApp(<Menu label="More" entries={entries} at={{ x: 0, y: 0 }} onChoose={() => undefined} onClose={() => undefined} />);
+    const keys = screen.getByRole('menuitem', { name: 'All keys' });
+    fireEvent.pointerEnter(keys);
+    expect(screen.getByRole('menuitem', { name: 'Delete…' })).toHaveFocus();
+    fireEvent.pointerMove(keys);
+    expect(keys).toHaveFocus();
   });
 
   it("passes each key to the Mac app's own menu, in Apple's title case", () => {

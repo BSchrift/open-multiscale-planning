@@ -24,8 +24,8 @@ import type { WeekGridProps } from './WeekGrid';
 export function HoldWeekGrid(props: WeekGridProps & { holdOff?: boolean; newTaskMenu?: boolean; onDraft?: EffectCallback }) {
   const { holdOff = false, newTaskMenu, onDraft, ...grid } = props;
   const { ctx, blocks } = grid;
-  const { layout } = useApp();
-  const hr = hourPx(!!grid.editing, grid.zoom);
+  const { layout, text } = useApp();
+  const hr = hourPx(!!grid.editing, grid.zoom, text);
   const hold = useHoldToCreate({
     at: (_x, py, el) => ({ date: el.dataset.dropDate!, minute: DRAWN_DAY.from + (py * 60) / hr }),
     move: (s, dx, dy, el, mode = 'move') => {

@@ -8,7 +8,7 @@
 import { deliveredMinutes, metAt } from './analytics';
 import { workMinutes } from './blocks';
 import type { Clock } from './clock';
-import { addDays, dayRange, instantMs, localDate, toInstant } from './dates';
+import { addDays, dayRange, formatMinutes, instantMs, localDate, toInstant } from './dates';
 import { sharedSql } from './db';
 import type { Db, DbChange, Sql } from './db';
 import { blocksInRange, doneCompletions, doneTasks, doneBlocks, finishesBetween, finishTimes, metMilestones, tasksOfMilestones, tasksOfProject } from './queries';
@@ -19,7 +19,7 @@ import { matchesFilter, tagsOf } from './tags';
 import type { TagFilter } from './tags';
 import type { Instant, LocalDate, Milestone, Minutes, Project, Task, TaskCompletion } from './types';
 
-/** Blue for projects, purple for one offs, teal for practices and grey for planning, as Week draws them. */
+/** A hue each for projects, one offs and practices, and grey for planning, as Week draws them. */
 export type DoneKind = 'project' | 'one_off' | 'practice' | 'planning';
 
 export interface DoneRecords {
@@ -97,6 +97,15 @@ export interface DoneDay extends FinishDay {
 
 const kindOf = (b: BlockRow): DoneKind =>
   b.practice_id ? 'practice' : b.task_kind === 'one_off' || b.task_kind === 'planning' ? b.task_kind : 'project';
+
+/**
+ * What a day came to, as Today, Week's day headings, More and Done all say it: '4 done · 4h 30m worked', from what Done
+ * lists as finished and the time worked, each only when there is some. Null with neither. `said` is for a control's name.
+ */
+export function doneWords({ finished, worked_min }: Pick<DoneDay['total'], 'finished' | 'worked_min'>): { shown: string; said: string } | null {
+  const parts = [...(finished ? [`${finished} done`] : []), ...(worked_min ? [`${formatMinutes(worked_min)} worked`] : [])];
+  return parts.length ? { shown: parts.join(' · '), said: parts.join(', ') } : null;
+}
 
 /** Sorting an Inbox item into a project, practice or goal closes it, and planning finishes, but neither is doing. */
 const counts = (t: Task | undefined): t is Task => !!t && !t.became && t.kind !== 'planning';

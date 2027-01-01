@@ -6,12 +6,16 @@ import { listRecords, updateSettings } from '../../core/records';
 import type { Writer } from '../../core/records';
 import { unsyncedIds } from '../../core/sync';
 import { setAppearance } from './appearance';
+import { setColors } from './colors';
 import { fakeSync, renderApp } from './testing';
 import type { Harness } from './testing';
+import { setTextSize } from './textSize';
 
 afterEach(() => {
   cleanup();
   setAppearance('system');
+  setColors('brown');
+  setTextSize('default');
 });
 
 let app: Harness | undefined;
@@ -142,6 +146,32 @@ describe('switching accounts', () => {
       expect(document.documentElement).toHaveAttribute('data-theme', 'dark');
       expect(t.platform.appearances.at(-1)).toBe('dark');
       expect(localStorage.getItem('multiscale.appearance')).toBe('dark');
+    });
+
+    it("keeps this device's Colors and Text size, in Settings as on the page", async () => {
+      const sync = readerSync();
+      const t = await renderApp({ layout, sync, seed });
+      act(() => {
+        setColors('blue');
+        setTextSize('large');
+      });
+      sync.eraseAndSignIn.mockImplementation(async () => {
+        await t.db.run('DELETE FROM meta WHERE key = :key', { key: META.lastSyncError });
+        t.db.notifyChanged({ source: 'remote' });
+      });
+      await signedInAsAnother(t, 1);
+      await userEvent.click(within(await ask()).getByRole('button', { name: 'Erase and sign in' }));
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Switch accounts' })).toBeNull());
+      if (layout === 'phone') await userEvent.click(await screen.findByRole('button', { name: 'More' }));
+      await userEvent.click(await screen.findByRole('button', { name: /^Settings/ }));
+      const section = within(await screen.findByRole('region', { name: 'Appearance' }));
+      const picked = (group: string, name: string) => within(section.getByRole('group', { name: group })).getByRole('button', { name });
+      expect(picked('Colors', 'Blue')).toHaveAttribute('aria-pressed', 'true');
+      expect(picked('Text size', 'Large')).toHaveAttribute('aria-pressed', 'true');
+      expect(document.documentElement).toHaveAttribute('data-colors', 'blue');
+      expect(document.documentElement).toHaveAttribute('data-textsize', 'large');
+      expect(localStorage.getItem('multiscale.colors')).toBe('blue');
+      expect(localStorage.getItem('multiscale.textsize')).toBe('large');
     });
 
     it("keeps this device's Show done, Process keys and Diagnostics choices, which aren't the account's either", async () => {

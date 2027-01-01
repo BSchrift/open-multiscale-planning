@@ -9,7 +9,6 @@
 [data-layout='desktop'] .week .panel { border-radius: var(--radius-card); }
 [data-layout='phone'] .week .panel { padding: var(--space-4); border-radius: var(--radius-card); }
 [data-layout] .wkgrid { padding: var(--space-3) var(--space-4) var(--space-4); }
-[data-layout] .wkzoom { display: flex; justify-content: flex-end; margin-bottom: var(--space-2); }
 /* Phone: the sticky header is ground, so the week's figures and the chosen day read as the cards under it. */
 [data-layout='phone'] .week .weektop { border-bottom: 0; background: var(--ground); }
 [data-layout='phone'] :is(.wksum, .wkdaycard) { padding: var(--space-3); }
@@ -63,7 +62,8 @@
 [data-layout] .wkbusy { display: flex; align-items: center; }
 [data-layout] .wkstats { width: 100%; margin-top: var(--space-3); }
 /* Reset's confirm: what goes and what stays, each a short list under its line. */
-[data-layout] .resetlist { margin: 0; padding-left: var(--space-6); }
+/* Room for the bullets, which grow with the text. */
+[data-layout] .resetlist { margin: 0; padding-left: max(var(--space-6), 1.3em); }
 [data-layout] .wkgroup { margin-bottom: var(--space-1); }
 [data-layout] .wkrow { padding: 0; }
 /* A line each hour, however tall a pinch draws them (--hour). */
@@ -88,7 +88,7 @@
 /* The card following the pointer while it's dragged, with the time it would land at. A long block's stays short. */
 .cardghost { position: fixed; z-index: var(--z-toast); margin: 0; pointer-events: none; opacity: .95; box-shadow: var(--shadow-1); cursor: grabbing; transform: scale(1.04); }
 .cardghost.tlblock { max-height: calc(var(--tap) * 2); overflow: hidden; }
-.cardghost .ghostwhen { color: var(--project); }
+.cardghost .ghostwhen { color: var(--ink); }
 .cardghost .ghostwhen:empty { display: none; }
 @media (prefers-reduced-motion: reduce) {
   .cardghost { transform: none; }
@@ -98,7 +98,7 @@
 [data-layout='phone'] .dnday .wkday { margin: 0; }
 [data-layout='phone'] .dnday .dnlink { min-height: 44px; font-size: var(--fs-meta); font-weight: var(--fw-strong); text-decoration: none; }
 /* Shift days: a column beside the grid on desktop, and a bottom sheet on phone. */
-[data-layout='desktop'] .wkshiftcol { flex: 1 1 320px; min-width: 0; max-width: 400px; position: sticky; top: var(--space-2); }
+[data-layout='desktop'] .wkshiftcol { flex: 1 1 calc(320px * var(--text)); min-width: 0; max-width: calc(400px * var(--text)); position: sticky; top: var(--space-2); }
 [data-layout] .shiftchips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 [data-layout] .shiftdays h3 { font-size: var(--fs-body); }
 [data-layout] .shiftcount { font-weight: var(--fw-regular); }

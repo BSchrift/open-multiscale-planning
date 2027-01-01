@@ -1,5 +1,5 @@
 // A calendar's zoom levels, Today's and Week's on desktop: four sizes for its hours, each a multiple of that calendar's
-// usual hour, so Today's 30px and Week's 26px (40 while editing) grow alike. CalendarZoom.tsx has the buttons that step
+// usual hour, so Today's 30px and Week's 32px (40 while editing) grow alike. CalendarZoom.tsx has the buttons that step
 // them; these are apart from it because the week grid, which uses them, loads with the app's first screen.
 
 /** The steps, from the usual hour, the furthest out, to 3.2 times it: Today's 30, 48, 72 and 96px. */

@@ -40,14 +40,14 @@ describe.each(['desktop', 'phone'] as const)('Pick tasks with Later, on %s', (la
     return openPlanning({ layout, seed, step: 1 });
   };
 
-  it('heads the undated live one offs Not picked, marks one back today, and folds the Later ones away, closed and counted', { timeout: 15000 }, async () => {
+  it('heads the undated live one offs Not due this week, marks one back today, and folds the Later ones away, closed and counted', { timeout: 15000 }, async () => {
     await open();
     const oneOffs = await screen.findByRole('region', { name: 'One offs' }, { timeout: 5000 });
     expect(
       within(oneOffs)
         .getAllByRole('heading', { level: 4 })
         .map((h) => h.textContent),
-    ).toEqual(['This week', 'Not picked']);
+    ).toEqual(['This week', 'Not due this week']);
     const passport = within(oneOffs).getByRole('checkbox', { name: 'Mark done: Renew passport' }).closest('li')!;
     expect(within(passport).getByText('Back today')).toHaveClass('laterback');
     const fold = within(oneOffs).getByRole('button', { name: 'Later, 2 tasks' });

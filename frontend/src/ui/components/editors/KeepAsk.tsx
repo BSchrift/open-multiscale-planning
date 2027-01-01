@@ -46,7 +46,7 @@ export function KeepAsk(props: {
         {q.question}
       </div>
       <div className={layout === 'phone' ? 'stack8' : 'row'}>
-        <Button {...btn} variant="primary" type="button" onClick={props.onNo}>
+        <Button {...btn} variant="primary" type="button" data-esc onClick={props.onNo}>
           No, just this week
         </Button>
         {q.choices.map((c) => (

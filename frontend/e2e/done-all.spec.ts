@@ -144,7 +144,7 @@ test('All lists everything done under each day with how many, and its top stays 
   expect(errors).toEqual([]);
 });
 
-test('unmarked from its circle or its popup, a task keeps its place until Undo, or until the list is left', async ({ page }, info) => {
+test('unmarked from its circle, a task keeps its place until Undo, or until the list is left', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   await open(page);
   await toDone(page, phone);
@@ -159,6 +159,22 @@ test('unmarked from its circle or its popup, a task keeps its place until Undo, 
   await page.getByRole('button', { name: 'Undo', exact: true }).click();
   await expect(books).toBeChecked();
 
+  // One finish of a repeating one off, and only that one. Gone once Done has been left.
+  const plants = day(page, 'Wed Dec 16').getByRole('checkbox', { name: 'Water the plants done' });
+  await plants.click();
+  await expect(plants).not.toBeChecked();
+  await expect(day(page, 'Wed Dec 9').getByRole('checkbox', { name: 'Water the plants done' })).toBeChecked();
+  await main(page).getByRole('button', { name: 'Today', exact: true }).click();
+  await screenStill(page);
+  await main(page).getByRole('button', { name: phone ? 'More' : 'Done', exact: true }).click();
+  await expect(day(page, 'Wed Dec 16').getByRole('listitem')).toHaveText([/^Book the car in for its service/]);
+});
+
+test('unmarked from its popup, a task and the milestone it reached keep their places, and marked again it was done when it was', async ({ page }, info) => {
+  const phone = info.project.name === 'phone';
+  await open(page);
+  await toDone(page, phone);
+  await toAll(page);
   // Its popup says when it was done, and unmarks it as its circle does, the milestone it reached with it.
   await day(page, 'Today').getByRole('button', { name: 'Fix the shelf brackets to the wall' }).click();
   const popup = page.getByRole('dialog', { name: 'Fix the shelf brackets to the wall' });
@@ -176,16 +192,6 @@ test('unmarked from its circle or its popup, a task keeps its place until Undo, 
   await circle(page, 'Fix the shelf brackets to the wall').click();
   await expect(circle(page, 'Fix the shelf brackets to the wall')).toBeChecked();
   expect((await readRecord(page, 'task', 'brackets'))?.done_at).toBe(at(23, '10:30'));
-
-  // One finish of a repeating one off, and only that one. Gone once Done has been left.
-  const plants = day(page, 'Wed Dec 16').getByRole('checkbox', { name: 'Water the plants done' });
-  await plants.click();
-  await expect(plants).not.toBeChecked();
-  await expect(day(page, 'Wed Dec 9').getByRole('checkbox', { name: 'Water the plants done' })).toBeChecked();
-  await main(page).getByRole('button', { name: 'Today', exact: true }).click();
-  await screenStill(page);
-  await main(page).getByRole('button', { name: phone ? 'More' : 'Done', exact: true }).click();
-  await expect(day(page, 'Wed Dec 16').getByRole('listitem')).toHaveText([/^Book the car in for its service/]);
 });
 
 test('a search and the tag filter find what was done, and the end of the list brings the next page', async ({ page }, info) => {
@@ -237,14 +243,14 @@ test('Done opens on the view last used, after a reload too, and a day opened fro
 
   await main(page).getByRole('button', { name: 'Today', exact: true }).click();
   await screenStill(page);
-  await page.getByRole('button', { name: /^Done today: 5 done/ }).click();
+  await page.getByRole('button', { name: /^5 done.* today$/ }).click();
   await expect(done(page).getByRole('heading', { name: 'Wednesday, Dec 23' })).toBeVisible();
   await expect(view(page, 'By day')).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: 'Back to Today' }).click();
   await screenStill(page);
   if (phone) await pressDay(page, /^Mon Dec 21/);
   else await main(page).getByRole('button', { name: 'Week', exact: true }).click();
-  await page.getByRole('button', { name: phone ? 'Done on Monday, 2 done, Dec 21' : 'Done on Mon Dec 21: 2 done' }).click();
+  await page.getByRole('button', { name: phone ? /^2 done.* on Monday, Dec 21$/ : /^Done on Mon Dec 21: 2 done/ }).click();
   await expect(done(page).getByRole('heading', { name: 'Monday, Dec 21' })).toBeVisible();
   await expect(circle(page, 'Pay the water bill')).toBeChecked();
 });

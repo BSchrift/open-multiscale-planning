@@ -1,0 +1,1 @@
+On the Mac, Option+Enter in the one line capture window opens Capture in the app.

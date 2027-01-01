@@ -12,7 +12,7 @@ import { KIND_WORD } from '../../components/blocks/describe';
 import { OutcomeTag } from '../../components/blocks/Outcome';
 import { blockClass, BlockMarks, blockState, LOOK } from '../../components/ds/Block';
 import { Icon } from '../../components/ds/Icon';
-import { clearLane, columnStyle, dayName, holdToDrag, MORE_INSET, MORE_PX, overLane, overlapGroups, overlapNote, shownColumns, slotRange, timeDrop, useWidth } from '../../components/weekgrid';
+import { clearLane, columnStyle, dayName, holdToDrag, moreInset, MORE_PX, overLane, overlapGroups, overlapNote, shownColumns, slotRange, timeDrop, useWidth } from '../../components/weekgrid';
 import type { GridGhost, PlacedBlock } from '../../components/weekgrid';
 import { MoreButton } from '../../components/weekgrid/MoreButton';
 import { DraftBlock, HoldRing, overlapWords, useHoldToCreate } from '../../components/weekgrid/holdCreate';
@@ -76,16 +76,17 @@ export function DragDay(props: {
   /** A new task's draft has begun, held or from newAt, as useHoldToCreate has it. */
   onDraft?: EffectCallback;
 }) {
-  const { date, ctx, floor, moving, ghosts = [], hour = HOUR_PX } = props;
+  const { date, ctx, floor, moving, ghosts = [] } = props;
   const y = (m: number) => ((m - DAY_FROM) * hour) / 60;
-  const { clock, layout, platform } = useApp();
+  const { clock, layout, platform, text } = useApp();
+  const hour = props.hour ?? Math.round(HOUR_PX * text);
   const nowMin = localMinutes(clock.now(), clock.zone());
   const targets = ghosts.map((g) => ({ date: g.date, start: g.start }));
   // A dropped block stays where it landed until the saved position comes back.
   const [preview, setPreview] = useLanded(props.blocks);
   // Blocks at the same time sit side by side, laid out where they're saved, so a block being dragged keeps its column.
   const [measure, width] = useWidth<HTMLDivElement>();
-  const groups = overlapGroups(props.blocks).map((group) => ({ group, shown: shownColumns(group.cols, width && width - 4, MORE_PX) }));
+  const groups = overlapGroups(props.blocks).map((group) => ({ group, shown: shownColumns(group.cols, width && (width - 4) / text, MORE_PX) }));
   const live = (b: PlacedBlock) => props.editing && b.start >= floor && !b.past;
   const bounds = { from: floor, to: DAY_TO };
   const zones: { top: number; h: number; lock?: boolean }[] = [];
@@ -250,6 +251,7 @@ export function DragDay(props: {
       <div
         key={key}
         {...(on.commit ? { 'data-id': key } : {})}
+        data-tour={chosen ? 'schedule-block' : undefined}
         className={`cev dragblock ${blockClass(LOOK[kind], chosen ? 'placing' : 'planned')}${calm ? ' calm' : ''}${chosen ? ' draft' : ''}${beside ? ' beside' : ''}${lifted === key ? ' lifted' : ''}${past ? ' reach' : ''}${lift.risen(key)}`}
         role="slider"
         tabIndex={0}
@@ -305,7 +307,7 @@ export function DragDay(props: {
         {ctx.busy
           .filter((e) => e.date === date && !props.blocks.some((b) => b.id === e.id))
           .map((e, i) => (
-            <div key={`b${i}`} className={`cev ${blockClass('event', 'planned')}`} style={{ top: y(e.start), height: Math.max(13, y(e.end) - y(e.start)) }}>
+            <div key={`b${i}`} className={`cev ${blockClass('event', 'planned')}`} style={{ top: y(e.start), height: Math.max(13 * text, y(e.end) - y(e.start)) }}>
               {e.title || 'Busy'}
             </div>
           ))}
@@ -321,14 +323,14 @@ export function DragDay(props: {
           const drawn = group.items
             .filter((c) => c.col < shown)
             .map(({ item: b, col, with: others }) => {
-              const column = group.cols > 1 ? { style: columnStyle(col, shown, '4px', more ? MORE_INSET : '0px'), others } : undefined;
+              const column = group.cols > 1 ? { style: columnStyle(col, shown, '4px', more ? moreInset(text) : '0px'), others } : undefined;
               if (live(b)) {
                 return handle(b.id, b.title, b.kind, b, b.id !== props.selected, onOf(b), column);
               }
-              const h = heightOf(b.id, b, 13);
+              const h = heightOf(b.id, b, 13 * text);
               return (
-                <div key={b.id} className={`cev ${fixedLook(b, h < 24)}${h < 24 ? ' compact' : ''}`} style={{ top: y(b.start), height: h, ...column?.style }}>
-                  <BlockMarks state={blockState({ result: b.result, ended: b.ended, now: b.now })} short={h < 24} look={LOOK[b.kind]} />
+                <div key={b.id} className={`cev ${fixedLook(b, h < 24 * text)}${h < 24 * text ? ' compact' : ''}`} style={{ top: y(b.start), height: h, ...column?.style }}>
+                  <BlockMarks state={blockState({ result: b.result, ended: b.ended, now: b.now })} short={h < 24 * text} look={LOOK[b.kind]} />
                   <OutcomeTag result={b.result} />
                   <span className="blktitle">{b.title}</span>
                 </div>
@@ -342,7 +344,7 @@ export function DragDay(props: {
               group={group}
               shown={shown}
               className="cev cevmore"
-              style={{ top: y(group.start), height: Math.max(44, y(group.end) - y(group.start)), left: 'auto', right: 0, width: MORE_PX }}
+              style={{ top: y(group.start), height: Math.max(44, y(group.end) - y(group.start)), left: 'auto', right: 0, width: MORE_PX * text }}
               canOpen={live}
               onOpen={(b) => props.onOpen(b.id)}
             />,
@@ -364,8 +366,8 @@ export function DragDay(props: {
           ))}
         {sug && (
           <div
-            className={`cev sugblock ${blockClass(LOOK[sug.kind], 'suggested', { short: sugH < 24 })}${sugH < 24 ? ' compact' : ''}`}
-            style={{ top: y(sug.slot.start), height: Math.max(13, sugH), ...(sugBeside ? columnStyle(1, 2, '4px') : {}) }}
+            className={`cev sugblock ${blockClass(LOOK[sug.kind], 'suggested', { short: sugH < 24 * text })}${sugH < 24 * text ? ' compact' : ''}`}
+            style={{ top: y(sug.slot.start), height: Math.max(13 * text, sugH), ...(sugBeside ? columnStyle(1, 2, '4px') : {}) }}
             role="img"
             aria-label={`${sug.title}, suggested, ${slotRange(sug.slot)}`}
           >

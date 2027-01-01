@@ -1,27 +1,52 @@
-// First run: sign in, connect Google Calendar, unavailable hours, then a first goal or capture. Finishing sets
-// setup_done_at, which syncs, so a second device that signs in here skips the rest.
+// First run: sign in, then the calendar and the hours nothing is planned in, so Does it fit? is right from the first task,
+// then what's on your mind, which opens week planning with those items. Finishing sets setup_done_at, which syncs, so a
+// second device that signs in here skips the rest.
 //
 // Its first page is also what a browser shows once signed out, to whoever opens the app there next, until someone signs
 // in. It's where the signing out finishes, begun in Settings or in a tab closed part way.
 
 import { useEffect, useRef, useState } from 'react';
-import type { FormEvent } from 'react';
-import { captureTitle } from '../../../core/captureTitle';
+import type { RefObject } from 'react';
+import { flushSync } from 'react-dom';
 import { nowInstant } from '../../../core/dates';
 import { getMeta, META } from '../../../core/db';
 import { reached } from '../../../core/reached';
-import { CALENDAR_ID, getRecord, updateSettings } from '../../../core/records';
+import { updateSettings } from '../../../core/records';
 import { isSignedIn, syncStatus } from '../../../core/sync';
-import type { ScreenProps } from '../../app/registry';
+import { start } from '../../app/nav';
+import { browserBack } from '../../app/goBack';
+import type { Layout, ScreenProps } from '../../app/registry';
 import { useApp, useMutation, useQuery, useStickyState } from '../../app/store';
 import { Pill } from '../../components/Pill';
 import { useToast } from '../../components/Toast';
-import { UnavailableList } from '../settings/Availability';
 import { EraseButton, notSynced } from '../settings/SignOut';
-import { useCalendarCall } from '../settings/useCalendarCall';
 import { Button } from '../../components/ds/Button';
+import { Tour } from '../../tour/load';
+import { setupFinished } from '../../tour/progress';
+import { SetupAgain } from './Again';
+import { CalendarHours } from './CalendarHours';
+import { Mind, useMind } from './Mind';
+import type { Then } from './Mind';
+import { AT, saveThoughts } from './thoughts';
+import type { Thought } from './thoughts';
+import './setup.css';
 
-type Step = 'welcome' | 'calendar' | 'hours' | 'start';
+type Step = 'welcome' | 'hours' | 'mind';
+const STEPS: readonly Step[] = ['welcome', 'hours', 'mind'];
+
+/** On the web, the browser's Back goes back a page of setup, as its own Back does, rather than leaving the app. */
+function useBrowserBack(page: RefObject<HTMLElement | null>, depth: number, back: () => void) {
+  const { platform } = useApp();
+  const latest = useRef({ depth, back });
+  latest.current = { depth, back };
+  const history = useRef<ReturnType<typeof browserBack> | null>(null);
+  useEffect(() => {
+    if (platform.kind !== 'web') return;
+    const kept = (history.current = browserBack({ depth: () => latest.current.depth, page: () => page.current, back: () => flushSync(() => latest.current.back()) }));
+    return () => kept.stop();
+  }, [platform, page]);
+  useEffect(() => history.current?.sync(), [depth]);
+}
 
 /**
  * Finishes signing out of a browser, and again once what was left has synced, but never during a sign-in, which it would
@@ -51,20 +76,22 @@ function useSigningOut(state: 'pressed' | 'done' | null, left: number, signingIn
 }
 
 export default function Screen(props: ScreenProps) {
+  return props.params.again ? <SetupAgain layout={props.layout} close={props.close} /> : <FirstRun layout={props.layout} />;
+}
+
+function FirstRun(props: { layout: Layout }) {
   const { layout } = props;
   const { clock, sync, platform } = useApp();
   // The web app keeps its data in one browser, so it signs in first. Dev builds keep Skip: the browser tests stand in for
   // the apps there.
   const canSkip = platform.kind !== 'web' || import.meta.env.DEV;
   // Kept on this device, since signing in and connecting leave for the browser and the OS may close the app meanwhile.
-  const [saved, setStep] = useStickyState<Step>('setup.at', 'welcome');
-  const { busy, call } = useCalendarCall();
+  const [saved, setStep] = useStickyState<Step>(AT, 'welcome');
   const { data } = useQuery(
     async (sql) => {
       const out = (await sync?.signingOut.state(sql)) ?? null;
       return {
         status: await syncStatus(sql),
-        calendar: await getRecord(sql, 'calendar', CALENDAR_ID),
         signingIn: !!(await getMeta(sql, META.signingIn)),
         out,
         left: sync && out ? (await sync.signingOut.unsynced()).length : 0,
@@ -76,12 +103,12 @@ export default function Screen(props: ScreenProps) {
   const out = data?.out ?? null;
   const signingOut = useSigningOut(out, data?.left ?? 0, !!data?.signingIn);
   const signedIn = !!data && !out && isSignedIn(data.status);
-  // Connecting needs a sign-in. Once it's connected, here or on another device, the step goes.
-  const steps: Step[] = ['welcome', ...(sync && signedIn && !data?.calendar?.connected ? (['calendar'] as const) : []), 'hours', 'start'];
-  // A step that went gives way to the one after it.
-  const step = out ? 'welcome' : !data || steps.includes(saved) ? saved : 'hours';
-  const index = steps.indexOf(step);
-  const [title, setTitle] = useState('');
+  // One kept from before the steps were these gives way to the hours.
+  const step = out ? 'welcome' : STEPS.includes(saved) ? saved : 'hours';
+  const index = STEPS.indexOf(step);
+  const page = useRef<HTMLDivElement>(null);
+  useBrowserBack(page, index, () => setStep(STEPS[index - 1]!));
+  const thoughts = useMind();
   const heading = useRef<HTMLHeadingElement>(null);
   const moved = useRef(false);
   // Focus follows the step, so keyboards and screen readers land on the new one. The last step focuses its field.
@@ -94,27 +121,30 @@ export default function Screen(props: ScreenProps) {
   useEffect(() => {
     if (signedOut) heading.current?.focus();
   }, [signedOut]);
-  const finish = useMutation(async (w, kind: 'goal' | 'capture' | null) => {
-    const text = title.trim();
-    const captured = captureTitle(title);
-    if (kind === 'goal' && text) await w.create('objective', { title: text, state: 'active' });
-    if (kind === 'capture' && captured) await w.create('task', { kind: 'inbox', title: captured });
+  const finish = useMutation(async (w, all: readonly Thought[]) => {
+    await saveThoughts(w, all);
     await updateSettings(w, { setup_done_at: nowInstant(clock) });
     return true;
   });
-  const done = (kind: 'goal' | 'capture' | null) => {
-    setStep('welcome');
-    void finish.run(kind).then((saved) => saved && reached('app.setup.finished'));
+  // The app after this one opens where this says, once.
+  useEffect(() => void (start.flow = start.route = undefined), []);
+  const saving = useRef(false);
+  const done = async (then: Then) => {
+    if (saving.current) return;
+    saving.current = true;
+    const all = thoughts.take();
+    start.flow = then === 'planning' ? { area: 'planning', params: {} } : undefined;
+    start.route = then === 'goals' ? { area: 'plan', params: {} } : undefined;
+    setupFinished(true);
+    const saved = await finish.run(all);
+    saving.current = false;
+    if (saved) return reached('app.setup.finished');
+    setupFinished(false);
   };
   if (!data) return null;
   const btn = { className: layout === 'phone' ? 'grow' : undefined };
-  const back = (
-    <Button {...btn} type="button" onClick={() => setStep(steps[index - 1]!)}>
-      Back
-    </Button>
-  );
-  const next = (primary: boolean, label = 'Next') => (
-    <Button {...btn} variant={primary ? 'primary' : 'secondary'} type="button" onClick={() => setStep(steps[index + 1]!)}>
+  const go = (label: string, primary = true) => (
+    <Button {...btn} variant={primary ? 'primary' : 'secondary'} type="button" onClick={() => setStep('hours')}>
       {label}
     </Button>
   );
@@ -131,104 +161,47 @@ export default function Screen(props: ScreenProps) {
     );
   }
   return (
-    <div className={`${layout === 'phone' ? 'stack setup' : 'wrap stack setup'}${step === 'welcome' ? ' welcome' : ''}`}>
-      {!out && <p className="small quiet">{`Step ${index + 1} of ${steps.length}`}</p>}
-      {step === 'welcome' && (
-        <>
-          <h1 ref={heading} tabIndex={-1}>
-            {out ? 'Signed out' : 'Welcome'}
-          </h1>
-          {data.status.lastError === 'account_deleted' && (
-            <p className="small" role="status">
-              Your account and its data were deleted, from Multiscale and from this device.
-            </p>
-          )}
-          {!out && <p>Sign in to sync your plans between your devices.</p>}
-          {out && data.left > 0 && <p>{`${notSynced(data.left)}.`}</p>}
-          {signedIn && (
-            <div>
-              <Pill tone="green">Signed in</Pill>
-            </div>
-          )}
-          <div className="row">
-            {sync && !signedIn ? (
-              <>
-                {/* Signed out, it asks for the password, though the sign-in service may still know this browser. */}
-                <Button {...btn} variant="primary" type="button" onClick={() => void sync.signIn({ again: !!out })}>
-                  Sign in
-                </Button>
-                {!out && canSkip && next(false, 'Skip')}
-                {out === 'pressed' && <EraseButton onErase={signingOut.finish} />}
-              </>
-            ) : (
-              next(true)
+    <>
+      <div ref={page} className={`${layout === 'phone' ? 'stack setup' : 'wrap stack setup'}${step === 'welcome' ? ' welcome' : step === 'mind' ? ' mindstep' : ''}`}>
+        {!out && <p className="small quiet">{`Step ${index + 1} of ${STEPS.length}`}</p>}
+        {step === 'welcome' && (
+          <>
+            <img className="setupicon" src="/apple-touch-icon.png" alt="" />
+            <h1 ref={heading} tabIndex={-1}>
+              {out ? 'Signed out' : 'Welcome'}
+            </h1>
+            {data.status.lastError === 'account_deleted' && (
+              <p className="small" role="status">
+                Your account and its data were deleted, from Multiscale and from this device.
+              </p>
             )}
-          </div>
-        </>
-      )}
-      {step === 'calendar' && sync && (
-        <>
-          <h1 ref={heading} tabIndex={-1}>
-            Google Calendar
-          </h1>
-          <p>Connect it to plan around your events and see your blocks in Google.</p>
-          <div className="row">
-            {back}
-            <Button {...btn} variant="primary" type="button" disabled={busy} onClick={() => void call(sync.connectCalendar)}>
-              Connect
-            </Button>
-            {next(false, 'Skip')}
-          </div>
-        </>
-      )}
-      {step === 'hours' && (
-        <>
-          <h1 ref={heading} tabIndex={-1}>
-            Unavailable hours
-          </h1>
-          <p className="quiet">Planning keeps these times free.</p>
-          <div className="card stack8">
-            <UnavailableList layout={layout} />
-          </div>
-          <div className="row">
-            {back}
-            {next(true)}
-          </div>
-        </>
-      )}
-      {step === 'start' && (
-        <form
-          className="stack"
-          onSubmit={(event: FormEvent) => {
-            event.preventDefault();
-            if (title.trim()) done('goal');
-          }}
-        >
-          <h1>Start with one thing</h1>
-          <p className="quiet">A goal you're working toward, or anything on your mind.</p>
-          <input
-            className="field"
-            aria-label="A goal or a thought"
-            value={title}
-            onChange={(event) => setTitle(event.target.value)}
-            autoFocus
-          />
-          <div className="row">
-            <Button {...btn} variant="primary" type="submit" disabled={!title.trim()}>
-              Add goal
-            </Button>
-            <Button {...btn} type="button" disabled={!title.trim()} onClick={() => done('capture')}>
-              Capture
-            </Button>
-          </div>
-          <div className="row">
-            {back}
-            <Button {...btn} type="button" onClick={() => done(null)}>
-              Skip
-            </Button>
-          </div>
-        </form>
-      )}
-    </div>
+            {!out && <p>Sign in to sync your plans between your devices.</p>}
+            {out && data.left > 0 && <p>{`${notSynced(data.left)}.`}</p>}
+            {signedIn && (
+              <div>
+                <Pill tone="green">Signed in</Pill>
+              </div>
+            )}
+            <div className="row">
+              {sync && !signedIn ? (
+                <>
+                  {/* Signed out, it asks for the password, though the sign-in service may still know this browser. */}
+                  <Button {...btn} variant="primary" type="button" onClick={() => void sync.signIn({ again: !!out })}>
+                    Sign in
+                  </Button>
+                  {!out && canSkip && go('Skip', false)}
+                  {out === 'pressed' && <EraseButton onErase={signingOut.finish} />}
+                </>
+              ) : (
+                go('Next')
+              )}
+            </div>
+          </>
+        )}
+        {step === 'hours' && <CalendarHours layout={layout} heading={heading} onBack={() => setStep('welcome')} onDone={() => setStep('mind')} />}
+          {step === 'mind' && <Mind {...thoughts} layout={layout} ready={!!thoughts.items.length || !!thoughts.title.trim()} onBack={() => setStep('hours')} onDone={(then) => void done(then)} />}
+      </div>
+      <Tour setup />
+    </>
   );
 }

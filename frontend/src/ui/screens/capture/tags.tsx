@@ -23,6 +23,7 @@ import { TagFills } from '../../components/ds/TagFills';
 import { filterShown, useTagFilter } from '../../components/ds/TagFilter';
 import { TagPill, TagPills } from '../../components/ds/TagPill';
 import { TagSheet } from '../../components/ds/TagSheet';
+import { useOver } from '../../components/useDialogFocus';
 import { count, optionId, SearchList } from '../../components/SearchList';
 import type { Choice } from '../../components/SearchList';
 import './tags.css';
@@ -52,11 +53,13 @@ export function useTitleTags(o: {
   remove?(tag: string): void;
   /** Whether a tag picked besides was refused, for being past the most. */
   full?: boolean;
+  /** Words picked as New tag before, as Undo gives them back. */
+  picked?: readonly string[] | undefined;
 }) {
   const { text, other = [] } = o;
   const list = useTagList();
   // Words picked as New tag, which are tags from then on.
-  const [picked, setPicked] = useState<string[]>([]);
+  const [picked, setPicked] = useState<readonly string[]>(o.picked ?? []);
   const [caret, setCaret] = useState<number | null>(null);
   const [composing, setComposing] = useState(false);
   // The lit row, for the line and word it was lit in, so each change to the word starts with none lit; and the list Esc
@@ -134,6 +137,7 @@ export function useTitleTags(o: {
     event.stopPropagation();
     setShut(key);
   };
+  useOver(input, () => setShut(key), open);
 
   // What a screen reader hears in the field's live text once typing pauses: how many tags match while the list is open,
   // and, once, each word as it becomes a tag, until the next key.
@@ -185,6 +189,7 @@ export function useTitleTags(o: {
     fields: tags.length ? { tags } : {},
     /** Every tag on this device, once read, and what reads it. */
     known: list.known,
+    picked,
     load: list.load,
     colour,
     line: { fills: (tag) => (typed.tags.includes(tag) ? colour(tag) : null), input, onCaret: setCaret, onComposing: setComposing, onKeyDownCapture, describedBy: shown ? ids.saves : undefined } satisfies LineTags,
@@ -226,18 +231,24 @@ export function useTitleEdit(was: string, other: readonly string[] | null) {
   };
 }
 
-export function useCaptureTags(o: { text: string; type(text: string): void; phone: boolean; untagged: boolean }) {
+/** The tags that aren't all in the text: those picked besides it, and the words picked as New tag. */
+export interface ExtraTags {
+  extra: readonly string[];
+  picked: readonly string[];
+}
+
+export function useCaptureTags(o: { text: string; type(text: string): void; phone: boolean; untagged: boolean; was?: ExtraTags | undefined }) {
   const { phone } = o;
   const { filter } = useTagFilter();
   // The tags that aren't in the text, as Capture opened with the filter's and as picked since.
-  const [extra, setExtra] = useState<string[]>(() => (!o.untagged && filter && filterShown() ? filter.tags : []));
+  const [extra, setExtra] = useState<string[]>(() => (o.was ? [...o.was.extra] : !o.untagged && filter && filterShown() ? filter.tags : []));
   const [sheet, setSheet] = useState(false);
   const [full, setFull] = useState(false);
   const remove = (tag: string) => {
     setExtra((all) => all.filter((t) => t !== tag));
     setFull(false);
   };
-  const typed = useTitleTags({ text: o.text, type: o.type, other: extra, remove, full });
+  const typed = useTitleTags({ text: o.text, type: o.type, other: extra, remove, full, picked: o.was?.picked });
   const { tags, known, load, colour } = typed;
 
   // On phone the tag list is read once Capture has drawn, for + Tag, so it never holds up Capture's opening.
@@ -266,6 +277,8 @@ export function useCaptureTags(o: { text: string; type(text: string): void; phon
 
   return {
     ...typed,
+    /** For Undo to give back. */
+    extra: { extra, picked: typed.picked } satisfies ExtraTags,
     /** On phone, beside Add details once someone has a tag: + Tag, which opens the Tags sheet. */
     plusTag: phone && known.length > 0 && (
       <>

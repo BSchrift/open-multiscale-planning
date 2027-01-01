@@ -6,6 +6,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { addDays, diffDays, formatDate, formatTime, instantMs, localDate, weekStart } from '../../../core/dates';
+import type { DoneDay } from '../../../core/done';
 import type { Slot } from '../../../core/slots';
 import { dayName } from '../../components/weekgrid';
 import type { KeptTime } from '../../components/week/DayPager';
@@ -15,7 +16,7 @@ import type { LocalDate } from '../../../core/types';
 import { useDrawn, useDrawnMark } from '../../app/drawn';
 import { useNav } from '../../app/nav';
 import type { ScreenProps } from '../../app/registry';
-import { useApp, useQuery, useToday } from '../../app/store';
+import { useApp, useQuery, useStickyState, useToday } from '../../app/store';
 import { blockAhead, bothPlanningTitle, cardWeek, isWeek, stretchPlanningTitle, weekGate, weekPlanningTitle } from '../../../core/planning';
 import { loadDoneWeek } from '../done/data';
 import { loadPlanCard } from '../today/data';
@@ -63,10 +64,10 @@ export interface WeekProps {
   donePlacing(): void;
   /** Back to where Week was opened from: the planning flow, for planning taken from it. */
   close(): void;
-  /** How many things were finished each day up to today, whose headings open Done on that day. */
-  finished: Readonly<Record<LocalDate, number>>;
-  /** Whether `finished` has been read yet: until then, what shows it keeps its place. */
-  finishedRead: boolean;
+  /** What each day up to today came to, whose headings open Done on that day. */
+  doneTotals: Readonly<Record<LocalDate, DoneDay['total']>>;
+  /** Whether `doneTotals` has been read yet: until then, what shows it keeps its place. */
+  doneRead: boolean;
   openDone(date: LocalDate): void;
 }
 
@@ -94,8 +95,9 @@ export default function WeekScreen(props: ScreenProps) {
   // above the list, and coming later it would move the list from under the mouse.
   const cardInput = useQuery((sql, c) => loadPlanCard(sql, c), []).data;
   const shared = useWeekScreen(props, 'week', undefined, !!cardInput);
-  // The desktop grid's zoom, here rather than in the grid, so it carries from week to week. Phone pinches its day instead.
-  const [zoom, setZoom] = useState(ZOOM[0]!);
+  // The desktop grid's zoom, here rather than in the grid, so it carries from week to week, and kept on this
+  // device. Phone pinches its day instead.
+  const [zoom, setZoom] = useStickyState('week.desktopZoom', ZOOM[0]!);
   if (!shared || !cardInput) return null;
   // Keyed by week, so what's open on one week doesn't carry to the next. On phone, Week is Today's (areaOn), so this is
   // never reached there.
@@ -129,7 +131,7 @@ export function useWeekScreen(props: ScreenProps, tab: 'week' | 'today', start?:
   const [carry, setCarry] = useState<Slot | undefined>(plan?.at);
   const [openDay, setOpenDay] = useState<OpenDay | null>(() => (start && !plan ? { date: start, time: null } : null));
   const data = useQuery((sql, c) => loadWeek(sql, c, week), [week]).data;
-  const finished = useQuery((sql, c) => loadDoneWeek(sql, c, week), [week]).data;
+  const doneTotals = useQuery((sql, c) => loadDoneWeek(sql, c, week), [week]).data;
   const model = useMemo(() => data && weekModel(data, clock), [data, clock]);
 
   // Tapping Week again comes back to this week.
@@ -189,8 +191,8 @@ export function useWeekScreen(props: ScreenProps, tab: 'week' | 'today', start?:
       props.close();
       if (plan?.flow) nav.openFlow('planning', { week: plan.flow });
     },
-    finished: finished ?? {},
-    finishedRead: finished !== undefined,
+    doneTotals: doneTotals ?? {},
+    doneRead: doneTotals !== undefined,
     openDone: (date) => nav.go('done', { day: date }),
   };
 }

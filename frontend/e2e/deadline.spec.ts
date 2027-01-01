@@ -4,7 +4,7 @@
 
 import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
-import { openSeeded, pane, readRecord, textSize } from './seed';
+import { dayBox, openSeeded, pane, readRecord, textSize } from './seed';
 import type { Seed } from './seed';
 import { waitingSheet } from './today';
 
@@ -36,8 +36,9 @@ test('Capture takes a day, a start and a deadline together, and places the block
   await sheet.getByLabel('Starts at', { exact: true }).fill('10:00');
   await sheet.getByRole('button', { name: 'Add deadline', exact: true }).click();
   const deadline = sheet.getByLabel('Deadline', { exact: true });
-  await expect(deadline).toBeFocused();
+  await expect(phone ? deadline : dayBox(sheet, 'Deadline')).toBeFocused();
   await deadline.fill('2026-11-13');
+  await expect(dayBox(sheet, 'Deadline')).toHaveText('Fri Nov 13');
   await expect(sheet.getByText('Wed Nov 4, 10am to 10:30am, due Fri Nov 13', { exact: true })).toBeVisible();
   if (phone) {
     await textSize(page, 53);
@@ -45,7 +46,7 @@ test('Capture takes a day, a start and a deadline together, and places the block
     expect(await sheet.evaluate((e) => [e, ...e.querySelectorAll('*')].every((x) => getComputedStyle(x).overflowX !== 'auto' || x.scrollWidth <= x.clientWidth + 1)), 'Capture scrolls sideways').toBe(true);
     await textSize(page, 17);
   }
-  await sheet.getByRole('button', { name: 'Save', exact: true }).click();
+  await sheet.getByRole('button', { name: 'Save to Inbox', exact: true }).click();
   await expect(page.locator('.toast')).toContainText('Saved to Inbox, Wed Nov 4, 10am to 10:30am, due Fri Nov 13');
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /^Inbox/ }).click();
   await pane(page, 'Inbox').getByRole('button', { name: 'Renew the passport', exact: true }).click();

@@ -3,8 +3,8 @@
 // planning's, with the block's section at its top. A planned week's plan changes in planning, opened on Schedule. One
 // thing at a time waits on the grid to drag, resize or move with the keys, with Place here or Move here above it: a
 // task from Find a time, a card's Choose a time, a block's Move… Choose a time, or planning from Choose another time,
-// which the week arrows carry to another week. Zoom out and Zoom in above the grid step its hours as Today's calendar
-// does.
+// which the week arrows carry to another week. Zoom out and Zoom in, in the corner over the hours, step them as
+// Today's calendar does.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CSSProperties, PointerEvent as ReactPointerEvent } from 'react';
@@ -493,7 +493,7 @@ export function DesktopWeek(props: WeekProps & { cardInput: PlanCardInput; zoom:
           {drafted && draft && (
             <div className="panel wkpanel" role="group" aria-label={`Placing ${drafted.title}`}>
               <Placing
-                context={cur ? cur.context : drafted.title}
+                context={cur ? `${drafted.title}, ${cur.context}` : drafted.title}
                 draft={draft}
                 work={drafted.work}
                 model={model}
@@ -580,17 +580,14 @@ export function DesktopWeek(props: WeekProps & { cardInput: PlanCardInput; zoom:
                 />
               </section>
             )}
-            {/* Above the grid's right corner, as Today's are above its calendar, so they never cover a block. */}
-            <div className="wkzoom">
-              <ZoomButtons zoom={props.zoom} onZoom={props.onZoom} />
-            </div>
             <HoldWeekGrid
               ctx={model.ctx}
               zoom={props.zoom}
+              corner={<ZoomButtons zoom={props.zoom} onZoom={props.onZoom} />}
               blocks={gridBlocks}
               tags={cal}
               info={model.info}
-              done={{ finished: props.finished, open: props.openDone }}
+              done={{ totals: props.doneTotals, open: props.openDone }}
               // Read on each of the screen's ticks, so the line moves with the time.
               now={{ date: today(clock), minutes: localMinutes(clock.now(), clock.zone()) }}
               ghosts={ghosts}
@@ -724,7 +721,7 @@ export function DesktopWeek(props: WeekProps & { cardInput: PlanCardInput; zoom:
 }
 
 /**
- * A task, planning or a block being placed: where its block sits, what's off about that spot, and Place here, or Move
+ * A task, planning or a block being placed: its name, with where a task belongs, where its block sits, what's off about that spot, and Place here, or Move
  * here for a block already on the calendar. left: a task's minutes still to place. problem: why it can't go there, in
  * place of the notes.
  */
@@ -757,7 +754,7 @@ export function Placing(props: {
         <Button variant="primary" size="compact" type="button" disabled={!!props.problem} onClick={props.onPlace}>
           {props.verb ?? 'Place here'}
         </Button>
-        <Button size="compact" type="button" onClick={props.onCancel}>
+        <Button size="compact" type="button" data-esc onClick={props.onCancel}>
           Cancel
         </Button>
       </div>

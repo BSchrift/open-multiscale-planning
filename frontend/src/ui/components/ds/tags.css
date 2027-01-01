@@ -325,6 +325,12 @@
   font-size: var(--fs-label);
 }
 
+/* With larger text or in a narrow window it asks for Filter's width, so what comes after goes under the title rather than
+   over it. */
+:is(:root[data-textsize] [data-layout='desktop'], [data-layout='desktop'][data-room='narrow']) .tagslot {
+  min-width: calc(88px * var(--text));
+}
+
 .tagslotwrap {
   position: relative;
   display: inline-flex;
@@ -408,7 +414,7 @@
   top: calc(100% + var(--space-1));
   left: 0;
   z-index: calc(var(--z-raised) + 7);
-  width: 320px;
+  width: calc(320px * var(--text));
   max-height: 560px;
   padding: var(--space-3) 0;
   overflow: hidden auto;
@@ -471,7 +477,7 @@
 /* The row the arrow keys lit: shown only once an arrow is pressed. */
 .tagrow.lit {
   background: var(--wash);
-  box-shadow: inset 4px 0 0 var(--accent);
+  box-shadow: inset 4px 0 0 var(--focus);
 }
 
 .tagrowshead {

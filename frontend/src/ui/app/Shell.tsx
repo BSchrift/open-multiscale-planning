@@ -11,6 +11,7 @@ import { useNativeAppearance } from './appearance';
 import { byHand, leaveCopy, leaveScreen, showScreen, still } from './motion';
 import { FlowFrame, NavProvider, PanePeek, PaneShown, useNav, useOverlay } from './nav';
 import type { Nav, Route } from './nav';
+import type { GoBack } from './goBack';
 import type { SwipeBack } from './swipeBack';
 import { AREAS, FLOW_TABS, tabLabel } from './registry';
 import { typing, useKeyboardInset } from './keyboard';
@@ -22,8 +23,10 @@ import { useUndoKeys } from './undoKeys';
 import { SwitchAccount } from './SwitchAccount';
 import type { AreaId, Presentation, RouteParams, TabId } from './registry';
 import { lazyScreen, preloadScreens, ScreenBoundary } from './screenLoad';
-import { useApp, useQuery } from './store';
+import { useApp, useMedia, useQuery } from './store';
+import { useTextScale } from './textSize';
 import { asksFirst } from '../components/editors/useLeave';
+import { holdStill } from '../components/holdStill';
 import { useCaptureShortcut } from './captureShortcut';
 import { useCalendarConnectToast } from '../screens/settings/useCalendarCall';
 import { DEFAULT_SHORTCUT, shortcutLabel } from '../../platform/shortcut';
@@ -32,6 +35,7 @@ import type { ReactNode } from 'react';
 import { Icon } from '../components/ds/Icon';
 import type { IconName } from '../components/ds/Icon';
 import { Button } from '../components/ds/Button';
+import { Tour } from '../tour/load';
 
 // Shown only in the Mac app, which carries its code.
 const HowToUpdate = lazy(() => import('../components/HowToUpdate').then((m) => ({ default: m.HowToUpdate })));
@@ -226,8 +230,50 @@ function useSwipeBack(): Nav['behind'] {
   return peek;
 }
 
+/** Runs this once goBack.ts has loaded, unless it's stopped first. Returns what stops it. */
+function loaded(run: (m: typeof import('./goBack')) => () => void): () => void {
+  let stop: (() => void) | null | undefined;
+  void import('./goBack').then(
+    (m) => void (stop === null || (stop = run(m))),
+    () => undefined,
+  );
+  return () => {
+    stop?.();
+    stop = null;
+  };
+}
+
+/** Esc on a computer, and the browser's own Back on the web, go back as the Back button does (goBack.ts), loaded once the app has drawn. */
+function useOtherWaysBack() {
+  const { layout, platform } = useApp();
+  const nav = useNav();
+  const latest = useRef(nav);
+  latest.current = nav;
+  const sync = useRef<(() => void) | null>(null);
+  const [on] = useState<GoBack>(() => ({
+    depth: () => latest.current.depth,
+    page: () => (latest.current.flow ? null : paneNow('shown')),
+    back: () => flushSync(() => latest.current.back()),
+  }));
+  useEffect(() => (layout === 'desktop' ? loaded((m) => m.escBack(on)) : undefined), [layout, on]);
+  // Apart from the layout, which can change while a step it took through the browser's history is still landing.
+  useEffect(() => {
+    if (platform.kind !== 'web') return;
+    return loaded((m) => {
+      const browser = m.browserBack(on);
+      sync.current = browser.sync;
+      return () => {
+        sync.current = null;
+        browser.stop();
+      };
+    });
+  }, [platform, on]);
+  useEffect(() => sync.current?.(), [nav.depth, nav.tab, nav.flow]);
+}
+
 function Panes() {
   const nav = useNav();
+  useOtherWaysBack();
   const flowFrame = useRef<HTMLDivElement>(null);
   // At the accessibility text sizes on phone, a flow's top and bottom bars would leave its step too little room, so the
   // whole flow scrolls, bars and all, as it does on desktop.
@@ -422,7 +468,8 @@ function DesktopNav() {
         Multiscale
       </button>
       <div className="stack8">
-        <Button className="capture" icon="plus" type="button" aria-keyshortcuts="Shift+Meta+Space" onClick={(e) => openCapture(nav, e)}>
+        {/* Filled, but in planning, where the step has the one filled button. */}
+        <Button className="capture" variant={nav.flow ? 'secondary' : 'primary'} icon="plus" type="button" aria-keyshortcuts="Shift+Meta+Space" onClick={(e) => openCapture(nav, e)}>
           <span>Capture</span>
           <span className="key">{shortcutLabel(shortcut?.accelerator ?? DEFAULT_SHORTCUT)}</span>
         </Button>
@@ -506,6 +553,22 @@ function Frame() {
 
   // From outside the app, as the Capture control opens it, so it never takes the tag filter's tags.
   useEffect(() => platform.hotkey?.onCapture(() => nav.openOverlay('capture', { from: 'outside' })), [platform, nav.openOverlay]);
+  useEffect(
+    () => platform.onCaptureOpen?.((words) => nav.openOverlay('capture', { from: 'outside', list: 'open', id: `window${performance.now()}`, ...(words ? { words } : {}) })),
+    [platform, nav.openOverlay],
+  );
+  // The Mac's capture shortcut opens what Capture's button does. Over a dialog it's left to the one line window, since
+  // opening Capture there would close what's being done; over Capture itself there's nothing more to open.
+  useEffect(
+    () =>
+      platform.onCaptureKey?.(() => {
+        if (document.querySelector('[role="dialog"][aria-modal="true"], dialog[open]')) return document.documentElement.dataset.screen === 'capture';
+        perf.start('capture.open');
+        nav.openOverlay('capture');
+        return true;
+      }),
+    [platform, nav.openOverlay],
+  );
   useEffect(() => platform.onFind?.(() => nav.openOverlay('search')), [platform, nav.openOverlay]);
 
   // Back to the app while it's still running: the first frame after, once whatever the return set off has run.
@@ -548,12 +611,13 @@ function Frame() {
     <>
       {layout === 'desktop' && <SkipLink />}
       {layout === 'desktop' && <DesktopNav />}
-      <main id="main" className="mainarea" tabIndex={-1}>
+      <main id="main" className="mainarea" tabIndex={-1} onPointerDown={(event) => holdStill(event, event.currentTarget.querySelectorAll('.pane:is([data-enter], [data-leave])'))}>
         <Panes />
       </main>
       {layout === 'phone' && <PhoneNav />}
       <OverlayScreen />
       <OutOfSight />
+      <Tour />
       {(platform.widgets || platform.onAppLink) && (
         <Suspense fallback={null}>
           <WidgetSync />
@@ -599,10 +663,17 @@ function CalendarConnected() {
   return null;
 }
 
-/** What everything is drawn in, which says when the text is at an accessibility size for the styles that change then (shell.css). */
+/**
+ * What everything is drawn in, which says when the text is at an accessibility size for the styles that change then
+ * (shell.css), and how much room a computer's window has: from 1200px it's wide, and up to 880px narrow, or as many times
+ * those as its text is larger.
+ */
 function Layout(props: { layout: string; children: ReactNode }) {
+  const scale = useTextScale();
+  const wide = useMedia(`(min-width: ${1200 * scale}px)`);
+  const narrow = useMedia(`(max-width: ${880 * scale}px)`);
   return (
-    <div data-layout={props.layout} data-text={useLargeText() ? 'large' : undefined}>
+    <div data-layout={props.layout} data-text={useLargeText() ? 'large' : undefined} data-room={wide ? 'wide' : narrow ? 'narrow' : undefined}>
       {props.children}
     </div>
   );

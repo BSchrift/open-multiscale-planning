@@ -261,7 +261,7 @@
 }
 
 [data-layout='desktop'] .pkmsnew .field {
-  width: 220px;
+  width: calc(220px * var(--text));
 }
 
 [data-layout='phone'] .pkmsnew .field {
@@ -370,7 +370,7 @@
 
 [data-layout] .pkwrap {
   position: relative;
-  flex: 1 1 340px;
+  flex: 1 1 calc(340px * var(--text));
   min-width: 0;
 }
 
@@ -664,7 +664,7 @@
 
 [data-layout] .pxbacklogrows {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(calc(220px * var(--text)), 1fr));
   gap: var(--space-2);
 }
 
@@ -855,7 +855,7 @@
 /* All keys: the four groups side by side on desktop, a key and what it does per line. */
 [data-layout] .pxkeygroups {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(calc(240px * var(--text)), 1fr));
   gap: var(--space-4) var(--space-8);
 }
 
@@ -882,7 +882,7 @@
 }
 
 [data-layout='desktop'] .pxallkeys {
-  width: min(720px, 100%);
+  width: min(calc(720px * var(--text)), 100%);
 }
 
 /* Phone: the progress row, then the card, which scrolls on its own, then the thumb bar pinned at the foot. */
@@ -1069,4 +1069,27 @@
 /* At the accessibility sizes Filter's icon would take it off Exit's line, pushing the card down. */
 [data-layout='phone'] .pxflow.big .tagfilterbtn:not(.pills) > .ico:first-child {
   display: none;
+}
+
+/* A menu's rows with the tour's words on them: by the name, or under it where there isn't the width. */
+.pktold {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-3);
+  min-width: 0;
+}
+
+[data-layout] .pktold .pklabel {
+  color: var(--ink-2);
+}
+
+[data-layout='phone'] .pkopt.told {
+  padding-right: var(--space-6);
+}
+
+/* The rows scroll over the card, where it's at the foot of the screen. */
+[data-layout='phone'] .sheet.pksheet .pkopts.pkopts {
+  margin-bottom: var(--tour-room, 0px);
 }

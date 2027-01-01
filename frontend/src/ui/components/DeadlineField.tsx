@@ -5,6 +5,7 @@ import { useId } from 'react';
 import type { Ref } from 'react';
 import { isDay } from '../../core/dates';
 import type { LocalDate } from '../../core/types';
+import { DayField } from './DayField';
 import { Button } from './ds/Button';
 import { LateStatus, plannedLateText } from './LateWarning';
 
@@ -15,31 +16,45 @@ export function DeadlineField(props: {
   planned: LocalDate | '';
   onChange(value: string): void;
   onClear(): void;
-  inputRef?: Ref<HTMLInputElement>;
+  inputRef?: Ref<HTMLElement>;
   autoFocus?: boolean;
   /** Its Clear button beside Capture's smaller fields. */
   compact?: boolean;
+  /** Today, for Capture's, which shows the day in words and only picks it from a calendar. */
+  today?: LocalDate;
+  /** With today, on desktop: once a day is picked (DayField). */
+  onPick?(said: string): void;
 }) {
   const id = useId();
   const late = isDay(props.value) && props.planned > props.value;
+  const described = late ? `${id}-late` : undefined;
+  const clear = <Button variant="icon" {...(props.compact ? { size: 'compact' as const } : {})} icon="close" label="Clear deadline" type="button" onClick={props.onClear} />;
   return (
     <div className="stack8 whenfield whendue">
-      <label className="small quiet" htmlFor={id}>
-        Deadline
-      </label>
-      <div className="whenline">
-        <input
-          id={id}
-          ref={props.inputRef}
-          className="field"
-          type="date"
-          value={props.value}
-          autoFocus={props.autoFocus}
-          {...(late ? { 'aria-describedby': `${id}-late` } : {})}
-          onChange={(e) => props.onChange(e.target.value)}
-        />
-        <Button variant="icon" {...(props.compact ? { size: 'compact' as const } : {})} icon="close" label="Clear deadline" type="button" onClick={props.onClear} />
-      </div>
+      {props.today ? (
+        <DayField label="Deadline" value={props.value} today={props.today} fieldRef={props.inputRef} describedBy={described} onChange={props.onChange} onPick={props.onPick}>
+          {clear}
+        </DayField>
+      ) : (
+        <>
+          <label className="small quiet" htmlFor={id}>
+            Deadline
+          </label>
+          <div className="whenline">
+            <input
+              id={id}
+              ref={props.inputRef as Ref<HTMLInputElement>}
+              className="field"
+              type="date"
+              value={props.value}
+              autoFocus={props.autoFocus}
+              aria-describedby={described}
+              onChange={(e) => props.onChange(e.target.value)}
+            />
+            {clear}
+          </div>
+        </>
+      )}
       <LateStatus id={`${id}-late`} text={late ? plannedLateText(props.value as LocalDate) : null} />
     </div>
   );

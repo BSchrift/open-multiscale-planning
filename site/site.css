@@ -1,12 +1,13 @@
+/* The app's own colours, Brown in frontend/src/ui/styles/tokens.css: --ink, --ink-3, --accent-text and --ground. */
 :root {
   color-scheme: light dark;
-  --ink: #1e2126;
-  --muted: #5b6470;
-  --link: #1f5f8b;
-  --bg: #f7f9fb;
+  --ink: #262220;
+  --muted: #665c50;
+  --link: #954d18;
+  --bg: #efece8;
 }
 @media (prefers-color-scheme: dark) {
-  :root { --ink: #eef2f5; --muted: #a9b4bf; --link: #bfe0f5; --bg: #121518; }
+  :root { --ink: #f1e9dc; --muted: #b7ac9f; --link: #efa46c; --bg: #16130f; }
 }
 body {
   margin: 0;

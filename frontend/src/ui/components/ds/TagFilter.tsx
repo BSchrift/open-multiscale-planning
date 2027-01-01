@@ -14,6 +14,7 @@ import type { LocalDate } from '../../../core/types';
 import { useOptionalNav } from '../../app/nav';
 import { PaneShown, useApp, useQuery, useStickyState, useToday } from '../../app/store';
 import { Sheet } from '../Sheet';
+import { useKeepIn } from '../keepIn';
 import { useDialogFocus } from '../useDialogFocus';
 import { Button } from './Button';
 import { Segmented } from './Controls';
@@ -292,6 +293,7 @@ function Picker(props: {
 /** The picker on desktop, hung under the button. A press outside it, the button aside, closes it. */
 function Popover(props: { label: string; wrap: RefObject<HTMLDivElement | null>; onClose(): void; children: ReactNode }) {
   const ref = useDialogFocus<HTMLDivElement>(props.onClose);
+  useKeepIn(ref);
   const { wrap, onClose } = props;
   useEffect(() => {
     const onPointerDown = (event: PointerEvent) => {

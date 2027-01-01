@@ -107,7 +107,8 @@ p {
 }
 
 [data-layout='desktop'] .side {
-  flex: 0 0 216px;
+  /* Wider with the text, up to a share of the window, since the page needs the room more. */
+  flex: 0 0 min(calc(216px * var(--text)), max(216px, 24vw));
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
@@ -731,7 +732,7 @@ p {
   flex-direction: column;
   align-items: center;
   gap: var(--space-2);
-  min-width: 240px;
+  min-width: calc(240px * var(--text));
   padding: calc(var(--space-6) + var(--space-1)) calc(var(--space-8) + var(--space-2)) calc(var(--space-6) + var(--space-1));
   border: 1px solid var(--hairline);
   border-radius: var(--radius-sheet);
@@ -885,7 +886,7 @@ p {
   font-weight: var(--fw-strong);
 }
 
-/* The ring sits on the toast, where the usual blue is too faint. */
+/* The ring sits on the toast, where the usual one is too faint. */
 .toastact:focus-visible,
 .pktoast button:focus-visible {
   outline-color: var(--ink-action);
@@ -908,7 +909,7 @@ p {
   position: fixed;
   z-index: calc(var(--z-raised) + 6);
   box-sizing: border-box;
-  width: 360px;
+  width: calc(360px * var(--text));
   max-width: calc(100vw - 2 * var(--space-4));
   border: var(--border-hairline) solid var(--line);
   border-radius: var(--radius-card);
@@ -966,7 +967,7 @@ p {
   top: 0;
   left: 0;
   z-index: var(--z-dialog);
-  width: 320px;
+  width: calc(320px * var(--text));
   background: var(--raised);
   box-shadow: var(--shadow-2);
 }
@@ -1013,8 +1014,8 @@ input[type='range']:not(.hourtrack input)::-webkit-slider-thumb {
   width: 24px;
   height: 24px;
   border-radius: var(--radius-circle);
-  background: radial-gradient(circle, var(--card) 0 9px, var(--accent) 9.5px);
-  border-image: linear-gradient(90deg, var(--accent) 50%, var(--line) 0) 0 1 / 9px 100vw / 0 100vw;
+  background: radial-gradient(circle, var(--card) 0 9px, var(--accent-mark) 9.5px);
+  border-image: linear-gradient(90deg, var(--accent-mark) 50%, var(--line) 0) 0 1 / 9px 100vw / 0 100vw;
   -webkit-appearance: none;
   appearance: none;
 }
@@ -1023,12 +1024,12 @@ input[type='range']:not(.hourtrack input)::-moz-range-thumb {
   height: 24px;
   border: none;
   border-radius: var(--radius-circle);
-  background: radial-gradient(circle, var(--card) 0 9px, var(--accent) 9.5px);
+  background: radial-gradient(circle, var(--card) 0 9px, var(--accent-mark) 9.5px);
 }
 input[type='range']:not(.hourtrack input)::-moz-range-progress {
   height: 6px;
   border-radius: var(--radius-block);
-  background: var(--accent);
+  background: var(--accent-mark);
 }
 input[type='range']:not(.hourtrack input)::-moz-range-track {
   height: 6px;
@@ -1209,39 +1210,53 @@ input[type='range']:not(.hourtrack input)::-moz-range-track {
    the longest words. So the second of two on a line goes under the first, at the line's end, once the first's longest
    word and the second don't fit it; a button is never wider than its line, its words wrapping inside it; and a word wider
    than its line breaks rather than running off it. */
-[data-text='large'] {
+[data-text='large']:where([data-layout='phone']) {
   overflow-wrap: break-word;
 }
 
+/* A computer's words are never as large as a phone's largest, so its titles, buttons and rows wrap as they always do. */
+
 /* A page's title grows until "Analytics", or "Wednes-" of a day's name, takes the screen's width: WebKit puts a hyphen
    where the word has one, past the screen's edge or not. Longer words break with one too. */
-[data-text='large'] h1 {
+[data-text='large']:where([data-layout='phone']) h1 {
   font-size: clamp(var(--fs-heading), 20vw, var(--fs-title));
   overflow-wrap: anywhere;
   hyphens: auto;
 }
 
-[data-text='large'] .between:not(:has(> :nth-child(3))) {
+/* A heading in a sheet is drawn small enough for its longest word instead (wholeWords.ts), and breaks one only when that
+   would be too small to read. */
+[data-text='large']:where([data-layout='phone']) .sheet :is(h2, h3, h4) {
+  hyphens: auto;
+}
+
+[data-whole],
+[data-whole] * {
+  overflow-wrap: normal !important;
+  hyphens: none !important;
+}
+
+[data-text='large']:where([data-layout='phone']) .between:not(:has(> :nth-child(3))) {
   flex-wrap: wrap;
 }
 
-[data-text='large'] .between > :first-child:nth-last-child(2) {
+[data-text='large']:where([data-layout='phone']) .between > :first-child:nth-last-child(2) {
   flex: 1 1 min-content;
   min-width: 0;
 }
 
-[data-text='large'] .between > :nth-child(2):last-child {
+[data-text='large']:where([data-layout='phone']) .between > :nth-child(2):last-child {
   margin-inline-start: auto;
 }
 
 /* Between two arrows, a day's name breaks as a title does. */
-[data-text='large'] .between > :nth-child(2):nth-last-child(2) {
+[data-text='large']:where([data-layout='phone']) .between > :nth-child(2):nth-last-child(2) {
   min-width: 0;
   overflow-wrap: anywhere;
   hyphens: auto;
 }
 
-[data-text='large'] :is(.btn:not(.btn-icon, .tagfilterbtn), .link, .weekpill, .estbtn) {
+[data-text='large']:where([data-layout='phone']) :is(.btn:not(.btn-icon, .tagfilterbtn), .link, .weekpill, .estbtn) {
   max-width: 100%;
   overflow-wrap: anywhere;
   white-space: normal;
@@ -1271,7 +1286,7 @@ input[type='range']:not(.hourtrack input)::-moz-range-track {
 }
 
 /* A menu is as wide as the screen leaves it. */
-[data-text='large'] .imenu {
+[data-text='large']:where([data-layout='phone']) .imenu {
   width: calc(100vw - 2 * var(--space-4));
   overflow-wrap: anywhere;
 }

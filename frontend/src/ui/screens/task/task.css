@@ -157,6 +157,7 @@
 [data-layout] .taskpopdelete {
   margin-right: auto;
   color: var(--danger);
+  text-decoration-color: currentColor;
 }
 
 /* Delete's question, in place of the bar's buttons. */
@@ -170,7 +171,7 @@
 }
 
 [data-layout='desktop'] .sheet.taskpop {
-  width: min(480px, calc(100vw - 48px));
+  width: min(calc(480px * var(--text)), calc(100vw - 48px));
   max-width: none;
   max-height: 70vh;
   animation: taskpop-in var(--dur-medium) var(--ease);

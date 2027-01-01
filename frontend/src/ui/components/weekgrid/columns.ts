@@ -9,11 +9,11 @@ import type { CSSProperties } from 'react';
 
 /** The narrowest column a block's name and kind stay readable in: two fit on a 320pt phone's day, not three. */
 export const MIN_COLUMN_PX = 96;
-/** The strip +N more takes beside a group on a drawn day, a tap target wide. */
+/** The strip +N more takes beside a group on a drawn day, a tap target wide, and as many times wider as its words are larger. */
 export const MORE_PX = 48;
 const GAP = 4;
 /** What the columns leave on their right for that strip. */
-export const MORE_INSET = `${MORE_PX + GAP}px`;
+export const moreInset = (text: number) => `${MORE_PX * text + GAP}px`;
 
 export interface Columned<T> {
   item: T;

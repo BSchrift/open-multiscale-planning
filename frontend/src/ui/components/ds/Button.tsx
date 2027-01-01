@@ -26,7 +26,9 @@ type Props = ComponentPropsWithRef<'button'> & {
 export function Button(props: Props) {
   const { variant = 'secondary', filled, size = 'default', icon, iconEnd, label, pills, className, children, ...rest } = props;
   const base = filled ? VARIANT[variant].replace('btn', 'btn pri') : VARIANT[variant];
-  const cls = `${base}${size === 'compact' && variant !== 'link' ? ' sm' : ''}${pills ? ' pills' : ''}${className ? ` ${className}` : ''}`;
+  // Words alone are underlined (ds.css).
+  const words = variant === 'quiet' && !icon && !iconEnd && !pills;
+  const cls = `${base}${words ? ' words' : ''}${size === 'compact' && variant !== 'link' ? ' sm' : ''}${pills ? ' pills' : ''}${className ? ` ${className}` : ''}`;
   return (
     <button aria-label={label} {...rest} className={cls}>
       {icon && <Icon name={icon} />}

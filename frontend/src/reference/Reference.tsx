@@ -18,8 +18,8 @@ import { CheckCircle, SelectRow, TaskRow } from '../ui/components/TaskRow';
 import { TimeFields } from '../ui/components/TimeFields';
 import type { TimeChoice } from '../ui/components/TimeFields';
 
-const ROLES = ['ground', 'card', 'raised', 'ink', 'ink-2', 'ink-3', 'line', 'accent', 'on-accent', 'accent-text', 'accent-tint', 'focus',
-  'project', 'project-tint', 'project-ink', 'practice', 'practice-tint', 'practice-ink', 'oneoff', 'oneoff-tint', 'oneoff-ink', 'on-kind', 'placing',
+const ROLES = ['ground', 'card', 'raised', 'ink', 'ink-2', 'ink-3', 'line', 'accent', 'on-accent', 'accent-text', 'accent-mark', 'link', 'accent-tint', 'focus',
+  'project', 'project-tint', 'project-ink', 'practice', 'practice-tint', 'practice-ink', 'oneoff', 'oneoff-tint', 'oneoff-ink', 'placing', 'on-placing',
   'danger', 'warn', 'ok', 'ink-action', 'hairline', 'wash', 'pressed', 'danger-tint', 'warn-tint', 'ok-tint', 'placing-tint'];
 const STYLES = ['display', 'title', 'heading', 'body', 'label', 'meta', 'caption'];
 const MOTION = ['dur-fast', 'dur-medium', 'dur-slow', 'ease', 'motion-distance'];

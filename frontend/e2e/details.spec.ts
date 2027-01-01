@@ -1,6 +1,6 @@
 import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
-import { expectBelongs, expectTapTarget, go, openInGoal, openSeeded, pane } from './seed';
+import { expectBelongs, expectTapTarget, go, openInGoal, openSeeded, pane, sendTo } from './seed';
 import { closeWaiting, nowCard, openBlock, phoneView, waitingSheet } from './today';
 import type { Seed } from './seed';
 
@@ -265,26 +265,21 @@ test("Capture shows Time under the name, and Add details opens under it with Sen
     await expect(time).toBeFocused();
   }
   const top = async (l: Locator) => (await l.boundingBox())!.y;
-  const order = [capture.getByRole('slider', { name: 'Time estimate' }), capture.getByLabel('Send to')];
-  await capture.getByLabel('Send to').selectOption('p1');
-  const toMilestone = capture.getByRole('button', { name: 'Add to milestone' });
-  if (phone) await expectTapTarget(toMilestone);
-  await toMilestone.click();
-  if (phone) await expectTapTarget(capture.getByRole('button', { name: 'Remove from milestone' }));
-  order.push(capture.getByRole('combobox', { name: 'Milestone' }), capture.getByRole('textbox', { name: 'Description' }));
-  await capture.getByRole('combobox', { name: 'Milestone' }).selectOption({ label: 'Drafts' });
+  const to = capture.getByRole('button', { name: /^Send to, / });
+  if (phone) await expectTapTarget(to);
+  await sendTo(page, 'Drafts, in Report');
+  await expect(to).toHaveAccessibleName('Send to, Report, Drafts');
   const tops = [];
-  for (const l of order) tops.push(await top(l));
-  if (phone) expect(tops).toEqual([...tops].sort((a, b) => a - b));
-  else expect(tops[0]! < tops[1]! && tops[1] === tops[2] && tops[2]! < tops[3]!).toBe(true);
+  for (const l of [capture.getByRole('slider', { name: 'Time estimate' }), to, capture.getByRole('textbox', { name: 'Description' })]) tops.push(await top(l));
+  expect(tops).toEqual([...tops].sort((a, b) => a - b));
   const description = capture.getByRole('textbox', { name: 'Description' });
   await description.fill('Use the **Q3 numbers** first.');
   if (phone) {
     // Save stays at the foot of the sheet, in reach with the details open.
-    await expect(capture.getByRole('button', { name: 'Save' })).toBeInViewport();
+    await expect(capture.getByRole('button', { name: 'Add task' })).toBeInViewport();
   }
   await page.screenshot({ path: info.outputPath(`capture-${info.project.name}.png`) });
-  if (phone) await capture.getByRole('button', { name: 'Save' }).click();
+  if (phone) await capture.getByRole('button', { name: 'Add task' }).click();
   else await description.press('ControlOrMeta+Enter');
   await expect(page.getByText('Saved to Report, Drafts')).toBeVisible();
   await openProject(page);

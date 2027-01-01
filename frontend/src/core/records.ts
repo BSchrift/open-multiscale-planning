@@ -185,6 +185,8 @@ class TxWriter implements Writer {
   readonly ids = new Set<string>();
   /** Whether it wrote a task's or note's tags, or whether one is deleted, which is all that changes tagList. */
   wroteTags = false;
+  /** Anything was written for somebody, rather than by the app on its own. */
+  byHand = false;
   /** Whether it added the first task here, which telemetry reports once it's saved (reached.ts). */
   firstTask = false;
   private hasTask = false;
@@ -252,6 +254,7 @@ class TxWriter implements Writer {
    * wins, and leaves lists alone, since trimming one is a real change.
    */
   private async commit(type: string, id: string, row: StoredRow | undefined, changes: Record<string, unknown>, automatic: boolean, clock?: string) {
+    if (!automatic) this.byHand = true;
     const data = row ? parse(row.data) : Object.create(null);
     const clocks = row ? parse(row.clocks) : Object.create(null);
     let ticked = clock;
@@ -355,6 +358,7 @@ class TxWriter implements Writer {
    * refreshed as set would.
    */
   async setMany(writes: readonly ManyWrite[], automatic = false): Promise<Record<string, unknown>[]> {
+    if (!automatic && writes.length) this.byHand = true;
     const replaced: Record<string, unknown>[] = [];
     const policy = activeRetention();
     let clock: string | undefined;
@@ -477,6 +481,7 @@ const changesTags = (type: string, fields: readonly string[]) =>
 export async function transact<R>(db: Db, clock: Clock, fn: (w: Writer) => Promise<R>): Promise<R> {
   let ids: string[] = [];
   let tags = false;
+  let automatic = false;
   let firstTask = false;
   const result = await db.transaction(async (tx) => {
     const writer = new TxWriter(tx, clock);
@@ -484,10 +489,11 @@ export async function transact<R>(db: Db, clock: Clock, fn: (w: Writer) => Promi
     await writer.finish();
     ids = [...writer.ids];
     tags = writer.wroteTags;
+    automatic = !writer.byHand;
     firstTask = writer.firstTask;
     return value;
   });
-  if (ids.length) db.notifyChanged({ source: 'local', ids, tags });
+  if (ids.length) db.notifyChanged({ source: 'local', ids, tags, ...(automatic ? { automatic } : {}) });
   if (firstTask) reached('app.task.first');
   return result;
 }

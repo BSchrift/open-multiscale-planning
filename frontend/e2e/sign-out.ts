@@ -51,7 +51,7 @@ export async function openSignedIn(page: Page, api: Backend, records: readonly S
   // No planning cadence, so the app makes no planning task of its own, which would be one more change to sync.
   await openSeeded(page, [{ type: 'settings', id: 'settings', fields: { plan_cadence: null } }, ...records]);
   await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
-  await saved(page, 'setup_done_at');
+  await saved(page, '"setup_done_at":"');
   await signIn(page);
   const before = api.syncs;
   await page.reload();

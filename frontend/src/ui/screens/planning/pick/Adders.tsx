@@ -74,12 +74,12 @@ export function usePickAddMenu(props: PickProps, adder: AddingState, inView: str
 }
 
 /**
- * The foot of a project's tasks: its adder, or the form it opened. Without links only the form shows, for + Add to open.
+ * The foot of a project's tasks: its adder, or the form it opened.
  * A task added to a folded milestone, not in the week, closes the form and puts focus on that fold, which counts it,
  * with a toast that stays until the next action.
  */
 export function CardAdder(
-  props: PickProps & { plan: ProjectPlan; phone: boolean; adder: AddingState; links?: boolean; folded?(milestone: string | null): boolean; toFold?(milestone: string | null): void },
+  props: PickProps & { plan: ProjectPlan; phone: boolean; adder: AddingState; folded?(milestone: string | null): boolean; toFold?(milestone: string | null): void },
 ) {
   const { plan, adder: add, model } = props;
   const { project } = plan;
@@ -124,7 +124,6 @@ export function CardAdder(
       />
     );
   }
-  if (props.links === false) return null;
   return (
     <div className="pkadd">
       <button id={taskId} className="addlink" type="button" aria-label={`Add task to ${project.title}`} onClick={() => add.setAdding({ kind: 'task', project: project.id })}>
@@ -217,7 +216,7 @@ export function OneOffAdder(props: PickProps & { phone: boolean; adder: AddingSt
           onSave={(fields) => props.addOneOff(fields, week)}
           onCancel={close}
           chip={weekChip(props)}
-          extra={<WeekPills className="stacked" names={props.weekNames} value={week} onChange={setWeek} />}
+          week={<WeekPills className="stacked" names={props.weekNames} value={week} onChange={setWeek} />}
         />
       </SheetOnPhone>
     );

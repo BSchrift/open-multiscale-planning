@@ -634,8 +634,7 @@ export function ProjectPage(props: {
         <div className={`ppgoal${large ? ' big' : ''}`}>
           <span className="small quiet">{props.goal ?? 'No goal'}</span>
           {!closed && notes.length > 0 && (
-            <Button className="ppjump" variant="quiet" type="button" onClick={toNotes}>
-              <Icon name="note" size={16} />
+            <Button className="ppjump" variant="quiet" icon="note" type="button" onClick={toNotes}>
               {plural(notes.length, 'note')}
             </Button>
           )}

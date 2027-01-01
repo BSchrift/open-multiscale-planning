@@ -284,20 +284,20 @@ describe('Week on desktop', () => {
     expect(screen.getByText(/^\d+h( \d+m)? free of \d+h( \d+m)?$/)).toBeVisible();
   });
 
-  it("zooms the grid with Today's buttons a step at a time, each stopping at its end, and keeps the level across weeks and moving a block", async () => {
+  it("zooms the grid with Today's buttons a step at a time, each stopping at its end, and keeps the level across weeks, moving a block and leaving the app", async () => {
     await open({ seed: planned });
     const zoom = await screen.findByRole('group', { name: 'Calendar zoom' });
     expect(within(zoom).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Zoom out', 'Zoom in']);
-    // Above the grid, in its card, and never over a day.
-    expect(zoom.closest('.wkgrid')).not.toBeNull();
-    expect(screen.getByRole('group', { name: 'Week calendar' })).not.toContainElement(zoom);
+    // In the corner over the hours, beside the days' headings and never over a day.
+    expect(zoom.closest('.gridcorner')).not.toBeNull();
+    expect(zoom.closest('.colhead, .colbody, .hours')).toBeNull();
     const [zoomOut, zoomIn] = [within(zoom).getByRole('button', { name: 'Zoom out' }), within(zoom).getByRole('button', { name: 'Zoom in' })];
-    // The drawn day is 17 hours, 26px an hour at first, as before.
+    // The drawn day is 17 hours, 32px an hour at first.
     const day = () => document.querySelector<HTMLElement>('.colbody')!.style.height;
     const report = () => screen.getByRole('button', { name: /^Draft the summary, Tue Nov 3, 6pm to 7pm/ });
-    expect(day()).toBe(`${17 * 26}px`);
+    expect(day()).toBe(`${17 * 32}px`);
     expect(zoomOut).toBeDisabled();
-    for (const hr of [42, 62, 83]) {
+    for (const hr of [51, 77, 102]) {
       await userEvent.click(zoomIn);
       expect(day()).toBe(`${17 * hr}px`);
       // The block keeps its time: 6pm is 12 hours below 6am.
@@ -305,22 +305,28 @@ describe('Week on desktop', () => {
     }
     expect(zoomIn).toBeDisabled();
     await userEvent.click(zoomOut);
-    expect(day()).toBe(`${17 * 62}px`);
+    expect(day()).toBe(`${17 * 77}px`);
 
     // Next week and back keep it, though each week draws afresh.
     await userEvent.click(screen.getByRole('button', { name: 'Next week' }));
     expect(await screen.findByText('Nov 9 to Nov 15')).toBeVisible();
-    expect(day()).toBe(`${17 * 62}px`);
+    expect(day()).toBe(`${17 * 77}px`);
     await userEvent.click(screen.getByRole('button', { name: 'Previous week' }));
     await screen.findByText('Nov 2 to Nov 8');
-    expect(day()).toBe(`${17 * 62}px`);
+    expect(day()).toBe(`${17 * 77}px`);
 
     // Moving a block draws its taller hours at the same step: 2.4 times 40px.
     await chooseTime(/^Draft the summary, Tue Nov 3, 6pm to 7pm/);
     expect(day()).toBe(`${17 * 96}px`);
     expect(screen.getByRole('group', { name: 'Calendar zoom' })).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    await waitFor(() => expect(day()).toBe(`${17 * 62}px`));
+    await waitFor(() => expect(day()).toBe(`${17 * 77}px`));
+
+    // Opened again on this device, it's as it was left.
+    cleanup();
+    await open({ seed: planned });
+    await screen.findByRole('group', { name: 'Calendar zoom' });
+    expect(day()).toBe(`${17 * 77}px`);
   });
 
   it('mid-week, counts only time still ahead: a past day shows what happened, never free or packed', async () => {
@@ -341,27 +347,28 @@ describe('Week on desktop', () => {
     expect(within(used).getByText('30m free of 5h available that day.').childNodes).toHaveLength(1);
     // Beside its swatch, the legend's words and hours are one text.
     expect(within(used).getByText('Practices 2h').lastChild?.textContent).toBe('Practices 2h');
-    // A day gone by and today say what was finished instead, and open Done.
+    // A day gone by and today say what they came to instead, once there's something: nothing here yet.
     const heads = document.querySelectorAll('.colhead');
     expect(heads[0]).not.toHaveClass('tight');
-    expect(heads[0]!.querySelector('.free')).toHaveTextContent('Nothing done');
+    expect(heads[0]!.querySelector('.free')).toBeEmptyDOMElement();
     expect(heads[2]).toHaveClass('tight');
-    expect(heads[2]!.querySelector('.free')).toHaveTextContent('Nothing done');
+    expect(heads[2]!.querySelector('.free')).toHaveTextContent('30m free');
     expect(heads[3]!.querySelector('.free')).toHaveTextContent('7h free');
     expect(screen.getByRole('button', { name: /^Paint the fence, Mon Nov 2, 5pm to 10pm, One off\./ })).toBeVisible();
   });
 
-  it('opens Done from the heading of a day gone by or today, with what was finished; a later day keeps its free time', async () => {
+  it('opens Done from the heading of a day gone by or today, with what was finished and the time worked; a day with nothing done says nothing', async () => {
     const t = await midweek(open);
     await t.write(async (w) => {
       await w.create('task', { kind: 'project', project_id: 'p', title: 'Draft the methods', done_at: at('10:00', TUE) }, 't3');
       await w.create('task', { kind: 'one_off', title: 'Renew passport photos', done_at: at('11:00', TUE) }, 't4');
       await w.create('task_completion', { task_id: 't4', done_at: at('11:00', TUE) }, 'c4');
+      await w.create('block_outcome', { result: 'partly', answered_at: at('19:00', TUE), remaining_min: 60 }, outcomeId('b1'));
     });
-    const tuesday = await screen.findByRole('button', { name: 'Done on Tue Nov 3: 2 done' });
-    expect(tuesday).toHaveTextContent('Tue Nov 3 2 done');
-    expect(screen.getByRole('button', { name: 'Done on Wed Nov 4: nothing done' })).toBeVisible();
-    expect(screen.queryByRole('button', { name: /^Done on Thu Nov 5/ })).toBeNull();
+    const tuesday = await screen.findByRole('button', { name: 'Done on Tue Nov 3: 2 done, 1h worked' });
+    expect(tuesday).toHaveTextContent(/^Tue Nov 3 2 done1h worked$/);
+    // Wednesday has nothing done and Thursday is still to come: neither leads to Done.
+    expect(screen.queryByRole('button', { name: /^(Wed Nov 4|Thu Nov 5): / })).toBeNull();
     await userEvent.click(tuesday);
     expect(t.nav().route).toMatchObject({ area: 'done', params: { day: TUE } });
   });
@@ -392,7 +399,7 @@ describe('Week on desktop', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Previous week' }));
     expect(await screen.findByText('Oct 26 to Nov 1')).toBeVisible();
     expect(screen.queryByRole('region', { name: "How this week's time is used" })).toBeNull();
-    expect([...document.querySelectorAll('.colhead .free')].map((el) => el.textContent!.trim())).toEqual(Array(7).fill('Nothing done'));
+    expect([...document.querySelectorAll('.colhead .free')].map((el) => el.textContent!.trim())).toEqual(Array(7).fill(''));
 
     await userEvent.click(screen.getByRole('button', { name: 'This week' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Next week' }));
@@ -691,7 +698,7 @@ describe('Week on desktop', () => {
     expect(container.querySelectorAll('.nowline')).toHaveLength(1);
     expect(container.querySelectorAll('.colbody')[0]).toContainElement(line);
     // 2pm is 8 hours after 6am, at 26px an hour.
-    expect(line).toHaveStyle({ top: `${8 * 26}px` });
+    expect(line).toHaveStyle({ top: `${8 * 32}px` });
     await userEvent.click(screen.getByRole('button', { name: 'Next week' }));
     expect(await screen.findByText('Nov 9 to Nov 15')).toBeVisible();
     expect(container.querySelectorAll('.nowline')).toHaveLength(0);
@@ -703,7 +710,7 @@ describe('Week on desktop', () => {
     const draft = await screen.findByRole('group', { name: /^Draft the summary, .*Enter places it\.$/ });
     expect(draft).toHaveClass('evdraft');
     expect(screen.getAllByRole('button', { name: /^Suggested .*: use this time$/ }).length).toBeGreaterThan(0);
-    expect(screen.getByRole('group', { name: 'Placing Draft the summary' })).toBeVisible();
+    expect(within(screen.getByRole('group', { name: 'Placing Draft the summary' })).getByText(/^Draft the summary, /)).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Place here' }));
     expect(await screen.findByText(/^Placed Draft the summary, /)).toBeVisible();
     await waitFor(async () => expect((await listRecords(t.db, 'time_block')).filter((b) => b.task_id === 't1')).toHaveLength(2));
@@ -778,9 +785,9 @@ describe("Week's band", () => {
     const wed = row.closest<HTMLElement>('[data-drop-date]')!;
     expect(within(row).getByRole('checkbox', { name: 'Pick up the parcel done' })).toBeVisible();
     expect(within(row).getByRole('button', { name: 'Pick up the parcel, Inbox, between 3pm and 5pm' })).toHaveAttribute('title', 'Pick up the parcel');
-    // 26px an hour from 6am: 3pm is 234px down, two hours 52px.
+    // 32px an hour from 6am: 3pm is 288px down, two hours 64px.
     const rail = wed.querySelector<HTMLElement>('.rngrail.k-inbox')!;
-    expect([rail.style.top, rail.style.height]).toEqual(['234px', '52px']);
+    expect([rail.style.top, rail.style.height]).toEqual(['288px', '64px']);
     expect(screen.getByText('Time range', { selector: '.wklegend span' })).toBeVisible();
   });
 
@@ -870,11 +877,11 @@ describe("Week's band", () => {
   it("a chip dragged onto a day's hours is placed there", async () => {
     const t = await open({ seed: days });
     const chip = (await screen.findByRole('checkbox', { name: 'Renew the passport done' })).closest('.dlchip')!;
-    // Thursday's 6am to 11pm drawn 442px tall from y 100, 26px an hour, so y 152 is 8am.
+    // Thursday's 6am to 11pm drawn 544px tall from y 100, 32px an hour, so y 164 is 8am.
     const thu = document.querySelector('[data-drop-date="2026-11-05"]')!;
-    vi.spyOn(thu, 'getBoundingClientRect').mockReturnValue({ width: 100, height: 442, top: 100, left: 0, right: 100, bottom: 542, x: 0, y: 100, toJSON: () => ({}) });
+    vi.spyOn(thu, 'getBoundingClientRect').mockReturnValue({ width: 100, height: 544, top: 100, left: 0, right: 100, bottom: 644, x: 0, y: 100, toJSON: () => ({}) });
     pointAt(() => thu);
-    drag(chip, { x: 50, y: 152 });
+    drag(chip, { x: 50, y: 164 });
     expect(await screen.findByText('Placed Renew the passport, Thu Nov 5, 8am')).toBeVisible();
     expect((await listRecords(t.db, 'time_block')).filter((b) => b.task_id === 'run').map((b) => b.start)).toEqual([at('08:00', THU)]);
     await waitFor(() => expect(screen.queryByRole('checkbox', { name: 'Renew the passport done' })).toBeNull());
@@ -983,11 +990,11 @@ describe('Unscheduled on Week', () => {
   it('a card dragged onto a day is placed where it is let go', async () => {
     const t = await open({ seed: picks });
     const card = await screen.findByRole('button', { name: 'Piano practice, Practice, 30 minutes on Thursday, unscheduled' });
-    // Thursday's 6am to 11pm drawn 442px tall from y 100, 26px an hour, so y 152 is 8am.
+    // Thursday's 6am to 11pm drawn 544px tall from y 100, 32px an hour, so y 164 is 8am.
     const thu = document.querySelector('[data-drop-date="2026-11-05"]')!;
-    rect(thu, 442, 100);
+    rect(thu, 544, 100);
     pointAt(() => thu);
-    drag(card, { x: 50, y: 152 });
+    drag(card, { x: 50, y: 164 });
     await waitFor(async () => expect((await live(t, (b) => b.practice_id === 'pr')).map((b) => b.start).sort()).toEqual([at('07:00', WED), at('08:00', '2026-11-05')]));
     await waitFor(() => expect(screen.queryByRole('button', { name: /^Piano practice, (Practice, 30 minutes|30m.*, Practice) on Thursday/ })).toBeNull());
     expect(await getRecord(t.db, 'time_block', 'session:pr:2026-11-05')).toMatchObject({ practice_id: 'pr' });
@@ -1255,10 +1262,10 @@ describe('hold to create on Week', () => {
   const kind = (layout: 'desktop' | 'phone') => (layout === 'phone' ? 'touch' : 'mouse');
   const press = (el: Element, y: number, layout: 'desktop' | 'phone', x = 20) => fireEvent.pointerDown(el, { clientX: x, clientY: y, button: 0, pointerType: kind(layout), pointerId: 1 });
   const letGo = (y: number, layout: 'desktop' | 'phone', x = 20) => fireEvent.pointerUp(window, { clientX: x, clientY: y, pointerType: kind(layout), pointerId: 1 });
-  // jsdom has no layout. The desktop grid starts at 6am at the top of each day's column, 26px an hour, or 40px while
+  // jsdom has no layout. The desktop grid starts at 6am at the top of each day's column, 32px an hour, or 40px while
   // editing.
   const column = (date: string) => document.querySelector<HTMLElement>(`.colbody[data-drop-date="${date}"]`)!;
-  const gridY = (minutes: number, hr = 26) => ((minutes - 360) * hr) / 60;
+  const gridY = (minutes: number, hr = 32) => ((minutes - 360) * hr) / 60;
 
   describe('on desktop', () => {
     it('a mouse held on empty time drafts an hour there with a ring, and letting go opens Capture on it; Save puts an Inbox item and its block there, with Undo', async () => {
@@ -1390,13 +1397,13 @@ describe('hold to create on Week', () => {
       const zoomIn = await screen.findByRole('button', { name: 'Zoom in' });
       await userEvent.click(zoomIn);
       await userEvent.click(zoomIn);
-      // 2.4 times the usual hour: 62px.
-      press(column('2026-11-05'), gridY(16 * 60, 62) + 1, 'desktop');
+      // 2.4 times the usual hour: 77px.
+      press(column('2026-11-05'), gridY(16 * 60, 77) + 1, 'desktop');
       await pass(450);
       expect(draft()).toHaveAttribute('title', '4pm to 5pm');
-      fireEvent.pointerMove(window, { clientX: 20, clientY: gridY(17 * 60, 62) + 1, pointerType: 'mouse', pointerId: 1 });
+      fireEvent.pointerMove(window, { clientX: 20, clientY: gridY(17 * 60, 77) + 1, pointerType: 'mouse', pointerId: 1 });
       await waitFor(() => expect(draft()).toHaveAttribute('title', '5pm to 6pm'));
-      letGo(gridY(17 * 60, 62) + 1, 'desktop');
+      letGo(gridY(17 * 60, 77) + 1, 'desktop');
       await userEvent.keyboard('{Escape}');
       await waitFor(() => expect(draft()).toBeNull());
     });

@@ -7,6 +7,7 @@ import type { Platform } from './types';
 interface Fake {
   bridge: ElectronBridge;
   capture(id: string, title: string): void;
+  openCapture(id: string, words: string): void;
   deepLink(url: string): void;
   done: [string, string | undefined][];
   ready: ReturnType<typeof vi.fn>;
@@ -17,6 +18,7 @@ function fakeBridge(): Fake {
   const done: [string, string | undefined][] = [];
   const ready = vi.fn();
   let capture: (id: string, title: string) => void = () => undefined;
+  let openCapture: (id: string, words: string) => void = () => undefined;
   let deepLink: (url: string) => void = () => undefined;
   const notifications = { requestPermission: async () => true, replaceAll: vi.fn(), cancel: vi.fn(), scheduled: async () => [], onResponse: () => () => undefined };
   const bridge: ElectronBridge = {
@@ -33,13 +35,17 @@ function fakeBridge(): Fake {
       capture = listener;
       return () => undefined;
     },
+    onCaptureOpen: (listener) => {
+      openCapture = listener;
+      return () => undefined;
+    },
     captureDone: (id, error) => void done.push([id, error]),
     ready,
     setAppearance: vi.fn(async () => undefined),
     updates: { install: vi.fn(async () => undefined), staged: vi.fn(async () => null), apply: vi.fn(async () => undefined), ready: vi.fn(), rolledBack: vi.fn(async () => null) },
     captureShortcut: { get: async () => ({ accelerator: 'Shift+Command+Space', registered: true }), set: vi.fn(async () => true) },
   };
-  return { bridge, capture: (id, title) => capture(id, title), deepLink: (url) => deepLink(url), done, ready };
+  return { bridge, capture: (id, title) => capture(id, title), openCapture: (id, words) => openCapture(id, words), deepLink: (url) => deepLink(url), done, ready };
 }
 
 describe('the Electron platform', () => {
@@ -115,9 +121,9 @@ describe('the Electron platform', () => {
     expect(seen).toEqual(['fg', 'bg']);
   });
 
-  it('passes the chosen appearance to the main process, for the window and its menus', async () => {
-    await platform.setAppearance!('light');
-    expect(fake.bridge.setAppearance).toHaveBeenCalledWith('light');
+  it('passes the chosen appearance and colours to the main process, for the window, its menus and quick capture', async () => {
+    await platform.setAppearance!('light', 'blue');
+    expect(fake.bridge.setAppearance).toHaveBeenCalledWith('light', 'blue');
   });
 
   it('clears notifications in the main process, or with an empty list in a Mac app from before clear', async () => {
@@ -128,6 +134,20 @@ describe('the Electron platform', () => {
     delete fake.bridge.notifications.clear;
     await (await createElectronPlatform()).notifications.clear();
     expect(fake.bridge.notifications.replaceAll).toHaveBeenCalledWith([]);
+  });
+
+  it("opens Capture with the capture window's words, or says it can't while there's none to open", () => {
+    const words: string[] = [];
+    fake.openCapture('o1', 'Repaint the hallway');
+    expect(fake.done).toEqual([['o1', expect.any(String)]]);
+    const stop = platform.onCaptureOpen!((w) => void words.push(w));
+    fake.openCapture('o2', 'Repaint the hallway');
+    expect(words).toEqual(['Repaint the hallway']);
+    expect(fake.done.at(-1)).toEqual(['o2', undefined]);
+    stop();
+    fake.openCapture('o3', 'Again');
+    expect(words).toHaveLength(1);
+    expect(fake.done.at(-1)).toEqual(['o3', expect.any(String)]);
   });
 
   it('leaves the global shortcut to the capture window, not the page', () => {

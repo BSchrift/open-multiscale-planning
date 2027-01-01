@@ -79,7 +79,7 @@ export function InboxStep(props: { week: LocalDate; layout: Layout; onNext(): vo
           <p className="quiet">{nothingTagged('the Inbox', filter)}</p>
         ) : (
           <div>
-            <Button variant="primary" className="pxstart" type="button" label={start.name} onClick={() => process()}>
+            <Button variant="primary" className="pxstart" type="button" data-tour="inbox-process" label={start.name} onClick={() => process()}>
               {start.text}
             </Button>
           </div>

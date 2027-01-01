@@ -9,19 +9,19 @@ import { ZONE, DAY, at, NOW, planned, task, block, open, dialog, slideTo, raised
 
 afterEach(cleanup);
 
-describe('the Done today line', () => {
-  it('ends Today, says nothing is finished until something is, and opens Done on today', { timeout: 15000 }, async () => {
+describe('the line that says what today came to', () => {
+  it("ends Today once there's something done, and opens Done on today", { timeout: 15000 }, async () => {
     const t = await open(async (w) => {
       await task(w, 't1', 'Write the report');
       await block(w, 'b1', 't1', '13:00', '15:00');
     });
     // The first render in a run also loads the modules, so it gets longer.
-    const empty = await screen.findByRole('button', { name: 'Done: nothing done yet today' }, { timeout: 5000 });
-    expect(empty).toHaveTextContent(/^Nothing done yet today$/);
-    expect(screen.getByRole('heading', { name: 'Timeline' }).compareDocumentPosition(empty) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    await userEvent.click(screen.getByRole('button', { name: 'Mark done now' }));
-    const line = await screen.findByRole('button', { name: 'Done today: 1 done, 1h worked' });
-    expect(line).toHaveTextContent(/^Done today · 1 · 1h$/);
+    const mark = await screen.findByRole('button', { name: 'Mark done now' }, { timeout: 5000 });
+    expect(document.querySelector('.doneline')).toBeNull();
+    await userEvent.click(mark);
+    const line = await screen.findByRole('button', { name: '1 done, 1h worked today' });
+    expect(line).toHaveTextContent(/^1 done · 1h worked$/);
+    expect(screen.getByRole('heading', { name: 'Timeline' }).compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     await userEvent.click(line);
     expect(t.nav().route).toMatchObject({ area: 'done', params: { day: DAY } });
   });
@@ -111,21 +111,21 @@ describe('the Now card', () => {
     const later = (t: Harness, minutes: number) => act(() => t.clock.set(Date.parse(NOW) + minutes * 60_000));
     const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 100)));
 
-    it('shows the percent of the block spent once started, and tapping it pauses: the countdown stops and the card says when it ends', async () => {
+    it('fills as the block is spent once started, says Pause under it, and tapping it pauses: the countdown stops and the card says when it ends', async () => {
       const t = await open(running);
       const now = await screen.findByRole('region', { name: 'Current block' });
-      // The middle shows the percent; the name says both it and the time spent.
+      // It shows what a tap does; the name goes on to the time spent and the share the arc draws.
       const pause = within(now).getByRole('button', { name: 'Pause, 1 hour spent, 50% of the block' });
-      expect(pause).toHaveTextContent(/^50%$/);
-      // Twelve segments, like a clock's hours, so it never looks like the week-fit ring: half the block fills six.
-      const dashes = (cls: string) => pause.querySelector(`.${cls}`)!.getAttribute('stroke-dasharray')!.split(' ').map(Number);
-      expect(dashes('rtrack')).toHaveLength(2);
-      expect(dashes('rtrack')[0]! / dashes('rtrack')[1]!).toBeCloseTo(3);
-      expect(dashes('rfill')).toHaveLength(12);
+      expect(pause).toHaveTextContent(/^Pause$/);
+      // One arc on a whole track: half the block is half the way round.
+      const [filled, around] = pause.querySelector('.rfill')!.getAttribute('stroke-dasharray')!.split(' ').map(Number);
+      expect(filled! / around!).toBeCloseTo(0.5);
+      expect(pause.querySelector('.rtrack')).not.toHaveAttribute('stroke-dasharray');
       await userEvent.click(pause);
       const ring = await within(now).findByRole('button', { name: 'Resume, 1 hour spent, 50% of the block' });
       // Focus stays on the ring, which now resumes, and a toast says what happened.
       expect(ring).toHaveFocus();
+      expect(ring).toHaveTextContent(/^Resume$/);
       expect(await screen.findByText('Paused Write the report')).toBeVisible();
       expect((await getRecord(t.db, 'time_block', 'b1'))?.paused_at).toBe(NOW);
       expect(within(now).getByText('Ends at 3pm unless you resume.')).toBeVisible();

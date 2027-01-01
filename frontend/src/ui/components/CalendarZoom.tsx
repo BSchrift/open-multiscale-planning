@@ -1,5 +1,5 @@
-// A calendar's Zoom out and Zoom in, Today's and Week's on desktop, through the levels in zoom.ts. The screen keeps the
-// level in its own state, which lasts while the app is open, since a tab's pane stays mounted.
+// A calendar's Zoom out and Zoom in, Today's and Week's on desktop, through the levels in zoom.ts. Each screen
+// keeps its level on the device, so it opens as it was left.
 
 import { Icon } from './ds/Icon';
 import { ZOOM } from './zoom';

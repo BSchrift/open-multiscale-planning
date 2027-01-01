@@ -32,9 +32,11 @@ import { applyPlanChange, dueAfter, effectiveDue, msReached, sortedMilestones } 
 import type { PlanChange, RecordWrite, Stretch } from '../../../core/plan';
 import { inputNow, perf } from '../../../core/perf';
 import type { InboxRow } from '../../../core/queries';
+import { makeExample, sparingExample, unmakeExample } from '../../../core/example';
 import { reached } from '../../../core/reached';
 import { getRecord, setWeekPick, weekPickId } from '../../../core/records';
 import type { Writer } from '../../../core/records';
+import { onDayList } from '../../../core/dayList';
 import { dayWhen, isRepeating, planOf, projectDates, whenSet } from '../../../core/schedule';
 import { saveAsNote } from '../../../core/memos';
 import { colourOf, hereCounts, matchesFilter, setTags, tagsOf } from '../../../core/tags';
@@ -83,6 +85,7 @@ import type { WeekChoice } from '../../components/ds/WeekPills';
 import { addedToWeek } from '../../components/week/ownAdd';
 import { nothingTagged, tagsNamed, TagFilter, useFilterTags, useTagFilter } from '../../components/ds';
 import { Sheet } from '../../components/Sheet';
+import { begun, progressOf } from '../../tour/progress';
 import { HomeList, useHomes } from '../notes/HomePicker';
 import type { HomeOption } from '../notes/HomePicker';
 
@@ -92,7 +95,9 @@ export default function Screen(props: ScreenProps) {
     () => (isDay(stretchStart) && isDay(stretchEnd) ? { start: stretchStart, end: stretchEnd } : undefined),
     [stretchStart, stretchEnd],
   );
-  const data = useQuery((sql, clock) => loadProcess(sql, clock, stretch), [stretch]).data;
+  // The first tutorial's menu has a project to show, for somebody with none of their own.
+  const example = begun('first-week') && !progressOf('first-week').over;
+  const data = useQuery((sql, clock) => loadProcess(sql, clock, stretch, example), [stretch, example]).data;
   return data ? <Cards {...props} data={data} stretch={stretch} /> : null;
 }
 
@@ -295,6 +300,9 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     return reverse;
   };
   const cameOff = () => (freed ? ` Its block${blockAt} came off the calendar.` : '');
+  // One with a day, or on the calendar, has its week from that, so the pills go and the week chosen before adds nothing.
+  const dayed = !!item && ((!!block && localDate(block.start, zone) >= thisWeek(clock)) || onDayList({ ...item, ...current } as Task, clock));
+  const toWeek = dayed ? null : s.week;
   const est = s.est ?? current?.estimate_min ?? item?.estimate_min ?? 0;
   const itemEdits = (item && edits[item.id]) || [];
   const [editing, setEditing] = useState<Editing>(null);
@@ -373,7 +381,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     else if ((addRef.current && document.activeElement === addRef.current) || document.activeElement?.closest('.pkms')) focusPicker();
     else if (isField(document.activeElement)) focusTitle();
     else close();
-  });
+  }, { onBack: () => (choosing ? closeChooser() : latering ? closeLater() : close()) });
   // Focus is passed on explicitly, once what it goes to is drawn: a key that opened a form left it on the card.
   useEffect(() => {
     const to = refocus.current;
@@ -400,7 +408,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   const revert = useMutation(async (w, entry: Entry) => {
     if (!entry.reverse) return false;
     if (entry.home) return undoHome(w, entry.home.itemId, entry.home.made, entry.reverse);
-    await applyPlanChange(w, entry.reverse);
+    await applyPlanChange(w, await sparingExample(w.sql, entry.reverse));
     return false;
   });
 
@@ -669,26 +677,32 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     const made = dest && s.made?.id === dest.plan.project.id ? s.made : null;
     const ms = dest ? msFor(dest) : null;
     let madeMs: string | null = null;
+    /** The project it goes in, as it is once there is one. */
+    let home: { id: string; title: string } | null = dest && { id: dest.plan.project.id, title: dest.title };
     // The item as it stands, read in the same change: a title or date saved on the card a moment ago may not show yet.
     let latest = current;
+    let into = toWeek;
     const run = async (w: Writer): Promise<PlanChange> => {
       latest = (await getRecord(w.sql, 'task', item.id)) ?? current;
+      const example = dest?.unmade ? await makeExample(w, dest.plan) : null;
+      home = example ?? home;
       // Undated, as any milestone named without a date: it goes by the stretch, or the project's end, until given one.
-      if (dest && ms && 'name' in ms) madeMs = await w.create('milestone', { project_id: dest.plan.project.id, title: ms.name, stretch: stretch?.start ?? null, added_on: today });
+      if (home && ms && 'name' in ms) madeMs = await w.create('milestone', { project_id: home.id, title: ms.name, stretch: stretch?.start ?? null, added_on: today });
       const milestone_id = madeMs ?? (ms && 'id' in ms ? ms.id : null);
       // Fields merge one by one, so each kind clears the other's: another device may have sent this item the other way.
-      const fields: Fields<'task'> = dest
-        ? { kind: 'project', project_id: dest.plan.project.id, milestone_id, ...projectDates(latest ?? {}), estimate_min: est || null }
+      const fields: Fields<'task'> = home
+        ? { kind: 'project', project_id: home.id, milestone_id, ...projectDates(latest ?? {}), estimate_min: est || null }
         : oneOffFields({ ...emptyDraft(today), ...dayDraft(latest ?? {}), title: latest?.title ?? name, estimate: est }, today, latest ?? null);
       const filed = await applyPlanChange(w, { writes: [{ type: 'task', id: item.id, fields }] });
-      const reverse = madeMs ? { writes: [...filed.writes, { type: 'milestone' as const, id: madeMs, fields: { deleted_at: nowInstant(clock) } }] } : filed;
-      return s.week ? addToWeek(w, minutes, reverse) : reverse;
+      const reverse: PlanChange = { writes: [...filed.writes, ...(madeMs ? [{ type: 'milestone' as const, id: madeMs, fields: { deleted_at: nowInstant(clock) } }] : []), ...(example?.made ? [unmakeExample(example.id, nowInstant(clock))] : [])] };
+      if (latest && onDayList(latest, clock)) into = null;
+      return into ? addToWeek(w, minutes, reverse) : reverse;
     };
     const under = !dest || !ms ? '' : 'name' in ms ? `, under the new milestone ${ms.name}` : `, under ${dest.plan.milestones.find((m) => m.id === ms.id)?.title}`;
     const added = () => {
       const when = whenOf(latest);
-      const where = `${placeName(dest)}${under}${when ? `, ${when.startsWith('due') ? '' : 'for '}${when}` : ''}`;
-      return `Added ${latest?.title ?? name} to ${where}${s.week ? ` ${weekWords}` : ''}.`;
+      const where = `${home?.title ?? placeName(null)}${under}${when ? `, ${when.startsWith('due') ? '' : 'for '}${when}` : ''}`;
+      return `Added ${latest?.title ?? name} to ${where}${into ? ` ${weekWords}` : ''}.`;
     };
     const says = () => {
       const repeatGoes = dest && latest && isRepeating(latest) ? " Repeats stay with One offs, so it won't repeat." : '';
@@ -697,8 +711,8 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     const change = { name: 'Add', words: added };
     return commit(run, () => ({ sorted: s.sorted + 1, last: placeKey(dest) }), says, { change, merge: !!made, went: { look: dest ? 'project' : 'one_off', text: placeName(dest) } }).then((done) => {
       if (!done) return done;
-      setLastKey(placeKey(dest));
-      if (dest) setLastMs((all) => ({ ...all, [dest.plan.project.id]: madeMs ?? (ms && 'id' in ms ? ms.id : null) }));
+      setLastKey(home?.id ?? placeKey(null));
+      if (home) setLastMs((all) => ({ ...all, [home!.id]: madeMs ?? (ms && 'id' in ms ? ms.id : null) }));
       return done;
     });
   };
@@ -718,11 +732,11 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     const run = closing(async (w: Writer): Promise<PlanChange> => {
       const result = await makeHome(w, item.id, home, clock, filing ? { estimate_min: est || null } : {});
       made = result.made;
-      return filing && s.week ? addToWeek(w, est || 60, result.reverse) : result.reverse;
+      return filing && toWeek ? addToWeek(w, est || 60, result.reverse) : result.reverse;
     });
     const says = () =>
       filing
-        ? `Added ${name} to ${backlogTitle(home.title)}${s.week ? `, ${weekWords}` : ''}.${once ? ' Tasks with no project have no date, so its date was cleared.' : ''}${stays}`
+        ? `Added ${name} to ${backlogTitle(home.title)}${toWeek ? `, ${weekWords}` : ''}.${once ? ' Tasks with no project have no date, so its date was cleared.' : ''}${stays}`
         : `${homeLine(home, name, goal)}${cameOff()}`;
     const done = await commit(
       run,
@@ -764,9 +778,9 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     const once = whenOf(current);
     const run = async (w: Writer): Promise<PlanChange> => {
       const filed = await fileToBacklog(w, goalId, [item.id], clock, { estimate_min: est || null });
-      return s.week ? addToWeek(w, minutes, filed) : filed;
+      return toWeek ? addToWeek(w, minutes, filed) : filed;
     };
-    const added = () => `Added ${name} to ${backlogTitle(goal.title)}${s.week ? `, ${weekWords}` : ''}.`;
+    const added = () => `Added ${name} to ${backlogTitle(goal.title)}${toWeek ? `, ${weekWords}` : ''}.`;
     const says = () => `${added()}${once ? ' Tasks with no project have no date, so its date was cleared.' : ''}${stays}`;
     setChoosing(false);
     const change = { name: 'Add', words: added };
@@ -836,7 +850,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     void commit(
       closing((w) => saveAsNote(w, item.id, clock, home)),
       () => ({ sorted: s.sorted + 1 }),
-      () => `${saved()}${s.week ? " Notes aren't added to the week." : ''}${cameOff()}`,
+      () => `${saved()}${toWeek ? " Notes aren't added to the week." : ''}${cameOff()}`,
       { change: { name: 'Save as a note', words: saved }, went: { look: 'note', text: home ? option.label : 'Notes' } },
     );
   };
@@ -922,8 +936,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       ...(tagsReadable ? { t: addTags } : {}),
       ...(data.backlogs.length ? { b: () => setChoosing(true) } : {}),
       ...(canLater ? { l: () => setLatering(true) } : {}),
-      w: () => toggleWeek('this'),
-      n: () => toggleWeek('next'),
+      ...(dayed ? {} : { w: () => toggleWeek('this'), n: () => toggleWeek('next') }),
       ...(shown ? { m: () => setNaming(true), u: () => setListing(true) } : {}),
     };
     const fn = keys[k];
@@ -968,9 +981,9 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     </kbd>
   );
   // The pills choose the week: this week or next, or planning a week, that week or the one after.
-  const weekToggle = (
+  const weekToggle = !dayed && (
     <>
-      <WeekPills className="pxweek" names={weekNames} dates={weekDates} value={s.week} onChange={(week) => setS({ ...s, week })} keys={phone ? undefined : { this: keyshortcuts('W', keysOn), next: keyshortcuts('N', keysOn) }} />
+      <WeekPills className="pxweek" data-tour="process-week" names={weekNames} dates={weekDates} value={s.week} onChange={(week) => setS({ ...s, week })} keys={phone ? undefined : { this: keyshortcuts('W', keysOn), next: keyshortcuts('N', keysOn) }} />
       <span className="sr pxweeksaid" aria-live="polite">
         {weekSaid}
       </span>
@@ -1052,7 +1065,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       item={name}
       backlogs={data.backlogs.length > 0}
       later={laterOn}
-      tag={s.week ? { text: weekNames ? (s.week === 'next' ? `+ ${afterSaid}` : '+ the plan') : s.week === 'next' ? '+ next week' : '+ this week', says: weekWords } : null}
+      tag={toWeek ? { text: weekNames ? (s.week === 'next' ? `+ ${afterSaid}` : '+ the plan') : s.week === 'next' ? '+ next week' : '+ this week', says: weekWords } : null}
       fieldRef={pickRef}
       onOpen={setPlacing}
       typedRef={typedRef}
@@ -1088,7 +1101,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
     ? `Save as a note${note.home ? ` on ${note.label}` : ''}`
     : shown === undefined
       ? 'Choose where it goes'
-      : `Add to ${placeName(shown)}${carried ? ' again' : ''}${s.week ? (weekNames ? (s.week === 'next' ? ` and ${afterSaid}` : ' and the plan') : ` and ${s.week} week`) : ''}`;
+      : `Add to ${placeName(shown)}${carried ? ' again' : ''}${toWeek ? (weekNames ? (s.week === 'next' ? ` and ${afterSaid}` : ' and the plan') : ` and ${s.week} week`) : ''}`;
   const openPicker = () => {
     pickRef.current?.focus();
     pickRef.current?.click();
@@ -1106,6 +1119,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   const slider = (
     <EstimateSlider
       label="Time"
+      data-tour="process-time"
       value={est}
       onChange={(m) => {
         setS({ ...s, est: m });
@@ -1215,7 +1229,7 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
         onKeepGoing={waiting ? () => retarget(null) : undefined}
       />
     ) : null;
-  const weekKeys: [string, string][] = [['W', weekNames?.[0] ?? 'This week'], ['N', weekNames?.[1] ?? 'Next week']];
+  const weekKeys: [string, string][] = dayed ? [] : [['W', weekNames?.[0] ?? 'This week'], ['N', weekNames?.[1] ?? 'Next week']];
   const allKeysSheet = allKeys && <AllKeys cap={cap} week={weekKeys} later={laterOn} onClose={() => setAllKeys(false)} />;
 
   if (phone) {

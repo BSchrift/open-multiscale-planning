@@ -155,7 +155,7 @@ test("walks every way a task could go unseen: every started project shows its ta
 
   // 11. One offs always show, and what's still in the Inbox is counted, with a way back.
   const oneOffs = project(page, 'One offs');
-  await expect(oneOffs.getByRole('heading', { level: 4 })).toHaveText(['This week', 'Not picked']);
+  await expect(oneOffs.getByRole('heading', { level: 4 })).toHaveText(['This week', 'Not due this week']);
   await expect(oneOffs).toContainText('2 still in your Inbox. Sort them to pick them here.');
 
   // 12. One number before Continue, and Show lists them by reason.

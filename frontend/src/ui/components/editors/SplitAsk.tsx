@@ -99,7 +99,7 @@ export function SplitAsk(props: { ask: Shortened; sheet?: boolean; onDone(): voi
         {question}
       </div>
       <div className={layout === 'phone' ? 'stack8' : 'row'}>
-        <Button {...btn} variant="primary" type="button" onClick={() => void split()}>
+        <Button {...btn} variant="primary" type="button" data-esc onClick={() => void split()}>
           Split it
         </Button>
         <Button {...btn} type="button" onClick={() => void change()}>

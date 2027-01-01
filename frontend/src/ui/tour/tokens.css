@@ -1,0 +1,33 @@
+/* Mosa's own colours, light and dark, with her and not in the first load. The rest of the tour is in the app's (styles/tokens.css),
+   so it goes with whichever colours are chosen. Her coat never does. */
+
+.tour {
+  /* The light's edge has the page dimmed on one side of it and a gap as light as a card on the other, and the accent alone
+     is too near the first. */
+  --tour-edge: color-mix(in srgb, var(--accent-text) 80%, var(--ink));
+
+  /* Hers. Ink for an outline would be lost on dark, so the line has its own. */
+  --m-fur: light-dark(#fffdf9, #f6f1e8);
+  --m-shade: light-dark(#e6ddd1, #ded5c8);
+  --m-ink: light-dark(#2b2726, #393432);
+  --m-line: light-dark(#2b2726, #aa9f93);
+  --m-orange: #c26f37;
+  --m-ginger: #dba26f;
+  --m-sand: #e5bf97;
+  --m-tabby: light-dark(#837362, #7d6d5c);
+  --m-rust: #a4541f;
+  --m-pink: #f0b5a5;
+  --m-nose: #e07156;
+  --m-iris: #638463;
+  --m-iris-2: #8ca783;
+  --m-whisker: #fffdf9;
+
+  /* What she plays with that isn't the app's: a parcel box, and paper. */
+  --p-box: light-dark(#cdb08a, #a8906e);
+  --p-box-in: light-dark(#dcc4a2, #bba382);
+  --p-box-dark: light-dark(#8f7450, #5b4a34);
+  --p-tape: light-dark(#e8d9b8, #cbb994);
+  --p-stamp: light-dark(#8a6c46, #66502f);
+  --p-paper: light-dark(#fffefa, #ece9e1);
+  --p-lines: light-dark(#a9a69f, #8b877f);
+}

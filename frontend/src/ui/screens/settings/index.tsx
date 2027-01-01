@@ -17,13 +17,16 @@ import type { AppPlace, UpdateStatus, Updater } from '../../../core/updates';
 import type { CalendarMode, Fields, Instant, ReminderSettings } from '../../../core/types';
 import { downloadFile } from '../../../platform/download';
 import { DEFAULT_SHORTCUT, shortcutFromKeys, shortcutLabel } from '../../../platform/shortcut';
-import type { BrowserPermission } from '../../../platform/types';
+import type { Appearance as AppearanceName, BrowserPermission, Colors } from '../../../platform/types';
 import { setAppearance, useAppearance } from '../../app/appearance';
+import { setColors, useColors } from '../../app/colors';
 import { useCaptureShortcut } from '../../app/captureShortcut';
 import { useDiagnostics } from '../../app/diagnostics';
 import { useDrawn } from '../../app/drawn';
-import { HEADS_UP_MINUTES, useHeadsUp, useHeadsUpMinState, useHeadsUpOn } from '../../app/headsUp';
+import { useHeadsUp, useHeadsUpMinState, useHeadsUpOn } from '../../app/headsUp';
 import { useProcessKeys } from '../../app/processKeys';
+import { setTextSize, useTextSize } from '../../app/textSize';
+import type { TextSize } from '../../app/textSize';
 import type { Layout, ScreenProps } from '../../app/registry';
 import { useNav } from '../../app/nav';
 import { useApp, useMutation, useQuery, useToday } from '../../app/store';
@@ -36,12 +39,15 @@ import { DeleteAccountPage, ExportButton } from './AccountData';
 import { UnavailableList } from './Availability';
 import { LicensesPage } from './Licenses';
 import { RetentionPage } from './Retention';
+import { SettingRow, SwitchRow } from './Rows';
 import { AppSignOutButton, EraseButton, SignOutButton } from './SignOut';
 import { TagsPage, TagsRow, TagsSection } from './Tags';
+import { Tutorials } from './Tutorials';
+
 import { useCalendarCall } from './useCalendarCall';
 import './settings.css';
 import { Button } from '../../components/ds/Button';
-import { Checkbox } from '../../components/ds/Checkbox';
+import { Segmented } from '../../components/ds/Controls';
 import { Fold } from '../../components/ds/Fold';
 
 function Section(props: { title: string; children: ReactNode }) {
@@ -49,7 +55,7 @@ function Section(props: { title: string; children: ReactNode }) {
   return (
     <section className="stack8" aria-labelledby={id}>
       <h2 id={id}>{props.title}</h2>
-      <div className="card stack8">{props.children}</div>
+      <div className="card settinggroup">{props.children}</div>
     </section>
   );
 }
@@ -101,50 +107,47 @@ function Account(props: { layout: Layout }) {
   );
   return (
     <Section title="Account">
-      <div className={props.layout === 'phone' ? 'stack8' : 'setrow'}>
-        <div className="stack8">
-          <div>
-            <Pill tone={state.tone}>{state.pill}</Pill>
-          </div>
-          {state.line && <span className="small">{state.line}</span>}
-          {status.lastSyncAt && <span className="small quiet">{`Last synced ${when(status.lastSyncAt, clock)}`}</span>}
-        </div>
-        {sync && (
-          <div className="row">
-            {signedOut && !leaving ? (
-              <>
-                <Button {...btn} variant="primary" type="button" onClick={() => void sync.signIn()}>
-                  Sign in
-                </Button>
-                {status.lastSyncAt && <EraseButton size="compact" />}
-              </>
-            ) : platform.kind === 'web' ? (
-              <SignOutButton onBusy={setLeaving}>{syncNow}</SignOutButton>
-            ) : (
-              <>
-                {syncNow}
-                <AppSignOutButton />
-              </>
-            )}
-          </div>
-        )}
-      </div>
+      <SettingRow
+        name={<Pill tone={state.tone}>{state.pill}</Pill>}
+        meta={
+          (state.line || status.lastSyncAt) && (
+            <>
+              {state.line && <span className="settingsays">{state.line}</span>}
+              {status.lastSyncAt && <span>{`Last synced ${when(status.lastSyncAt, clock)}`}</span>}
+            </>
+          )
+        }
+        trailing={
+          sync &&
+          (signedOut && !leaving ? (
+            <>
+              <Button {...btn} variant="primary" type="button" onClick={() => void sync.signIn()}>
+                Sign in
+              </Button>
+              {status.lastSyncAt && <EraseButton size="compact" />}
+            </>
+          ) : platform.kind === 'web' ? (
+            <SignOutButton onBusy={setLeaving}>{syncNow}</SignOutButton>
+          ) : (
+            <>
+              {syncNow}
+              <AppSignOutButton />
+            </>
+          ))
+        }
+      />
       {sync && !signedOut && status.lastSyncAt && (
-        <div className={props.layout === 'phone' ? 'stack8' : 'setrow'}>
-          <span className="small">Your data, and your account.</span>
-          <div className="row">
-            <ExportButton layout={props.layout} />
-            <Button
-              {...btn}
-              variant="destructive"
-              className={props.layout === 'phone' ? 'grow' : undefined}
-              type="button"
-              onClick={() => nav.go('settings', { page: 'delete-account' })}
-            >
-              Delete my account and data
-            </Button>
-          </div>
-        </div>
+        <SettingRow
+          name="Your data, and your account."
+          trailing={
+            <>
+              <ExportButton layout={props.layout} />
+              <Button {...btn} variant="destructive" type="button" onClick={() => nav.go('settings', { page: 'delete-account' })}>
+                Delete my account and data
+              </Button>
+            </>
+          }
+        />
       )}
     </Section>
   );
@@ -168,16 +171,16 @@ async function hoursSummary(sql: Sql, clock: Clock): Promise<string> {
   return busy ? `${base}, before ${formatMinutes(busy)} of calendar busy time next week.` : `${base}.`;
 }
 
-function AvailableHours(props: { layout: Layout }) {
+function AvailableHours() {
   const { data: summary } = useQuery(hoursSummary, []);
   const { data: settings } = useQuery((sql) => getSettings(sql), []);
   const setAim = useMutation((w, minutes: number) => updateSettings(w, { one_offs_weekly_aim: minutes || null }));
   return (
     <Section title="Unavailable hours">
-      {summary && <p className={props.layout === 'phone' ? 'small quiet' : 'quiet'}>{summary}</p>}
-      <UnavailableList layout={props.layout} />
+      {summary && <p className="settingmeta">{summary}</p>}
+      <UnavailableList />
       {settings && (
-        <div className={props.layout === 'phone' ? 'rowline' : 'setrow'}>
+        <div className="setting">
           <EstimateSlider kind="aim" label="Weekly one offs aim" noneLabel="No aim" value={settings.one_offs_weekly_aim} onChange={(m) => void setAim.run(m)} />
         </div>
       )}
@@ -185,29 +188,20 @@ function AvailableHours(props: { layout: Layout }) {
   );
 }
 
-function Cadence(props: { layout: Layout }) {
+function Cadence() {
   const nav = useNav();
   const { data: settings } = useQuery((sql) => getSettings(sql), []);
   if (!settings) return null;
-  const go = (
-    <Button size="compact" type="button" onClick={() => nav.go('plan', { cadence: 'edit' })}>
-      {settings.plan_cadence ? 'Change planning cadence' : 'Set your planning cadence'}
-    </Button>
-  );
-  const label = <span>{cadenceLabel(settings.plan_cadence)}</span>;
   return (
     <Section title="Planning cadence">
-      {props.layout === 'phone' ? (
-        <>
-          {label}
-          {go}
-        </>
-      ) : (
-        <div className="row">
-          {label}
-          {go}
-        </div>
-      )}
+      <SettingRow
+        name={cadenceLabel(settings.plan_cadence)}
+        trailing={
+          <Button size="compact" type="button" onClick={() => nav.go('plan', { cadence: 'edit' })}>
+            {settings.plan_cadence ? 'Change planning cadence' : 'Set your planning cadence'}
+          </Button>
+        }
+      />
     </Section>
   );
 }
@@ -219,7 +213,13 @@ const CALENDAR_ERRORS: Record<string, string> = {
   too_many_events: 'Some events were left out. There were too many to read.',
 };
 
-function Calendar(props: { layout: Layout }) {
+const MODES: readonly (readonly [CalendarMode, string])[] = [
+  ['block', 'Blocks my time'],
+  ['info', 'Information only'],
+  ['ignore', 'Hidden'],
+];
+
+function Calendar() {
   const { sync, clock } = useApp();
   const { busy, call } = useCalendarCall();
   const { data } = useQuery(
@@ -233,39 +233,31 @@ function Calendar(props: { layout: Layout }) {
   const [confirming, setConfirming] = useState(false);
   if (!data) return null;
   const { calendar, sources } = data;
-  const phone = props.layout === 'phone';
   const btn = { size: 'compact' as const };
   const error = calendar?.last_error ? (CALENDAR_ERRORS[calendar.last_error] ?? "Couldn't read your calendars. It will try again.") : null;
   return (
     <Section title="Google Calendar">
-      <div className={phone ? 'stack8' : 'setrow'}>
-        {calendar?.connected ? (
-          <div>
-            <div>Connected. Blocks go to your Time blocks calendar.</div>
-            {calendar.synced_at && <div className="small quiet">{`Last pushed ${when(calendar.synced_at, clock)}`}</div>}
-          </div>
-        ) : (
-          <span>Not connected.</span>
-        )}
-        {sync && (
-          <div className="row">
-            {calendar?.connected ? (
-              <>
-                <Button {...btn} type="button" disabled={busy} onClick={() => void call(sync.refreshCalendar)}>
-                  Refresh
-                </Button>
-                <Button {...btn} type="button" disabled={busy} aria-expanded={confirming} onClick={() => setConfirming(!confirming)}>
-                  Disconnect
-                </Button>
-              </>
-            ) : (
-              <Button {...btn} variant="primary" type="button" disabled={busy} onClick={() => void call(sync.connectCalendar)}>
-                Connect
+      <SettingRow
+        name={calendar?.connected ? 'Connected. Blocks go to your Time blocks calendar.' : 'Not connected.'}
+        meta={calendar?.connected && calendar.synced_at && `Last pushed ${when(calendar.synced_at, clock)}`}
+        trailing={
+          sync &&
+          (calendar?.connected ? (
+            <>
+              <Button {...btn} type="button" disabled={busy} onClick={() => void call(sync.refreshCalendar)}>
+                Refresh
               </Button>
-            )}
-          </div>
-        )}
-      </div>
+              <Button {...btn} type="button" disabled={busy} aria-expanded={confirming} onClick={() => setConfirming(!confirming)}>
+                Disconnect
+              </Button>
+            </>
+          ) : (
+            <Button {...btn} variant="primary" type="button" disabled={busy} onClick={() => void call(sync.connectCalendar)}>
+              Connect
+            </Button>
+          ))
+        }
+      />
       <Fold open={!!sync && !!calendar?.connected && confirming} className="stack8">
           <p>Your blocks stay here, and the Time blocks calendar is removed from Google. You can connect again any time.</p>
           <div className="row">
@@ -292,19 +284,12 @@ function Calendar(props: { layout: Layout }) {
         <>
           <h3>Your calendars</h3>
           {sources.map((s) => (
-            <div key={s.id} className={phone ? 'rowline' : 'setrow'}>
-              <label htmlFor={`cal-${s.id}`}>{s.name}</label>
-              <select id={`cal-${s.id}`} className="field" value={s.mode} onChange={(event) => void setMode.run(s.id, event.target.value as CalendarMode)}>
-                <option value="block">Blocks my time</option>
-                <option value="info">Just information</option>
-                <option value="ignore">Ignore</option>
-              </select>
-            </div>
+            <SettingRow
+              key={s.id}
+              name={s.name}
+              trailing={<Segmented<CalendarMode> label={s.name} options={MODES} value={s.mode} onChange={(mode) => void setMode.run(s.id, mode)} />}
+            />
           ))}
-          <p className="small quiet">
-            Blocks my time: planning avoids its events. Just information: its events show in the Week view, but planning ignores them and you can
-            schedule over them. Ignore: not shown anywhere.
-          </p>
         </>
       )}
     </Section>
@@ -369,173 +354,148 @@ function Away(props: { layout: Layout }) {
       {periods?.map((a) => {
         const text = `${formatDate(a.start)} to ${formatDate(a.end)}`;
         return (
-          <div key={a.id} className={phone ? 'rowline' : 'setrow'}>
-            <div className="between">
-              <span>{text}</span>
+          <SettingRow
+            key={a.id}
+            name={text}
+            trailing={
               <Button size="compact" type="button" aria-label={`Remove ${text}`} onClick={() => void remove(a.id, text)}>
                 Remove
               </Button>
-            </div>
-          </div>
+            }
+          />
         );
       })}
-      <p className="small quiet">Reminders are muted, practices aren't placed, and pace and reliability exclude these dates.</p>
+      <p className="settingmeta">Reminders are muted, practices aren't placed, and pace and reliability exclude these dates.</p>
     </Section>
   );
 }
 
 /** In a browser: whether this site may show notifications, with Turn on, which asks it, while that's undecided. */
-function BrowserNotifications(props: { permission: BrowserPermission; row: string; onAllowed(): void }) {
+function BrowserNotifications(props: { permission: BrowserPermission; onAllowed(): void }) {
   const { permission } = props;
   const state = useSyncExternalStore(permission.onChange, permission.state);
   if (state === 'granted') return null;
-  if (state === 'denied') {
-    return (
-      <div className={props.row}>
-        <span>Notifications are blocked in this browser's settings</span>
-      </div>
-    );
-  }
+  if (state === 'denied') return <SettingRow name="Notifications are blocked in this browser's settings" />;
   const turnOn = async () => {
     await permission.ask();
     if (permission.state() === 'granted') props.onAllowed();
   };
   return (
-    <div className={props.row}>
-      <span>Notifications are off in this browser</span>
-      <Button size="compact" type="button" aria-label="Turn on notifications" onClick={() => void turnOn()}>
-        Turn on
-      </Button>
+    <SettingRow
+      name="Notifications are off in this browser"
+      trailing={
+        <Button size="compact" type="button" aria-label="Turn on notifications" onClick={() => void turnOn()}>
+          Turn on
+        </Button>
+      }
+    />
+  );
+}
+
+/** How long before or after, under the switch it belongs to: 5, 10 or 15 minutes. `name` says it in full. */
+function DelaySlider(props: { label: string; name?: string; value: number; onChange(minutes: number): void }) {
+  const id = useId();
+  const words = `${props.value} minutes`;
+  return (
+    <div className="stack8 delay">
+      <div className="between">
+        <label className="small quiet" htmlFor={id}>
+          {props.label}
+        </label>
+        <span className="strong" aria-hidden>
+          {words}
+        </span>
+      </div>
+      <input id={id} type="range" min={5} max={15} step={5} value={props.value} aria-label={props.name} aria-valuetext={words} onChange={(event) => props.onChange(Number(event.target.value))} />
     </div>
   );
 }
 
 /** The heads-up before blocks start and end, kept on this device. */
-function HeadsUp(props: { row: string; switchRef: RefObject<HTMLInputElement | null> }) {
+function HeadsUp(props: { switchRef: RefObject<HTMLButtonElement | null> }) {
   const [on, setOn] = useHeadsUpOn();
   const lead = useHeadsUp();
   const [, setMin] = useHeadsUpMinState();
-  const id = useId();
-  const before = `${lead ?? HEADS_UP_MINUTES[0]} minutes`;
   return (
-    <div className={props.row}>
-      <label className="taskrow">
-        <Checkbox ref={props.switchRef} checked={on} onChange={() => setOn(!on)} />
-        <span>Notify before block start and end</span>
-      </label>
-      <p className="small quiet">For this device only.</p>
-      {lead && (
-        <div className="stack8 delay">
-          <div className="between">
-            <label className="small quiet" htmlFor={id}>
-              Before
-            </label>
-            <span className="strong" aria-hidden>
-              {before}
-            </span>
-          </div>
-          <input
-            id={id}
-            type="range"
-            min={HEADS_UP_MINUTES[0]}
-            max={HEADS_UP_MINUTES.at(-1)}
-            step={5}
-            value={lead}
-            aria-label="Before block start and end"
-            aria-valuetext={before}
-            onChange={(event) => setMin(Number(event.target.value))}
-          />
-        </div>
-      )}
-    </div>
+    <SwitchRow switchRef={props.switchRef} label="Notify before block start and end" meta="For this device only." checked={on} onChange={setOn}>
+      {lead && <DelaySlider label="Before" name="Before block start and end" value={lead} onChange={setMin} />}
+    </SwitchRow>
   );
 }
 
-function Reminders(props: { layout: Layout }) {
+function Reminders() {
   const { platform } = useApp();
   const { data: settings } = useQuery((sql) => getSettings(sql), []);
-  const id = useId();
-  const headsUp = useRef<HTMLInputElement>(null);
+  const headsUp = useRef<HTMLButtonElement>(null);
   const set = useMutation(async (w, patch: Partial<ReminderSettings>) => {
     const { reminders } = await getSettings(w.sql);
     await updateSettings(w, { reminders: { ...reminders, ...patch } });
   });
   if (!settings) return null;
   const r = settings.reminders;
-  const row = props.layout === 'phone' ? 'rowline' : 'setrow';
   const browser = platform.notifications.permission;
-  const toggle = (key: 'block_start' | 'check_in' | 'block_end', label: string) => (
-    <label className="taskrow">
-      <Checkbox checked={r[key]} onChange={() => void set.run({ [key]: !r[key] })} />
-      <span>{label}</span>
-    </label>
-  );
-  const delay = `${r.check_in_delay_min} minutes`;
+  const toggle = (key: 'block_start' | 'check_in' | 'block_end') => ({ checked: r[key], onChange: (on: boolean) => void set.run({ [key]: on }) });
   return (
     <Section title="Reminders">
-      {browser && <BrowserNotifications permission={browser} row={row} onAllowed={() => headsUp.current?.focus()} />}
+      {browser && <BrowserNotifications permission={browser} onAllowed={() => headsUp.current?.focus()} />}
       {/* A browser that can't show a page's notifications gets no heads-up. */}
-      {(platform.kind !== 'web' || browser) && <HeadsUp row={row} switchRef={headsUp} />}
-      <div className={row}>{toggle('block_start', 'Notify at block start')}</div>
-      <div className={row}>
-        {toggle('check_in', "Ask if I've started, unless I already tapped Start")}
-        {r.check_in && <p className="small quiet">{`A paused block also gets one reminder after ${PAUSE_REMINDER_MIN} minutes.`}</p>}
-        {r.check_in && (
-          <div className="stack8 delay">
-            <div className="between">
-              <label className="small quiet" htmlFor={id}>
-                After
-              </label>
-              <span className="strong">{delay}</span>
-            </div>
-            <input
-              id={id}
-              type="range"
-              min={5}
-              max={15}
-              step={5}
-              value={r.check_in_delay_min}
-              aria-valuetext={delay}
-              onChange={(event) => void set.run({ check_in_delay_min: Number(event.target.value) })}
-            />
-          </div>
-        )}
-      </div>
-      <div className={row}>{toggle('block_end', 'Ask at block end')}</div>
-      <div className={row}>
-        <label className="taskrow">
-          <Checkbox checked={r.planning !== false} onChange={() => void set.run({ planning: r.planning === false })} />
-          <span>Remind me when next week's planning has no time</span>
-        </label>
-      </div>
+      {(platform.kind !== 'web' || browser) && <HeadsUp switchRef={headsUp} />}
+      <SwitchRow label="Notify at block start" {...toggle('block_start')} />
+      <SwitchRow
+        label="Ask if I've started, unless I already tapped Start"
+        meta={r.check_in ? `A paused block also gets one reminder after ${PAUSE_REMINDER_MIN} minutes.` : undefined}
+        {...toggle('check_in')}
+      >
+        {r.check_in && <DelaySlider label="After" value={r.check_in_delay_min} onChange={(m) => void set.run({ check_in_delay_min: m })} />}
+      </SwitchRow>
+      <SwitchRow label="Ask at block end" {...toggle('block_end')} />
+      <SwitchRow label="Remind me when next week's planning has no time" checked={r.planning !== false} onChange={(on) => void set.run({ planning: on })} />
     </Section>
   );
 }
 
-const APPEARANCES = [
+const APPEARANCES: readonly (readonly [AppearanceName, string])[] = [
   ['system', 'System'],
   ['light', 'Light'],
   ['dark', 'Dark'],
-] as const;
+];
+
+/** One of the three sets of colours: its name, by a swatch drawn in its own. */
+const swatch = (colors: Colors, name: string): readonly [Colors, ReactNode] => [
+  colors,
+  <span key={colors} className="colorsname">
+    <span className="colorsswatch" data-colors={colors} aria-hidden="true">
+      <i />
+      <i />
+      <i />
+      <i />
+    </span>
+    {name}
+  </span>,
+];
+const COLORS = [swatch('brown', 'Brown'), swatch('orange', 'Orange'), swatch('blue', 'Blue')];
+
+const TEXT_SIZES: readonly (readonly [TextSize, string])[] = [
+  ['default', 'Default'],
+  ['large', 'Large'],
+  ['larger', 'Larger'],
+];
 
 function Appearance(props: { layout: Layout }) {
   const appearance = useAppearance();
+  const colors = useColors();
+  const size = useTextSize();
   return (
     <Section title="Appearance">
-      <div className="row" role="group" aria-label="Appearance">
-        {APPEARANCES.map(([value, label]) => (
-          <button
-            key={value}
-            type="button"
-            className={`dchip${appearance === value ? ' on' : ''}`}
-            aria-pressed={appearance === value}
-            onClick={() => setAppearance(value)}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-      <p className={props.layout === 'phone' ? 'small quiet' : 'quiet'}>System follows this device's light or dark setting. Kept on this device only.</p>
+      <SettingRow
+        name="System follows this device."
+        trailing={<Segmented<AppearanceName> label="Appearance" options={APPEARANCES} value={appearance} onChange={setAppearance} />}
+      />
+      <SettingRow name="Colors" trailing={<Segmented<Colors> label="Colors" options={COLORS} value={colors} onChange={setColors} />} />
+      {/* An iPhone follows its own setting. A browser's window made narrow keeps the choice, and so the way back from it. */}
+      {(props.layout === 'desktop' || size !== 'default') && (
+        <SettingRow name="Text size" trailing={<Segmented<TextSize> label="Text size" options={TEXT_SIZES} value={size} onChange={setTextSize} />} />
+      )}
     </Section>
   );
 }
@@ -545,32 +505,29 @@ function ProcessKeys() {
   const [on, set] = useProcessKeys();
   return (
     <Section title="Keyboard">
-      <div className="setrow">
-        <label className="taskrow">
-          <Checkbox checked={on} onChange={() => set(!on)} />
-          <span>Single-key shortcuts</span>
-        </label>
-      </div>
-      <p className="quiet">
-        Keys such as S to skip in Process and P to pause on Today work on their own, away from a field. Off, hold Option or Alt with the key, so speech input
-        can't press them.
-        For this device only.
-      </p>
+      <SwitchRow
+        label="Single-key shortcuts"
+        meta="S skips in Process, P pauses on Today. Off: hold Option or Alt with the key. For this device only."
+        checked={on}
+        onChange={set}
+      />
     </Section>
   );
 }
 
 /** Opens the Data retention page, which says what's kept and for how long. */
-function DataRetention(props: { layout: Layout }) {
+function DataRetention() {
   const nav = useNav();
   return (
     <Section title="Data retention">
-      <div className={props.layout === 'phone' ? 'stack8' : 'setrow'}>
-        <span className={props.layout === 'phone' ? 'small' : undefined}>How long your history is kept before it's removed.</span>
-        <Button size="compact" type="button" onClick={() => nav.go('settings', { page: 'retention' })}>
-          Data retention
-        </Button>
-      </div>
+      <SettingRow
+        name="How long your history is kept before it's removed."
+        trailing={
+          <Button size="compact" type="button" onClick={() => nav.go('settings', { page: 'retention' })}>
+            Data retention
+          </Button>
+        }
+      />
     </Section>
   );
 }
@@ -579,15 +536,13 @@ function DataRetention(props: { layout: Layout }) {
  * Whether this device reports how the app runs, and its recent errors and syncs as a file, for looking into a problem
  * (core/diagnosticLog.ts).
  */
-function Diagnostics(props: { layout: Layout }) {
+function Diagnostics() {
   const { platform, db, clock, sync } = useApp();
   const [reports, setReports] = useDiagnostics();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
-  const phone = props.layout === 'phone';
-  const row = phone ? 'rowline' : 'setrow';
-  const toggle = () => {
-    const next = reports.on ? { on: false } : { on: true, since: nowInstant(clock).slice(0, 10) };
+  const toggle = (on: boolean) => {
+    const next = !on ? { on: false } : { on: true, since: nowInstant(clock).slice(0, 10) };
     setReports(next);
     sync?.setReports(next);
   };
@@ -605,21 +560,15 @@ function Diagnostics(props: { layout: Layout }) {
   };
   return (
     <Section title="Diagnostics">
-      <div className={row}>
-        <div>
-          <label className="taskrow">
-            <Checkbox checked={reports.on} onChange={toggle} />
-            <span>Send diagnostics</span>
-          </label>
-          <p className="small quiet">How the app runs on this device.</p>
-        </div>
-      </div>
-      <div className={row}>
-        <span className={phone ? 'small' : undefined}>{`This device's errors and syncs from the last ${MAX_LOG_AGE_DAYS} days.`}</span>
-        <Button size="compact" type="button" disabled={busy} onClick={() => void save()}>
-          Export diagnostic log
-        </Button>
-      </div>
+      <SwitchRow label="Send diagnostics" meta="How the app runs on this device." checked={reports.on} onChange={toggle} />
+      <SettingRow
+        name={`This device's errors and syncs from the last ${MAX_LOG_AGE_DAYS} days.`}
+        trailing={
+          <Button size="compact" type="button" disabled={busy} onClick={() => void save()}>
+            Export diagnostic log
+          </Button>
+        }
+      />
     </Section>
   );
 }
@@ -709,47 +658,51 @@ function CaptureKeys() {
   };
   return (
     <Section title="Capture shortcut">
-      <div className="setrow">
-        <div className="stack8">
-          <span>
+      <SettingRow
+        name={
+          <>
             Opens capture from anywhere: <span className="strong">{shortcutLabel(shortcut.accelerator)}</span>
-          </span>
-          {!shortcut.registered && <span className="small">Another app is using these keys, so they don't open capture. Choose others.</span>}
-          <span className="small quiet" role="status">
-            {said}
-          </span>
-        </div>
-        <div className="row">
-          {listening ? (
-            // Focus has to be on it to hear the keys.
-            <Button variant="primary" size="compact" type="button" autoFocus onKeyDown={onKeyDown} onBlur={() => setListening(false)}>
-              Press the new keys, or Escape
-            </Button>
-          ) : (
-            <Button
-              size="compact"
-              type="button"
-              onClick={() => {
-                setSaid('');
-                setListening(true);
-              }}
-            >
-              Change
-            </Button>
-          )}
-          {shortcut.accelerator !== DEFAULT_SHORTCUT && (
-            <Button size="compact" type="button" onClick={() => void choose(DEFAULT_SHORTCUT)}>
-              Use {shortcutLabel(DEFAULT_SHORTCUT)}
-            </Button>
-          )}
-        </div>
-      </div>
+          </>
+        }
+        meta={
+          <>
+            {!shortcut.registered && <span className="settingsays">Another app is using these keys, so they don't open capture. Choose others.</span>}
+            <span role="status">{said}</span>
+          </>
+        }
+        trailing={
+          <>
+            {listening ? (
+              // Focus has to be on it to hear the keys.
+              <Button variant="primary" size="compact" type="button" autoFocus onKeyDown={onKeyDown} onBlur={() => setListening(false)}>
+                Press the new keys, or Escape
+              </Button>
+            ) : (
+              <Button
+                size="compact"
+                type="button"
+                onClick={() => {
+                  setSaid('');
+                  setListening(true);
+                }}
+              >
+                Change
+              </Button>
+            )}
+            {shortcut.accelerator !== DEFAULT_SHORTCUT && (
+              <Button size="compact" type="button" onClick={() => void choose(DEFAULT_SHORTCUT)}>
+                Use {shortcutLabel(DEFAULT_SHORTCUT)}
+              </Button>
+            )}
+          </>
+        }
+      />
     </Section>
   );
 }
 
 /** Updates download by themselves; this shows where they're at and lets someone check or switch now. */
-function Updates(props: { layout: Layout; updates: Updater }) {
+function Updates(props: { updates: Updater }) {
   const { updates } = props;
   const { platform, clock } = useApp();
   const status = useSyncExternalStore(updates.subscribe, updates.status);
@@ -810,30 +763,34 @@ function Updates(props: { layout: Layout; updates: Updater }) {
   const check = card ? card.check : true;
   return (
     <Section title="Updates">
-      <div className={props.layout === 'phone' ? 'stack8' : 'setrow'}>
-        <div className="stack8">
-          <span>{`Version ${updates.version}`}</span>
-          {line && <span className="small quiet">{line}</span>}
-          {status.state === 'app-downloading' && (
-            <div className="updbar" role="progressbar" aria-label="Downloading an update" aria-valuemin={0} aria-valuemax={100} aria-valuenow={status.percent}>
-              <i style={{ width: `${status.percent}%` }} />
-            </div>
-          )}
-          {card?.note && <span className="small quiet">{card.note}</span>}
-          {how && <span className="small quiet">{how}</span>}
-          <span className="sr" role="status">
-            {said}
-          </span>
-        </div>
-        <div className="row">
-          {actions.map(action)}
-          {check && (
-            <Button {...btn} type="button" disabled={status.state === 'checking'} onClick={() => void updates.check()}>
-              Check for updates
-            </Button>
-          )}
-        </div>
-      </div>
+      <SettingRow
+        name={`Version ${updates.version}`}
+        meta={
+          <>
+            {line && <span>{line}</span>}
+            {status.state === 'app-downloading' && (
+              <div className="updbar" role="progressbar" aria-label="Downloading an update" aria-valuemin={0} aria-valuemax={100} aria-valuenow={status.percent}>
+                <i style={{ width: `${status.percent}%` }} />
+              </div>
+            )}
+            {card?.note && <span>{card.note}</span>}
+            {how && <span>{how}</span>}
+            <span className="sr" role="status">
+              {said}
+            </span>
+          </>
+        }
+        trailing={
+          <>
+            {actions.map(action)}
+            {check && (
+              <Button {...btn} type="button" disabled={status.state === 'checking'} onClick={() => void updates.check()}>
+                Check for updates
+              </Button>
+            )}
+          </>
+        }
+      />
       {howTo && download && <HowToUpdate download={download} onClose={() => setHowTo(false)} />}
     </Section>
   );
@@ -851,19 +808,20 @@ export default function Screen(props: ScreenProps) {
     <div className={layout === 'phone' ? 'stack settings' : 'wrap stack32 settings'}>
       <h1>Settings</h1>
       <Account layout={layout} />
-      <AvailableHours layout={layout} />
-      <Cadence layout={layout} />
-      <Calendar layout={layout} />
+      <AvailableHours />
+      <Cadence />
+      <Calendar />
       <Away layout={layout} />
-      <Reminders layout={layout} />
+      <Reminders />
       <Appearance layout={layout} />
+      <Tutorials />
       {layout === 'phone' && <TagsRow />}
       {layout === 'desktop' && <ProcessKeys />}
       {layout === 'desktop' && <TagsSection />}
       <CaptureKeys />
-      {updates && <Updates layout={layout} updates={updates} />}
-      <DataRetention layout={layout} />
-      <Diagnostics layout={layout} />
+      {updates && <Updates updates={updates} />}
+      <DataRetention />
+      <Diagnostics />
       {/* App Review wants the privacy policy findable in the app (guideline 5.1.1(i)). A target="_blank" link opens in the
           system browser on Electron and iOS too. */}
       <div className="row links">

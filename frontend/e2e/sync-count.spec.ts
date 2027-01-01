@@ -27,7 +27,7 @@ async function signedInAndStill(page: Page, baseURL: string) {
   await openSeeded(page);
   await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
   // Saved before the sign-in and the reload, as telemetry.spec.ts explains.
-  await saved(page, 'setup_done_at');
+  await saved(page, '"setup_done_at":"');
   await signIn(page);
   await page.reload();
   await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
@@ -99,25 +99,28 @@ test('a launch makes one sync, and an idle hour one every 5 minutes, with no oth
   expect(count.pushed()).toEqual(Array(12).fill(0));
 });
 
-test('one edit makes one push, and three edits in 2 seconds make one too', async ({ page, baseURL }, info) => {
-  const phone = info.project.name === 'phone';
+test('one edit makes one push', async ({ page, baseURL }, info) => {
   const count = await signedInAndStill(page, baseURL!);
-  await capture(page, phone, 'Return the books');
+  await capture(page, info.project.name === 'phone', 'Return the books');
   expect(count.syncs()).toBe(0);
   await page.clock.runFor('00:02');
   await expect.poll(count.syncs).toBe(1);
   expect(count.pushed()).toEqual([1]);
+});
 
+test("three edits in 2 seconds make one push, and nothing more before the timer's sync", async ({ page, baseURL }, info) => {
+  const phone = info.project.name === 'phone';
+  const count = await signedInAndStill(page, baseURL!);
   await capture(page, phone, 'Buy stamps');
   await capture(page, phone, 'Call the bank');
   await capture(page, phone, 'Fix the gate');
   await page.clock.runFor('00:02');
-  await expect.poll(count.syncs).toBe(2);
-  expect(count.pushed()).toEqual([1, 3]);
-  // Nothing more before the timer's sync, 5 minutes after the launch's, about a minute and a half from here.
+  await expect.poll(count.syncs).toBe(1);
+  expect(count.pushed()).toEqual([3]);
+  // The timer's comes 5 minutes after the launch's, about a minute and a half from here.
   await page.clock.runFor('03:00');
-  await expect.poll(count.syncs).toBe(2);
-  expect(count.requests()).toBe(2);
+  await expect.poll(count.syncs).toBe(1);
+  expect(count.requests()).toBe(1);
 });
 
 test('Sync now makes one sync', async ({ page, baseURL }, info) => {

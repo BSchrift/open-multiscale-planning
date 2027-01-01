@@ -6,7 +6,7 @@ import type { BrowserContext, Locator, Page } from '@playwright/test';
 import { addDays, formatDate, weekStart } from '../../src/core/dates';
 import { clearLeftChecks, putPromptsAway, timezoneWithRoom, workJourney } from '../deployed/journey';
 import { openProject as openOnPlan, processTo } from '../journeys/journey';
-import { account, changeDay, go, goalCard, oneOffRow, openCards, openGoal, openSeeded, pane, planStretch, readRecord, sayDelete, seed, setDate, syncNow, taskRow, wayIntoPlanning } from '../seed';
+import { account, changeDay, go, goalCard, oneOffRow, openCards, openGoal, openSeeded, pane, planStretch, readRecord, sayDelete, seed, setDate, startPlanningOnToday, syncNow, taskRow, wayIntoPlanning } from '../seed';
 import type { Seed } from '../seed';
 import { capture, closeDevices, daysAhead, DELETED, deleteAccount, deleteFromInbox, device, oneOff, signIn } from '../stack/devices';
 import { target } from '../stack/target';
@@ -71,6 +71,9 @@ const oldSavesNotes = () => {
 const noOlderThanNotes = 'The bundle before saves no notes, so it has no Save as note to test.';
 
 /** Notes what the page logs as an error, such as a query the database refused. */
+/** An on-off setting: a switch, or in the bundle before a tick. */
+const onOff = (page: Page, name: string) => pane(page, 'Settings').getByRole('switch', { name }).or(pane(page, 'Settings').getByRole('checkbox', { name }));
+
 function consoleErrors(page: Page, errors: string[], name: Bundle) {
   page.on('console', (message) => {
     if (message.type() === 'error') errors.push(`${name}: ${message.text()}`);
@@ -364,6 +367,43 @@ test.describe('one device', () => {
     await expectTicked(page, 'Renew the library card');
     await tick(page, 'Sort old photos', errors);
     await everyScreen(page);
+    expect(errors).toEqual([]);
+  });
+
+  test('an update shows somebody who used the bundle before no tutorial, wherever they go, till they ask for one', async ({ context }) => {
+    const errors: string[] = [];
+    await context.addCookies([bundle('old')]);
+    let page = await launch(context, 'old', errors);
+    // With the week still to plan.
+    await openSeeded(page, week.filter((r) => r.type !== 'week_plan'));
+    /** Every screen, planning the week and planning a stretch, each for long enough that a tutorial would have come. */
+    const everywhere = async () => {
+      await everyScreen(page);
+      await go(page, 'Today');
+      await startPlanningOnToday(page);
+      for (const step of [/Pick/, /Schedule/, /Review/, /Inbox/]) {
+        await page.getByRole('navigation', { name: 'Planning steps' }).getByRole('button', { name: step }).click();
+        await page.waitForTimeout(1000);
+        await expect(page.locator('.tour')).toHaveCount(0);
+      }
+      await page.getByRole('button', { name: 'Save and exit' }).click();
+      await go(page, 'Plan');
+      await planStretch(page, pane(page, 'Plan'));
+      await page.waitForTimeout(1000);
+      await expect(page.locator('.tour')).toHaveCount(0);
+      await page.getByRole('button', { name: 'Save and exit' }).click();
+    };
+    await everywhere();
+    page = await relaunch(page, 'new', errors);
+    await everywhere();
+    // Another day, and nothing was remembered of any.
+    page = await relaunch(page, 'new', errors, 1);
+    await everywhere();
+    expect(await page.evaluate(() => Object.keys(localStorage).filter((key) => key.includes('tour')))).toEqual([]);
+
+    await go(page, 'Settings');
+    await pane(page, 'Settings').getByRole('button', { name: 'Show again: Around the app' }).click();
+    await expect(page.locator('.tour[data-state="shown"] .tour-tip')).toBeVisible();
     expect(errors).toEqual([]);
   });
 
@@ -746,20 +786,20 @@ test.describe('one device', () => {
     let page = await launch(context, 'new', errors);
     await openSeeded(page, week);
     await go(page, 'Settings');
-    const weekly = () => pane(page, 'Settings').getByRole('checkbox', { name: "Remind me when next week's planning has no time" });
+    const weekly = () => onOff(page, "Remind me when next week's planning has no time");
     await weekly().click();
     await expect(weekly()).not.toBeChecked();
 
     // The bundle before writes the reminders back whole when it changes one.
     page = await relaunch(page, 'old', errors);
     await go(page, 'Settings');
-    await pane(page, 'Settings').getByRole('checkbox', { name: 'Ask at block end' }).click();
-    await expect(pane(page, 'Settings').getByRole('checkbox', { name: 'Ask at block end' })).not.toBeChecked();
+    await onOff(page, 'Ask at block end').click();
+    await expect(onOff(page, 'Ask at block end')).not.toBeChecked();
 
     page = await relaunch(page, 'new', errors);
     await go(page, 'Settings');
     await expect(weekly()).not.toBeChecked();
-    await expect(pane(page, 'Settings').getByRole('checkbox', { name: 'Ask at block end' })).not.toBeChecked();
+    await expect(onOff(page, 'Ask at block end')).not.toBeChecked();
     expect(errors).toEqual([]);
   });
 
@@ -906,8 +946,8 @@ test.describe('one device', () => {
     await expect(page.locator('.toast')).toContainText('Added Buy a bike lock to One offs.');
     await page.getByRole('dialog', { name: 'Process Inbox' }).getByRole('button', { name: 'Exit' }).click();
     await go(page, 'Settings');
-    await pane(page, 'Settings').getByRole('checkbox', { name: 'Ask at block end' }).click();
-    await expect(pane(page, 'Settings').getByRole('checkbox', { name: 'Ask at block end' })).not.toBeChecked();
+    await onOff(page, 'Ask at block end').click();
+    await expect(onOff(page, 'Ask at block end')).not.toBeChecked();
     // Each change landed, and every tag and colour is still there.
     expect(await readRecord(page, 'task', 'ti1')).toMatchObject({ kind: 'one_off' });
     expect(await readRecord(page, 'task', 'tp1')).toMatchObject({ title: 'Outline chapters six and seven' });

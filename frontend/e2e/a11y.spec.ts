@@ -102,6 +102,8 @@ for (const scheme of ['light', 'dark'] as const) {
   test(`the cards short blocks rise as pass axe's WCAG A and AA rules, ${scheme}`, async ({ page }, info) => {
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
     await page.clock.install({ time: BREAD_DAY });
+    // At the smallest zoom, where blocks this short are too close to press one at a time.
+    await page.addInitScript(() => localStorage.setItem('multiscale.today.desktopZoom', '30'));
     await openSeeded(page, SHORT_BLOCKS);
     // What comes in above the day moves the blocks down, so it's in before one is pressed.
     await todayRead(page);
@@ -320,6 +322,29 @@ for (const scheme of ['light', 'dark'] as const) {
     const phone = info.project.name === 'phone';
     const { nav, errors } = await start(page, scheme, phone);
     await dialog(page, 'Capture', () => (phone ? page.getByRole('button', { name: 'Capture a task' }) : nav.getByRole('button', { name: /^Capture/ })).click());
+    // Make it a…'s list, the projects, and a project's own fields with its dates and what it leaves out. By keyboard, as a
+    // press on a list just opened does nothing for half a second.
+    const sheet = page.getByRole('dialog', { name: 'Capture', exact: true });
+    await (phone ? page.getByRole('button', { name: 'Capture a task' }) : nav.getByRole('button', { name: /^Capture/ })).click();
+    await sheet.getByRole('slider', { name: 'Time estimate' }).press('PageUp');
+    await sheet.locator('.capmake').press('Enter');
+    await screenStill(page);
+    await check(page, "Make it a…'s list");
+    const row = (name: string) => page.getByRole(phone ? 'button' : 'menuitem', { name, exact: true });
+    await row('Task in a project…').press('Enter');
+    await expect(page.getByRole('dialog', { name: 'Task in a project' })).toBeVisible();
+    await screenStill(page);
+    await check(page, "Make it a…'s projects");
+    await page.keyboard.press('Escape');
+    await sheet.locator('.capmake').press('Enter');
+    await row('Project').press('Enter');
+    await expect(sheet.getByText('Leaves out')).toBeVisible();
+    await sheet.getByRole('button', { name: 'Change dates' }).press('Enter');
+    await screenStill(page);
+    await check(page, 'A project in Capture');
+    await sheet.getByRole('button', { name: 'Back', exact: true }).press('Enter');
+    await sheet.getByRole('button', { name: 'Cancel', exact: true }).press('Enter');
+    await expect(sheet).toHaveCount(0);
 
     const inbox = nav.getByRole('button', { name: /^Inbox/ });
     await inbox.click();

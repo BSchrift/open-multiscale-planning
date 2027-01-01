@@ -7,7 +7,6 @@ import {
   plannedByKind,
   pushbackLately,
   recentPushback,
-  ringColor,
   tickedMinutes,
   weekAlerts,
   weeklyAims,
@@ -132,24 +131,6 @@ describe('pushbackLately', () => {
     // Sep 28 is the fifth week back and this week isn't over, so both stay out of the average.
     expect(pushbackLately(plans, data, clock)).toBe(60);
     expect(pushbackLately([{ ...finished('2026-10-26'), finished_at: null }], data, clock)).toBe(0);
-  });
-});
-
-describe('ringColor', () => {
-  const red = (share: number) => Number(/var\(--danger\) (\d+)%/.exec(ringColor(share))![1]);
-
-  it("is the theme's blue when empty and its red when full or past it", () => {
-    expect(ringColor(0)).toBe('color-mix(in srgb, var(--danger) 0%, var(--accent))');
-    expect(ringColor(1)).toBe('color-mix(in srgb, var(--danger) 100%, var(--accent))');
-    expect(ringColor(2)).toBe(ringColor(1));
-    expect(ringColor(-1)).toBe(ringColor(0));
-  });
-
-  it('moves toward red as it fills, and half full still looks calm', () => {
-    expect(red(0.25)).toBeLessThan(red(0.5));
-    expect(red(0.5)).toBeLessThan(red(0.75));
-    expect(red(0.75)).toBeLessThan(red(0.95));
-    expect(red(0.5)).toBe(25);
   });
 });
 

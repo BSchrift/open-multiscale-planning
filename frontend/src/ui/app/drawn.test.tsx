@@ -88,7 +88,7 @@ const cases: Case[] = [
     drawn: () => !!pane('Inbox') && !!within(pane('Inbox')!).queryByRole('button', { name: 'Process 1 item' }),
   },
   // Each row's line, which More reads for it.
-  { mark: 'more:drawn', layout: 'phone', tab: 'More', pane: 'More', drawn: () => holds('More', /^Nothing done yet today$/) },
+  { mark: 'more:drawn', layout: 'phone', tab: 'More', pane: 'More', seed: (w) => w.create('task', { kind: 'one_off', title: 'Buy stamps', done_at: '2026-11-02T14:00:00Z' }), drawn: () => holds('More', /^1 done today$/) },
 ];
 
 describe('drawn marks', () => {

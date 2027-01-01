@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { answerBlocks } from './blocks';
 import { fixedClock } from './clock';
 import type { Sql } from './db';
-import { doneOn, DonePages, doneShown, findDone, loadDone, loadDonePage, unmarkedOf } from './done';
+import { doneOn, DonePages, doneShown, doneWords, findDone, loadDone, loadDonePage, unmarkedOf } from './done';
 import type { DoneDay, DonePage, DoneRecords, FinishDay, SeenFinish } from './done';
 import { expireLocal } from './expiry';
 import { finishTags, SQL } from './queries';
@@ -85,6 +85,15 @@ function sample(): DoneRecords {
 
 const finished = (day: DoneDay) => day.finished.map((f) => f.title);
 const worked = (day: DoneDay) => day.worked.map((w) => w.block.title);
+
+describe("the day's one line", () => {
+  it('says what was finished and the time worked, each only when there is some, and nothing with neither', () => {
+    expect(doneWords({ finished: 4, worked_min: 270 })).toEqual({ shown: '4 done · 4h 30m worked', said: '4 done, 4h 30m worked' });
+    expect(doneWords({ finished: 0, worked_min: 150 })).toEqual({ shown: '2h 30m worked', said: '2h 30m worked' });
+    expect(doneWords({ finished: 3, worked_min: 0 })).toEqual({ shown: '3 done', said: '3 done' });
+    expect(doneWords({ finished: 0, worked_min: 0 })).toBeNull();
+  });
+});
 
 describe('a day’s done list', () => {
   it('reads the mockups’ sample day: what was finished, time worked, and what is waiting for an answer', () => {

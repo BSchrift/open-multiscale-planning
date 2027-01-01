@@ -37,7 +37,7 @@ function PlanCard({ plan, onOpen, onProject }: CardsProps) {
   // Its button lies over the whole card, and under its bars and the control for cut names. What's drawn is outside it, so the words on
   // it are the start of its name, which goes on to say what's drawn (WCAG 2.5.3 Label in Name).
   return (
-    <section className={`card pccard${now.length ? ' pcnamed' : ''}`} data-card={PLAN}>
+    <section className={`card pccard${now.length ? ' pcnamed' : ''}`} data-card={PLAN} data-tour="plan-cards">
       <button type="button" className="pcopen" aria-label={`Current plan, ${when}${dates ? `, ${dates}` : ''}. ${saidPlan(now)}`} onClick={open}>
         <span className="pctop">
           <span className="pcname strong">Current plan</span> <span className="pcwhen small quiet">{when}</span>
@@ -123,7 +123,7 @@ export function Cards(props: CardsProps) {
       <PlanCard {...props} />
       {plan.data.practices.some((p) => p.state === 'active') && <KeptLine list={kept} />}
       {plan.cards.length > 0 && (
-        <div className="pcgoals">
+        <div className="pcgoals" data-tour="plan-cards">
           {plan.cards.map((card) => (
             <section key={card.key} className="card pccard" data-card={card.key}>
               <GoalName plan={plan} card={card} onOpen={() => props.onOpen(card.key)} />

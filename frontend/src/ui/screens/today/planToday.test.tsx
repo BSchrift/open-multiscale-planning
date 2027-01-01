@@ -151,6 +151,26 @@ describe('Plan today', () => {
     await waitFor(() => expect(within(sheet).getByRole('button', { name: 'Add day or time: Buy rye flour' })).toHaveFocus());
   });
 
+  for (const name of ['Plan today', 'Unscheduled'] as const) {
+    it(`on phone, what a task's popup opened from ${name} saved is said in the sheet too, with Undo, as the popup closes`, async () => {
+      const t = await open(morning, { layout: 'phone' });
+      let sheet = await plan('phone');
+      if (name === 'Unscheduled') {
+        await userEvent.click(within(sheet).getByRole('button', { name: 'Unscheduled this week' }));
+        sheet = await dialog('Unscheduled');
+      }
+      await userEvent.click(within(sheet).getByRole('button', { name: /^Buy rye flour, / }));
+      const popup = await dialog('Buy rye flour');
+      fireEvent.keyDown(await within(popup).findByRole('slider', { name: 'Time estimate' }), { key: 'PageUp' });
+      await userEvent.click(within(popup).getByRole('button', { name: 'Save' }));
+      expect(await within(sheet).findByText(/^Saved Buy rye flour\./)).toBeInTheDocument();
+      expect(document.querySelector('.toast')).toBeNull();
+      expect((await getRecord(t.db, 'task', 'flour'))?.estimate_min).not.toBe(15);
+      await userEvent.click(within(sheet).getByRole('button', { name: 'Undo' }));
+      await waitFor(async () => expect((await getRecord(t.db, 'task', 'flour'))?.estimate_min).toBe(15));
+    });
+  }
+
   it("the day's own tasks are offered its open times first", async () => {
     // At 9pm an hour is left: enough for both of today's, and one of the unscheduled.
     await open(morning, { layout: 'phone', now: at('21:00') });

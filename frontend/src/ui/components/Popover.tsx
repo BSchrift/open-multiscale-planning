@@ -8,6 +8,7 @@ import { createPortal } from 'react-dom';
 import { FlowFrame } from '../app/nav';
 import { useApp } from '../app/store';
 import { asksFirst } from './editors/useLeave';
+import { cutter, keepIn, placed } from './keepIn';
 import { Sheet } from './Sheet';
 import type { Heading } from './Sheet';
 import { useDialogFocus } from './useDialogFocus';
@@ -41,30 +42,20 @@ function Anchored(props: { label: string; onClose(): void; children: ReactNode }
   // The room left below it in the window, for one that must fit there, such as Pick's in the sticky This week column,
   // which the page can't scroll into view. One that doesn't fit below but fits above its anchor opens above it instead,
   // so its Save is never off the bottom of the window. Measured again as its contents grow, such as once what it edits
-  // has loaded; the room is the anchor's, so opening above doesn't change it.
-  // shortcut: resizing the window while it's open keeps the old room; measure on resize if someone hits that.
+  // has loaded, and as the page changes size; the room is the anchor's, so opening above doesn't change it.
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const measure = () => {
+    return placed(el, () => {
+      // First, since moving in can make it narrower, and so taller.
+      keepIn(el);
       const anchor = el.offsetParent?.getBoundingClientRect();
       const below = Math.max(0, window.innerHeight - (anchor?.bottom ?? 0) - EDGE);
-      const above = Math.max(0, (anchor?.top ?? 0) - EDGE);
+      const above = Math.max(0, (anchor?.top ?? 0) - Math.max(0, cutter(el)?.getBoundingClientRect().top ?? 0) - EDGE);
       const up = el.offsetHeight > below && el.offsetHeight <= above;
       el.classList.toggle('up', up);
       el.style.setProperty('--room', `${up ? above : below}px`);
-      // Moved in from a side of the page that would cut it off: hung from the end of a row in a narrow column, it can
-      // reach under the sidebar.
-      el.style.translate = '';
-      const [box, page] = [el.getBoundingClientRect(), el.closest('.pane')?.getBoundingClientRect()];
-      const [left, right] = [Math.max(0, page?.left ?? 0) + EDGE / 2, Math.min(window.innerWidth, page?.right ?? window.innerWidth) - EDGE / 2];
-      const by = box.left < left ? left - box.left : Math.min(0, right - box.right);
-      if (box.width && by) el.style.translate = `${by}px`;
-    };
-    measure();
-    const sized = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
-    sized?.observe(el);
-    return () => sized?.disconnect();
+    });
   }, [ref]);
   return (
     <div ref={ref} className="panel stack8 qpop popover" role="dialog" aria-label={props.label} tabIndex={-1}>

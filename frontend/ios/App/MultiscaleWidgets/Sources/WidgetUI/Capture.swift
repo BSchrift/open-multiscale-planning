@@ -60,11 +60,13 @@ public struct CaptureView: View {
 /// and the corner iOS gives a widget. The render tests draw every widget in one.
 public struct WidgetFrame<Content: View>: View {
     let look: WidgetLook
+    let colors: Snapshot.Colors
     let size: CGSize
     let content: Content
 
-    public init(look: WidgetLook, size: CGSize, @ViewBuilder content: () -> Content) {
+    public init(look: WidgetLook, colors: Snapshot.Colors = .brown, size: CGSize, @ViewBuilder content: () -> Content) {
         self.look = look
+        self.colors = colors
         self.size = size
         self.content = content()
     }
@@ -75,19 +77,20 @@ public struct WidgetFrame<Content: View>: View {
             .frame(width: size.width, height: size.height, alignment: .topLeading)
             .background(Palette(look).card)
             .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-            .environment(\.palette, Palette(look))
+            .environment(\.palette, Palette(look, colors))
     }
 }
 
 @available(iOS 17.0, macOS 14.0, *)
 extension View {
-    /// The look's colours for everything inside, as the extension sets them from the colour scheme and rendering mode.
-    public func widgetLook(_ look: WidgetLook) -> some View { environment(\.palette, Palette(look)) }
+    /// The look's colours for everything inside, as the extension sets them from the colour scheme and rendering mode, in
+    /// the set picked in the app.
+    public func widgetLook(_ look: WidgetLook, _ colors: Snapshot.Colors = .brown) -> some View { environment(\.palette, Palette(look, colors)) }
 }
 
 @available(iOS 17.0, macOS 14.0, *)
 extension WidgetLook {
-    /// The card colour, as the widget's background.
+    /// The card colour, as the widget's background: the same in every set.
     public var card: Color { Palette(self).card }
 }
 

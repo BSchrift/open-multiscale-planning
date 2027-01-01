@@ -9,6 +9,7 @@ import { _electron as electron, expect, test } from '@playwright/test';
 import type { ElectronApplication, Page } from '@playwright/test';
 import electronPath from 'electron';
 import { captureLoaded } from '../../e2e/platform';
+import { pastSetup } from '../../e2e/setup';
 import type { ElectronBridge } from '../bridge';
 
 declare global {
@@ -45,14 +46,6 @@ const inbox = (page: Page) =>
   page.evaluate(() =>
     (window.multiscaleElectron as ElectronBridge).db.all("SELECT title FROM task WHERE kind = 'inbox'", []),
   );
-
-/** Through first-run setup without answering anything. */
-async function pastSetup(page: Page) {
-  await page.getByRole('button', { name: 'Skip' }).click();
-  await page.getByRole('button', { name: 'Next' }).click();
-  await page.getByRole('button', { name: 'Skip' }).click();
-  await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
-}
 
 const visibleWindows = (electronApp: ElectronApplication) =>
   electronApp.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((w) => w.isVisible()).length);
@@ -112,12 +105,7 @@ test('runs a downloaded web bundle only when its signed release checks out', asy
 
 test('data survives a restart', async () => {
   let { app: first, page } = await launch();
-  // Through first-run setup without answering anything.
-  await page.getByRole('button', { name: 'Skip' }).click();
-  await page.getByRole('button', { name: 'Next' }).click();
-  await expect(page.getByRole('heading', { name: 'Start with one thing' })).toBeVisible();
-  await page.getByRole('button', { name: 'Skip' }).click();
-  await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
+  await pastSetup(page);
   await page.evaluate(() =>
     (window.multiscaleElectron as ElectronBridge).db.run("INSERT INTO meta (key, value) VALUES ('e2e', 'kept')", []),
   );
@@ -145,7 +133,7 @@ test('the shortcut opens a one-field window that saves to the Inbox, and it surv
   const field = capture.getByRole('textbox', { name: 'Capture' });
   await expect(field).toBeFocused();
   // This window gets no database of its own.
-  expect(await capture.evaluate(() => Object.keys((window as unknown as { multiscaleCapture: object }).multiscaleCapture))).toEqual(['save', 'dismiss']);
+  expect(await capture.evaluate(() => Object.keys((window as unknown as { multiscaleCapture: object }).multiscaleCapture))).toEqual(['save', 'open', 'dismiss']);
   expect(await capture.evaluate(() => 'multiscaleElectron' in window)).toBe(false);
   // Served by the app's own scheme, as the main page is, from a folder of its own, and its CSP still holds.
   expect(capture.url()).toBe('multiscale-app://capture/capture.html');
@@ -186,6 +174,77 @@ test('the shortcut opens a one-field window that saves to the Inbox, and it surv
   await running.close();
   const again = await launch();
   expect(await inbox(again.page)).toEqual([{ title: 'Paint the fence' }]);
+});
+
+test("the capture shortcut opens the app's own Capture with its window in front, and the window's from anywhere else or over a dialog", async () => {
+  const { app: running, page } = await launch();
+  await expect.poll(() => running.windows().some((w) => w.url().endsWith('capture.html'))).toBe(true);
+  const panel = running.windows().find((w) => w.url().endsWith('capture.html'))!.getByRole('textbox', { name: 'Capture' });
+  // In front or not, as macOS would say: a test can't count on taking the keyboard from whatever else is open.
+  const inFront = (on: boolean) => running.evaluate(({ BrowserWindow }, answer) => void (BrowserWindow.getAllWindows().find((w) => !w.webContents.getURL().endsWith('capture.html'))!.isFocused = () => answer), on);
+  // As the global shortcut's callback does.
+  const press = () => running.evaluate(({ app: a }) => void a.emit('capture-key'));
+  const own = page.getByRole('dialog', { name: 'Capture', exact: true });
+  // In setup there's no Capture to open yet.
+  await inFront(true);
+  await press();
+  await expect(panel).toBeFocused();
+  await panel.press('Escape');
+  await pastSetup(page);
+
+  await press();
+  await expect(own.getByRole('combobox', { name: 'Capture to Inbox' })).toBeFocused();
+  await expect.poll(() => running.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((w) => w.isVisible()).length)).toBe(1);
+  // Pressed again, it's already there.
+  await press();
+  await expect(own).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await expect(own).toHaveCount(0);
+
+  await inFront(false);
+  await press();
+  await expect(panel).toBeFocused();
+  await expect(own).toHaveCount(0);
+  await panel.press('Escape');
+
+  // Over a dialog, opening the app's own would close it and lose what's in it.
+  await inFront(true);
+  await page.keyboard.press('ControlOrMeta+k');
+  const search = page.getByRole('dialog', { name: 'Search' });
+  await expect(search).toBeVisible();
+  await press();
+  await expect(panel).toBeFocused();
+  await expect(search).toBeVisible();
+  await expect(own).toHaveCount(0);
+});
+
+test("⌥Enter in the capture window opens the app's own Capture on its words, with Make it a…'s list open, and saves nothing itself", async () => {
+  const { app: running, page } = await launch();
+  const capture = await captureWindow(running);
+  const field = capture.getByRole('textbox', { name: 'Capture' });
+  await field.fill('Repaint the hallway');
+  // In setup there's no Capture to open yet: the window says so and keeps the words.
+  await field.press('Alt+Enter');
+  await expect(capture.getByRole('alert')).toHaveText("Couldn't open");
+  await expect(field).toHaveValue('Repaint the hallway');
+  await field.press('Escape');
+  await pastSetup(page);
+  await running.evaluate(({ app: a }) => void a.emit('capture-shortcut'));
+  await field.press('Alt+Enter');
+  const sheet = page.getByRole('dialog', { name: 'Capture', exact: true });
+  await expect(sheet.getByRole('combobox', { name: 'Capture to Inbox' })).toHaveValue('Repaint the hallway');
+  await expect(page.getByRole('menuitem', { name: 'Goal' })).toBeVisible();
+  // The window has gone, and the app's own is in front.
+  await expect.poll(() => running.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((w) => w.isVisible()).map((w) => w.webContents.getURL().endsWith('capture.html')))).toEqual([false]);
+  expect(await inbox(page)).toEqual([]);
+  for (const key of ['ArrowUp', 'Enter', 'Enter']) await page.keyboard.press(key);
+  await expect(page.locator('.toast')).toContainText('Added goal Repaint the hallway.');
+  // Empty again for the next, with nothing typed it opens the same.
+  await running.evaluate(({ app: a }) => void a.emit('capture-shortcut'));
+  await expect(field).toHaveValue('');
+  await field.press('Alt+Enter');
+  await expect(page.getByRole('menuitem', { name: 'Goal' })).toBeVisible();
+  await expect(sheet.getByRole('combobox', { name: 'Capture to Inbox' })).toHaveValue('');
 });
 
 test("a tag typed at the end of a capture window line becomes the task's tag when someone has it, and other #words stay", async () => {
@@ -549,31 +608,40 @@ test("the page reads each process's CPU and idle wakeups and the power source, f
 });
 
 
-test('Appearance in Settings sets the native theme and the window background, and the next launch keeps it', async () => {
+test('Appearance in Settings sets the native theme, the window background and quick capture, and the next launch keeps it', async () => {
   let { app: running, page } = await launch();
   const native = (electronApp: ElectronApplication) =>
     electronApp.evaluate(({ BrowserWindow, nativeTheme }) => ({
       source: nativeTheme.themeSource,
       background: BrowserWindow.fromId(1)!.getBackgroundColor().toLowerCase(),
     }));
-  await page.getByRole('button', { name: 'Skip' }).click();
-  await page.getByRole('button', { name: 'Next' }).click();
-  await page.getByRole('button', { name: 'Skip' }).click();
+  await pastSetup(page);
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Settings' }).click();
   const appearance = page.getByRole('group', { name: 'Appearance' });
   expect((await native(running)).source).toBe('system');
 
   await appearance.getByRole('button', { name: 'Dark' }).click();
-  await expect.poll(() => native(running)).toEqual({ source: 'dark', background: '#0d0e10' });
+  await expect.poll(() => native(running)).toEqual({ source: 'dark', background: '#16130f' });
   await appearance.getByRole('button', { name: 'Light' }).click();
-  await expect.poll(() => native(running)).toEqual({ source: 'light', background: '#efefea' });
+  await expect.poll(() => native(running)).toEqual({ source: 'light', background: '#efece8' });
   await appearance.getByRole('button', { name: 'Dark' }).click();
-  await expect.poll(() => native(running)).toEqual({ source: 'dark', background: '#0d0e10' });
+  await expect.poll(() => native(running)).toEqual({ source: 'dark', background: '#16130f' });
+  // Read while it's hidden, as it is until its shortcut: what it says when a save fails is all that Blue changes there.
+  // Playwright has each page in light unless told to leave it to the app.
+  const failing = async (electronApp: ElectronApplication) => {
+    const capture = electronApp.windows().find((w) => w.url().endsWith('capture.html'));
+    await capture?.emulateMedia({ colorScheme: null });
+    return capture?.locator('[data-problem]').evaluate((e) => getComputedStyle(e).color);
+  };
+  await expect.poll(() => failing(running)).toBe('rgb(248, 149, 157)');
+  await page.getByRole('group', { name: 'Colors' }).getByRole('button', { name: 'Blue' }).click();
+  await expect.poll(() => failing(running)).toBe('rgb(249, 150, 144)');
   await running.close();
 
   ({ app: running, page } = await launch());
-  await expect.poll(() => native(running)).toEqual({ source: 'dark', background: '#0d0e10' });
-  expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe('dark');
+  await expect.poll(() => native(running)).toEqual({ source: 'dark', background: '#16130f' });
+  expect(await page.evaluate(() => ({ ...document.documentElement.dataset }))).toMatchObject({ theme: 'dark', colors: 'blue' });
+  await expect.poll(() => failing(running)).toBe('rgb(249, 150, 144)');
 });
 
 test("Export diagnostic log in Settings saves the file where it's put, as a download Electron asks about", async () => {

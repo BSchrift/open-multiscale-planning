@@ -9,7 +9,7 @@ import type { BaseWindow, IpcMainEvent, IpcMainInvokeEvent, MenuItemConstructorO
 import Database from 'better-sqlite3';
 import type { Reminder } from '../src/core/types';
 import type { DownloadedRelease, SignedRelease } from '../src/core/updates';
-import type { NativeMenuItem, ReminderResponse, UndoItem } from '../src/platform/types';
+import type { Colors, NativeMenuItem, ReminderResponse, UndoItem } from '../src/platform/types';
 import { afterMove, appUpdates, MOVED_FILE, readOnlyPlace, setsLoginItem } from './appUpdates';
 import type { Updater } from './appUpdates';
 import { processEnergy } from './energy';
@@ -28,6 +28,8 @@ declare const __E2E__: boolean;
 
 /** A custom event, so that the tray and tests take the same path as the key press. */
 const CAPTURE_EVENT = 'capture-shortcut';
+/** The capture shortcut's keys, pressed anywhere; an event of the app's own for the same reason. */
+const CAPTURE_KEY_EVENT = 'capture-key';
 const APP_SCHEME = 'multiscale-app';
 const SAVE_TIMEOUT_MS = 15_000;
 const WEB_ROOT = join(__dirname, '../dist');
@@ -158,11 +160,11 @@ function lockDown(window: BrowserWindow) {
 }
 
 /**
- * --ground in each theme, so a resize or a reload never shows white around a dark page. A copy, since this process can't
- * read the stylesheet: tokens.test.ts keeps it the same as tokens.css. Settings › Appearance reaches it through
- * nativeTheme.themeSource, which shouldUseDarkColors follows.
+ * --ground in each theme, the same in every set of colours, so a resize or a reload never shows white around a dark
+ * page. A copy, since this process can't read the stylesheet: tokens.test.ts keeps it the same as tokens.css. Settings
+ * › Appearance reaches it through nativeTheme.themeSource, which shouldUseDarkColors follows.
  */
-const pageBackground = () => (nativeTheme.shouldUseDarkColors ? '#0d0e10' : '#efefea');
+const pageBackground = () => (nativeTheme.shouldUseDarkColors ? '#16130f' : '#efece8');
 
 function createMainWindow(rollbackOpenTransaction: () => void, startHidden: boolean) {
   mainWindow = new BrowserWindow({
@@ -238,6 +240,10 @@ function createMainWindow(rollbackOpenTransaction: () => void, startHidden: bool
   loadPage();
 }
 
+/** Settings › Appearance › Colors, as the page last said it. */
+let colors: Colors = 'brown';
+const colorCapture = () => captureWindow?.webContents.send('capture:colors', colors);
+
 /**
  * Made hidden once the page is up, so the shortcut only has to show it: making it on the first press took about 80ms
  * before anything appeared.
@@ -282,7 +288,14 @@ function createCaptureWindow() {
   captureWindow.on('closed', () => {
     captureWindow = undefined;
   });
+  captureWindow.webContents.on('did-finish-load', colorCapture);
   void captureWindow.loadURL(`${APP_SCHEME}://capture/capture.html`);
+}
+
+/** The capture shortcut: with the window in front, the page's own Capture, unless it leaves it to the panel; else the panel. */
+function pressCapture() {
+  if (pageReady && mainWindow.isVisible() && mainWindow.isFocused()) mainWindow.webContents.send('capture:key');
+  else openCapture();
 }
 
 function openCapture() {
@@ -297,7 +310,8 @@ function openCapture() {
   });
 }
 
-function savesThroughPage() {
+/** Asks the page for something with the capture window's text, and waits for it to say it's done. */
+function asksPage() {
   const saves = new Map<string, { resolve(): void; reject(err: Error): void }>();
   ipcMain.on('capture:done', (event: IpcMainEvent, id: unknown, error: unknown) => {
     if (event.sender !== mainWindow.webContents || typeof id !== 'string') return;
@@ -306,19 +320,19 @@ function savesThroughPage() {
     if (error) save?.reject(new Error(String(error)));
     else save?.resolve();
   });
-  return (title: string) =>
+  return (channel: 'capture:save' | 'capture:open', text: string) =>
     new Promise<void>((resolve, reject) => {
       const id = randomUUID();
       const timer = setTimeout(() => {
         saves.delete(id);
-        reject(new Error('The app did not save in time'));
+        reject(new Error('The app did not answer in time'));
       }, SAVE_TIMEOUT_MS);
       const settle = <T>(fn: (value: T) => void) => (value: T) => {
         clearTimeout(timer);
         fn(value);
       };
       saves.set(id, { resolve: settle(resolve) as () => void, reject: settle(reject) });
-      const send = () => mainWindow.webContents.send('capture:save', id, title);
+      const send = () => mainWindow.webContents.send(channel, id, text);
       if (pageReady) send();
       else waitingForPage.push(send);
     });
@@ -547,11 +561,14 @@ function start() {
   handleFrom(main, 'notifications:clear', () => timers.removeAll());
   handleFrom(main, 'notifications:scheduled', () => timers.scheduled());
 
-  // The page's Settings > Appearance. The theme source also sets the menus, the capture window and the page's
+  // The page's Settings > Appearance, and its Colors, which a page from before them leaves out. The theme source also sets the menus, the capture window and the page's
   // prefers-color-scheme; 'updated' fires on that and on the system changing.
-  handleFrom(main, 'appearance:set', (appearance: unknown) => {
+  handleFrom(main, 'appearance:set', (appearance: unknown, chosen: unknown = 'brown') => {
     if (appearance !== 'system' && appearance !== 'light' && appearance !== 'dark') throw new Error('Bad appearance');
+    if (chosen !== 'brown' && chosen !== 'orange' && chosen !== 'blue') throw new Error('Bad colors');
     nativeTheme.themeSource = appearance;
+    colors = chosen;
+    colorCapture();
   });
   nativeTheme.on('updated', () => mainWindow.setBackgroundColor(pageBackground()));
 
@@ -670,12 +687,17 @@ function start() {
     setAppMenu();
   });
 
-  const saveThroughPage = savesThroughPage();
+  const askPage = asksPage();
   handleFrom(capture, 'capture:save', async (text: unknown) => {
     const title = cleanCapture(text);
     if (!title) throw new Error('Nothing to save');
-    await saveThroughPage(title);
+    await askPage('capture:save', title);
     captureWindow?.hide();
+  });
+  handleFrom(capture, 'capture:open', async (text: unknown) => {
+    await askPage('capture:open', cleanCapture(text) ?? '');
+    captureWindow?.hide();
+    showMain();
   });
   handleFrom(capture, 'capture:dismiss', () => captureWindow?.hide());
 
@@ -688,7 +710,9 @@ function start() {
   const { wasOpenedAtLogin } = app.getLoginItemSettings();
   createMainWindow(rollbackOpenTransaction, wasOpenedAtLogin);
   (app as NodeJS.EventEmitter).on(CAPTURE_EVENT, openCapture);
-  hotkey = captureHotkey(join(app.getPath('userData'), 'capture-shortcut.json'), globalShortcut, () => app.emit(CAPTURE_EVENT));
+  (app as NodeJS.EventEmitter).on(CAPTURE_KEY_EVENT, pressCapture);
+  ipcMain.on('capture:panel', (event) => event.sender === mainWindow.webContents && openCapture());
+  hotkey = captureHotkey(join(app.getPath('userData'), 'capture-shortcut.json'), globalShortcut, () => app.emit(CAPTURE_KEY_EVENT));
   handleFrom(main, 'shortcut:get', () => hotkey.get());
   handleFrom(main, 'shortcut:set', (accelerator: unknown) => {
     const ok = hotkey.set(accelerator);

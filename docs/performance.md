@@ -333,7 +333,7 @@ peak memory and memory warnings come from the diagnostics plugin's report of tha
 the Mac's side, where the Simulator's processes run (its resident size, near enough its footprint). Then the same on
 an iPhone SE (3rd generation) Simulator, for its small screen and older WebKit; a Simulator runs at the Mac's speed,
 so it's not a slow phone. Then battery's busy minute and idle soak on an iPhone 16 (Battery, below). The nightly's results go to
-`perf-data`.
+`perf-data`. CI's iPhone job rehearses the first test in 3 rounds, whose numbers nothing reads.
 
 **Once a week** (`.github/workflows/perf-mac.yml`, Sunday at 06:00 UTC): the Mac app's KPIs on a macOS runner, 200
 samples and 20 cold and warm starts after emptying the file cache, set beside the Linux numbers in main's baseline in

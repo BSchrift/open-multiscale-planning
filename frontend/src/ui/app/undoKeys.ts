@@ -5,7 +5,8 @@
 
 import { useEffect } from 'react';
 import { appleTitle } from '../components/Menu';
-import { typing, useToast } from '../components/Toast';
+import { useToast } from '../components/Toast';
+import { typing } from './lastEsc';
 import { useApp } from './store';
 
 /** Off while Process is open. */

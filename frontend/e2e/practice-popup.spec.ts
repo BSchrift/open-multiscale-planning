@@ -1,5 +1,5 @@
 import { expect, test } from './platform';
-import type { Locator, Page } from '@playwright/test';
+import type { Locator, Page, TestInfo } from '@playwright/test';
 import { expectNoSideways, expectTapTarget, openGoal, openSeeded } from './seed';
 import { askOnBlock, closeWaiting, openBlock, phoneView, pressDay, todayRead, waitingSheet } from './today';
 import type { Seed } from './seed';
@@ -68,13 +68,16 @@ async function expectFrame(popup: Locator, first: 'Time block' | 'Actions', phon
   }
 }
 
-test("Today: a session opens its popup from the calendar, the list and the Now card, or on phone the block under way, and Save changes its goal with Undo", async ({ page }, info) => {
+/** Today, with what each of its tests needs: the day's timeline, the session's popup, a picture's name, and what went wrong. */
+async function today(page: Page, info: TestInfo) {
   const phone = info.project.name === 'phone';
   const shot = (name: string) => (theme: string) => info.outputPath(`practice-popup-${name}-${info.project.name}-${theme}.png`);
   const errors = await open(page);
-  const timeline = page.getByRole('region', { name: "Today's timeline" });
-  const popup = page.getByRole('dialog', { name: 'Piano practice' });
+  return { phone, shot, errors, timeline: page.getByRole('region', { name: "Today's timeline" }), popup: page.getByRole('dialog', { name: 'Piano practice' }) };
+}
 
+test('Today: a session opens its popup from the calendar, and Save changes its goal with Undo', async ({ page }, info) => {
+  const { phone, shot, errors, timeline, popup } = await today(page, info);
   const later = timeline.getByRole(phone ? 'slider' : 'button', { name: /^Piano practice, 4pm to 4:30pm/ });
   await openBlock(page, later, phone);
   await expectFrame(popup, 'Time block', phone);
@@ -89,24 +92,32 @@ test("Today: a session opens its popup from the calendar, the list and the Now c
   await openBlock(page, later, phone);
   await expect(popup.getByLabel('Goal')).toHaveValue('g');
   await popup.getByRole('button', { name: 'Cancel' }).click();
+  expect(errors).toEqual([]);
+});
 
-  // The Now card's name opens it with the session under way; on phone, the block under way does.
+test('Today: the session under way opens its popup from the Now card, or on phone from its block', async ({ page }, info) => {
+  const { phone, shot, errors, timeline, popup } = await today(page, info);
   if (phone) await openBlock(page, timeline.getByRole('button', { name: /^Now, Piano practice, 1:45pm to 2:30pm/ }), true);
   else await page.getByRole('region', { name: 'Current block' }).getByRole('button', { name: 'Piano practice' }).click();
   await expectFrame(popup, 'Time block', phone);
   await expect(popup.getByRole('region', { name: 'Time block' }).getByRole('button')).toHaveText(['Mark done', 'Pause']);
   await shoot(page, popup, shot('now-card'));
   await popup.getByRole('button', { name: 'Cancel' }).click();
+  expect(errors).toEqual([]);
+});
 
-  // The list opens the same popup, not details in place.
+test('Today: a session opens its popup from the list, not details in place', async ({ page }, info) => {
+  const { phone, shot, errors, timeline, popup } = await today(page, info);
   await (phone ? phoneView(page, 'Show as a list') : timeline.getByRole('button', { name: 'List' }).click());
   await openBlock(page, timeline.getByRole('button', phone ? { name: /^Piano practice, 4pm to 4:30pm, Practice\./ } : { name: /^4pm to 4:30pm\s*Piano practice/ }), phone);
   await expectFrame(popup, 'Time block', phone);
   await shoot(page, popup, shot('today-list'));
   await popup.getByRole('button', { name: 'Cancel' }).click();
-  await (phone ? phoneView(page, 'Show as a calendar') : timeline.getByRole('button', { name: 'Calendar' }).click());
+  expect(errors).toEqual([]);
+});
 
-  // A planning block has the same frame, with its own Start planning and no fields.
+test('Today: a planning block opens a popup in the same frame, with its own Start planning and no fields', async ({ page }, info) => {
+  const { phone, shot, errors, timeline } = await today(page, info);
   await openBlock(page, timeline.getByRole(phone ? 'slider' : 'button', { name: /^Plan the week of Nov 9, 7pm to 7:30pm/ }), phone);
   const planning = page.getByRole('dialog', { name: 'Plan the week of Nov 9' });
   await expect(planning.getByRole('region', { name: 'Time block' }).getByRole('button')).toHaveText(['Start planning', 'Move…', 'Remove from calendar']);

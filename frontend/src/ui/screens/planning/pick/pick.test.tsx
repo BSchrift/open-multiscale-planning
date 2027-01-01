@@ -2363,13 +2363,13 @@ describe('Pick tasks: this stretch first', () => {
 });
 
 describe('Pick tasks on phone: this stretch first', () => {
-  it('leaves the dates to the header, names the tab Tasks, drops each project adder line, and keeps a one-line strip above the bottom bar', async () => {
+  it('leaves the dates to the header, names the tab Tasks, ends each project with its adder line, and keeps a one-line strip above the bottom bar', async () => {
     await openPlanning({ step: 1, layout: 'phone', seed: seedStretch });
     const head = (await screen.findByRole('heading', { name: 'Pick tasks' })).closest('.pkhead')!;
     expect(head).toHaveTextContent(/^Pick tasks/);
     expect(screen.getByRole('group', { name: 'Change week' })).toHaveTextContent('Nov 2 to 8');
     expect(screen.getByRole('button', { name: 'Tasks', pressed: true })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Add task to Write the report' })).toBeNull();
+    expect(within(screen.getByRole('region', { name: 'Write the report' })).getByRole('button', { name: 'Add task to Write the report' })).toHaveTextContent('Add task');
     const strip = document.querySelector('.needstrip')!;
     expect(strip).toHaveTextContent('2 need you · 1 overdue, 1 due');
     // One text, which VoiceOver reads whole: WebKit on iOS gives each text node an element.
@@ -2528,6 +2528,28 @@ describe('Pick tasks: adding while you pick', () => {
     await userEvent.click(add);
     await userEvent.click(within(screen.getByRole('dialog', { name: 'Add' })).getByRole('button', { name: 'Task in Write the report' }));
     expect(within(screen.getByRole('region', { name: 'Write the report' })).getByRole('form', { name: 'New task in Write the report' })).toBeInTheDocument();
+  });
+
+  it('a one off added with a day has its week from it: the pills go, and it counts only in the week of the day', async () => {
+    const t = await openPlanning({ step: 1, seed: seedWeek });
+    const adding = async (title: string, day: string) => {
+      await userEvent.click(await screen.findByRole('button', { name: 'Add one off' }));
+      const form = screen.getByRole('form', { name: 'Add a one off' });
+      await userEvent.type(within(form).getByRole('combobox', { name: 'Title' }), title);
+      expect(within(form).getByRole('button', { name: 'Add to Nov 2 to 8' })).toHaveAttribute('aria-pressed', 'true');
+      await userEvent.click(within(form).getByRole('button', { name: 'Add day' }));
+      fireEvent.change(within(form).getByLabelText('Day'), { target: { value: day } });
+      expect(within(form).queryByRole('group', { name: 'Add to a week' })).toBeNull();
+      await userEvent.click(within(form).getByRole('button', { name: 'Add one off' }));
+      await screen.findByText(new RegExp(`^Added ${title} to One offs`));
+      const [task] = await tasksNamed(t, title);
+      const picks = (await listRecords(t.db, 'week_pick')).filter((p) => p.task_id === task!.id && !p.deleted_at).map((p) => p.week_start);
+      await userEvent.click(within(form).getByRole('button', { name: 'Cancel' }));
+      return picks;
+    };
+    expect(await adding('Buy stamps', '2026-11-05')).toEqual(['2026-11-02']);
+    expect(await adding('Return the books', '2026-11-11')).toEqual(['2026-11-09']);
+    expect(await adding('Book the dentist', '2026-11-25')).toEqual([]);
   });
 
   it('select mode hides the adders', async () => {

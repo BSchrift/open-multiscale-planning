@@ -19,6 +19,10 @@ class BridgeViewController: CAPBridgeViewController {
     #endif
 
     override func capacitorDidLoad() {
+        // The page's own ground until it paints, as the launch screen has (Ground in Assets), rather than Capacitor's
+        // white or black between the two. It follows Light or Dark, the phone's and then Settings'.
+        webView?.backgroundColor = PickerToken.color("ground")
+        webView?.scrollView.backgroundColor = PickerToken.color("ground")
         // In front of Capacitor's delegate before the page loads, so no link the page makes reaches iOS unchecked.
         if let webView, let capacitor = webView.navigationDelegate as? WebViewDelegationHandler {
             let links = LinkGuard(capacitor, appScheme: bridge?.config.localURL.scheme)
@@ -38,9 +42,10 @@ class BridgeViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(ChecksPlugin())
         // XCUITest waits for this before it reads the page: reading a web view whose WebKit processes the Simulator is
         // still starting fails at once, rather than waiting.
+        // It says so as a load begins too, so a launch whose page never loads shows how far it got.
         loading = webView?.observe(\.isLoading) { webView, _ in
-            guard !webView.isLoading else { return }
-            let name = CFNotificationName("io.github.bschrift.multiscale.page-loaded" as CFString)
+            let word = webView.isLoading ? "measured.witness.loading" : "page-loaded"
+            let name = CFNotificationName("io.github.bschrift.multiscale.\(word)" as CFString)
             CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), name, nil, nil, true)
         }
         // And for each KPI the page measures (src/core/perf.ts), such as a tab drawn with its data, and each mark, such as
@@ -58,6 +63,16 @@ class BridgeViewController: CAPBridgeViewController {
         // brought nothing can tell whether the page heard it, as WitnessWindow tells whether the app did.
         let witness = "for (const type of ['pointerdown', 'click']) addEventListener(type, () => webkit.messageHandlers.measured.postMessage('witness.' + type), { capture: true, passive: true });"
         content?.addUserScript(WKUserScript(source: witness, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        // Asked, the page says witness.still once no page or sheet in it is sliding and a frame has been drawn since, so a
+        // test taps a control where it stays (tapWitnessed). CI's Simulator has drawn a popup's slide ten seconds late, with
+        // the tree giving its buttons where they were at the start of it.
+        let askStill = "io.github.bschrift.multiscale.ask.still" as CFString
+        CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), Unmanaged.passUnretained(self).toOpaque(), { _, observer, _, _, _ in
+            guard let observer else { return }
+            let controller = Unmanaged<BridgeViewController>.fromOpaque(observer).takeUnretainedValue()
+            let still = "(function still() { requestAnimationFrame(() => [...document.querySelectorAll('.pane, .sheet')].some((e) => e.getAnimations().some((a) => a.playState === 'running')) ? still() : requestAnimationFrame(() => webkit.messageHandlers.measured.postMessage('witness.still'))); })()"
+            controller.webView?.evaluateJavaScript(still)
+        }, askStill, nil, .deliverImmediately)
         // The test page runs the checks a launch names as it opens (capacitor-checks.ts), so a test's setup needs no tap.
         if let names = ProcessInfo.processInfo.environment["MULTISCALE_CHECKS_RUN"]?.components(separatedBy: "\n"),
            let json = try? JSONSerialization.data(withJSONObject: names), let list = String(data: json, encoding: .utf8) {
@@ -673,7 +688,8 @@ class ChecksPlugin: CAPPlugin, CAPBridgedPlugin {
 #endif
 
 /// Settings > Appearance. Light or Dark overrides the phone's setting for the whole window, so the status bar, the
-/// keyboard and the web view's background match the page; System goes back to following the phone.
+/// keyboard and the web view's background match the page; System goes back to following the phone. Colors is for the
+/// duration wheel, the one thing here drawn in the accent.
 @objc(MultiscaleAppearancePlugin)
 class AppearancePlugin: CAPPlugin, CAPBridgedPlugin {
     let identifier = "MultiscaleAppearancePlugin"
@@ -685,7 +701,9 @@ class AppearancePlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func set(_ call: CAPPluginCall) {
         let styles: [String: UIUserInterfaceStyle] = ["light": .light, "dark": .dark]
         let style = styles[call.getString("appearance") ?? ""] ?? .unspecified
+        let colors = call.getString("colors") ?? "brown"
         DispatchQueue.main.async {
+            PickerToken.colors = colors
             let controller = self.bridge?.viewController
             controller?.view.window?.overrideUserInterfaceStyle = style
             controller?.setNeedsStatusBarAppearanceUpdate()

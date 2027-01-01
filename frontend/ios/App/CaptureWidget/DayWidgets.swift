@@ -8,12 +8,14 @@ import WidgetUI
 struct Looked<Content: View>: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.widgetRenderingMode) private var mode
+    /// Settings › Appearance › Colors, as the app last wrote it.
+    let colors: Snapshot.Colors
     @ViewBuilder let content: Content
 
     private var look: WidgetLook { mode == .fullColor ? (scheme == .dark ? .dark : .light) : .tinted }
 
     var body: some View {
-        content.widgetLook(look).containerBackground(for: .widget) { look.card }
+        content.widgetLook(look, colors).containerBackground(for: .widget) { look.card }
     }
 }
 
@@ -35,7 +37,7 @@ private struct NowNextEntry: View {
     @Environment(\.widgetFamily) private var family
 
     var body: some View {
-        Looked {
+        Looked(colors: entry.colors) {
             NowNextView(state: entry.state, size: family == .systemMedium ? .medium : .small)
         }
         // Buttons run in place on iOS 17 and later, which this extension needs anyway, inactive until a locked phone unlocks.
@@ -50,7 +52,7 @@ private struct NowNextEntry: View {
 struct CaptureHomeWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "capture-home", provider: DayProvider(minutes: false)) { entry in
-            Looked { CaptureView(state: entry.state) }
+            Looked(colors: entry.colors) { CaptureView(state: entry.state) }
         }
         .configurationDisplayName("Capture")
         .description("Capture a task in one tap, and see how full your Inbox is.")
@@ -76,7 +78,7 @@ private struct WeekEntryView: View {
     @Environment(\.widgetFamily) private var family
 
     var body: some View {
-        Looked { WeekView(state: entry.state, size: family == .systemLarge ? .large : .medium) }
+        Looked(colors: entry.colors) { WeekView(state: entry.state, size: family == .systemLarge ? .large : .medium) }
             .widgetURL(entry.state.link)
     }
 }
@@ -84,6 +86,7 @@ private struct WeekEntryView: View {
 struct WeekEntry: TimelineEntry {
     let date: Date
     let state: WeekState
+    var colors = Snapshot.Colors.brown
 }
 
 /// This week's timeline: an entry now and at each midnight, read from the App Group's snapshot. The app reloads it
@@ -101,7 +104,7 @@ struct WeekProvider: TimelineProvider {
 
     static func entries(from now: Date) -> [WeekEntry] {
         let loaded = WidgetFiles.appGroup()?.readSnapshot() ?? .missing
-        return WidgetTimeline.weekEntryDates(loaded, from: now).map { WeekEntry(date: $0, state: WeekState(loaded, at: $0)) }
+        return WidgetTimeline.weekEntryDates(loaded, from: now).map { WeekEntry(date: $0, state: WeekState(loaded, at: $0), colors: loaded.colors) }
     }
 
     /// The gallery's and the placeholder's: the spec's example week, never anyone's own.

@@ -134,6 +134,10 @@ export function planStretch(settings: CadenceSettings, on: LocalDate, planning =
   return !cur || planning || settings.plan_stretch.last_planned === next.start || planningWindow(cur, on) ? next : cur;
 }
 
+/** Where a new project ends unless told: with the stretch being planned, or 3 months on without a cadence. */
+export const newProjectEnd = (settings: CadenceSettings | undefined, on: LocalDate): LocalDate =>
+  settings && currentStretch(settings, on) ? planStretch(settings, on).end : addMonths(on, 3);
+
 /**
  * The stretches whose plans count as this stretch when picking a week's tasks: the current one once it's planned, and
  * the next with it once that's planned, so planning the next one early keeps this one's work in view. None while

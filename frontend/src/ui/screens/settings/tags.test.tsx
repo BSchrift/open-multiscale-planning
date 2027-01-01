@@ -48,7 +48,7 @@ describe.each(['desktop', 'phone'] as const)('Settings › Tags, on %s', (layout
     ]);
     const errands = row('errands');
     expect(errands.querySelector('.tagpill')).toHaveClass(`tag-${tagColour('errands')}`, 'whole');
-    const colour = within(errands).getByRole('button', { name: 'Yellow, colour for tag errands' });
+    const colour = within(errands).getByRole('button', { name: 'Yellow, color for tag errands' });
     expect(colour).toHaveTextContent('Yellow');
     expect(colour).toHaveAttribute('aria-haspopup', 'menu');
     expect(within(errands).getByRole('button', { name: 'Delete tag errands' })).toBeInTheDocument();
@@ -215,9 +215,9 @@ describe.each(['desktop', 'phone'] as const)('Settings › Tags, on %s', (layout
 describe('the colour menu', () => {
   it('on desktop: eight radio items named by colour, the current one checked, arrows moving and Return picking, with focus back on the button', async () => {
     const t = await open('desktop');
-    const button = await screen.findByRole('button', { name: 'Yellow, colour for tag errands' });
+    const button = await screen.findByRole('button', { name: 'Yellow, color for tag errands' });
     await userEvent.click(button);
-    const menu = screen.getByRole('menu', { name: 'Colour' });
+    const menu = screen.getByRole('menu', { name: 'Color' });
     const items = within(menu).getAllByRole('menuitemradio');
     expect(items.map((i) => i.textContent)).toEqual(['#errandsRed', '#errandsOrange', '#errandsYellow', '#errandsGreen', '#errandsTeal', '#errandsBlue', '#errandsPurple', '#errandsPink']);
     expect(within(menu).getByRole('menuitemradio', { name: 'Yellow' })).toHaveAttribute('aria-checked', 'true');
@@ -233,28 +233,28 @@ describe('the colour menu', () => {
     expect((await getSettings(t.db)).tag_colours ?? null).toBeNull();
     await userEvent.keyboard('{ArrowUp}{Enter}');
     expect(screen.queryByRole('menu')).toBeNull();
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Green, colour for tag errands' })).toHaveFocus());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Green, color for tag errands' })).toHaveFocus());
     expect((await getSettings(t.db)).tag_colours).toEqual({ errands: 'green' });
     expect(row('errands').querySelector('.tagpill')).toHaveClass('tag-green');
   });
 
   it('on desktop: a first letter jumps to its colour, Space picks, Esc and Tab close without a pick, a click picks', async () => {
     const t = await open('desktop');
-    await userEvent.click(await screen.findByRole('button', { name: 'Yellow, colour for tag errands' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Yellow, color for tag errands' }));
     await userEvent.keyboard('p');
     expect(screen.getByRole('menuitemradio', { name: 'Purple' })).toHaveFocus();
     await userEvent.keyboard('p');
     expect(screen.getByRole('menuitemradio', { name: 'Pink' })).toHaveFocus();
     await userEvent.keyboard('{Escape}');
     expect(screen.queryByRole('menu')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Yellow, colour for tag errands' })).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Yellow, color for tag errands' })).toHaveFocus();
     await userEvent.keyboard('{Enter}');
     await userEvent.keyboard('{Tab}');
     expect(screen.queryByRole('menu')).toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: 'Yellow, colour for tag errands' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Yellow, color for tag errands' }));
     await userEvent.keyboard('b ');
     await waitFor(async () => expect((await getSettings(t.db)).tag_colours).toEqual({ errands: 'blue' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Blue, colour for tag errands' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Blue, color for tag errands' }));
     await userEvent.click(screen.getByRole('menuitemradio', { name: 'Yellow' }));
     // Back to its name's own colour, nothing is stored.
     await waitFor(async () => expect((await getSettings(t.db)).tag_colours).toBeNull());
@@ -262,22 +262,22 @@ describe('the colour menu', () => {
 
   it('on phone: a sheet titled Colour, the chosen row with a checkmark at its end, a tap picking and closing', async () => {
     const t = await open('phone');
-    await userEvent.click(await screen.findByRole('button', { name: 'Yellow, colour for tag errands' }));
-    const sheet = screen.getByRole('dialog', { name: 'Colour' });
-    expect(within(sheet).getByRole('heading', { name: 'Colour' })).toBeInTheDocument();
+    await userEvent.click(await screen.findByRole('button', { name: 'Yellow, color for tag errands' }));
+    const sheet = screen.getByRole('dialog', { name: 'Color' });
+    expect(within(sheet).getByRole('heading', { name: 'Color' })).toBeInTheDocument();
     const yellow = within(sheet).getByRole('menuitemradio', { name: 'Yellow' });
     expect(yellow).toHaveAttribute('aria-checked', 'true');
     expect(yellow.lastElementChild).toHaveClass('tagtick');
     await userEvent.click(within(sheet).getByRole('menuitemradio', { name: 'Teal' }));
-    expect(screen.queryByRole('dialog', { name: 'Colour' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Color' })).toBeNull();
     await waitFor(async () => expect((await getSettings(t.db)).tag_colours).toEqual({ errands: 'teal' }));
   });
 
   it('shows a colour picked on another device', async () => {
     const t = await open('desktop');
-    await screen.findByRole('button', { name: 'Yellow, colour for tag errands' });
+    await screen.findByRole('button', { name: 'Yellow, color for tag errands' });
     await act(() => t.write((w) => updateSettings(w, { tag_colours: { errands: 'pink' } })));
-    await screen.findByRole('button', { name: 'Pink, colour for tag errands' });
+    await screen.findByRole('button', { name: 'Pink, color for tag errands' });
     expect((await getRecord(t.db, 'settings', SETTINGS_ID))?.tag_colours).toEqual({ errands: 'pink' });
   });
 });

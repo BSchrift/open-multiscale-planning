@@ -48,7 +48,7 @@ function DesktopPrompt(props: { label: string; said?: string; asked?: boolean; o
   useEffect(() => setSaid(props.said ?? props.label), []);
   return (
     <>
-      <div ref={ref} className="prompt stack" role="dialog" aria-label={props.label} tabIndex={-1}>
+      <div ref={ref} className="prompt stack" data-dock role="dialog" aria-label={props.label} tabIndex={-1}>
         {props.children}
       </div>
       {!props.asked && (

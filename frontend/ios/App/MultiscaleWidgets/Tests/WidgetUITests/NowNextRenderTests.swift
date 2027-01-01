@@ -57,6 +57,20 @@ final class NowNextRenderTests: XCTestCase {
         }
     }
 
+    /// In Orange and Blue, light and dark, each draws, and in colours of its own: no two pictures of a day are the same.
+    /// On a tinted Home Screen all three are one.
+    func testEachSetOfColorsDrawsInItsOwn() {
+        let day = States.state("now")
+        for look in [WidgetLook.light, .dark, .tinted] {
+            let pictures = Snapshot.Colors.allCases.map { colors in
+                Render.check(TodayView(state: day, size: .large), size: WidgetSize.large, look: look, colors: colors, text: Render.textSizes[0], name: ["today", "large", "colors"])
+                Render.check(NowNextView(state: day, size: .medium), size: WidgetSize.medium, look: look, colors: colors, text: Render.textSizes[0], name: ["nownext", "medium", "colors"])
+                return Render.draw(TodayView(state: day, size: .large), size: WidgetSize.large, look: look, colors: colors, text: .large).image.dataProvider?.data as Data?
+            }
+            XCTAssertEqual(Set(pictures).count, look == .tinted ? 1 : 3, look.rawValue)
+        }
+    }
+
     /// StandBy draws the small widget larger, on black, and red at night; a locked phone with Lock Screen widget access
     /// off shows the placeholders, and an encrypted space's block its space's name.
     func testStandByShowsTheSmallWidgetDarkAndAtNightAndHidesNamesWhenLocked() {

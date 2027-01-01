@@ -12,7 +12,7 @@ afterEach(cleanup);
 
 const SLEEP = 'https://www.sleepfoundation.org/sleep-hygiene';
 const field = () => screen.getByRole('combobox', { name: /^Capture to/ });
-const save = () => screen.getByRole('button', { name: 'Save' });
+const save = () => screen.getByRole('button', { name: 'Save to Inbox' });
 /** What a screen reader hears of the list and the name. */
 const heard = () => screen.getByRole('dialog', { name: 'Capture' }).querySelector<HTMLElement>('.sr[aria-live="polite"]')!;
 const offer = (site: string) => screen.queryByRole('button', { name: `Add this link: ${site}` });

@@ -1,0 +1,1 @@
+Capture's button says what it does: Save to Inbox, Add task, Add project.

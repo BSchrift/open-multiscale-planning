@@ -212,7 +212,7 @@ function Unscheduled(props: { rows: DayListRow[]; week: LocalDate; after: RefObj
   const shown = listed.filter((r, i) => all || i < SHOWN_ROWS + fading || given.has(r.task.id));
   const more = listed.length - shown.length;
   return (
-    <section ref={box} className={`card stack8 rvcard${big ? ' dlbig' : ''}`} aria-labelledby={id}>
+    <section ref={box} className={`card stack8 rvcard${big ? ' dlbig' : ''}`} data-tour="review-unscheduled" aria-labelledby={id}>
       {asking}
       <div className="rvhead rvwait">
         <div>
@@ -225,7 +225,7 @@ function Unscheduled(props: { rows: DayListRow[]; week: LocalDate; after: RefObj
           Place now
         </Button>
       </div>
-      <ul className={`dllist ${phone ? 'dlwaiting' : 'rvtasks'}`}>{shown.map(draw)}</ul>
+      <ul className={`dllist ${phone || big ? 'dlwaiting' : 'rvtasks'}`}>{shown.map(draw)}</ul>
       {more > 0 && (
         <div>
           <Button
@@ -251,7 +251,7 @@ function WeekByDay(props: { numbers: WeekNumbers; phone: boolean; head: RefObjec
   const said = (d: DayNumbers) => `${dayName(d.date)}: ${formatMinutes(d.total)} planned${d.dayTasks ? `, ${plural(d.dayTasks, 'day task')}` : ''}`;
   const short = (d: DayNumbers) => `${formatWeekday(d.date)} ${Number(d.date.slice(8))}`;
   return (
-    <section className="card stack8 rvcard" aria-labelledby="rv-days">
+    <section className="card stack8 rvcard" data-tour="review-week" aria-labelledby="rv-days">
       <div className="rvhead">
         <h3 ref={props.head} id="rv-days" tabIndex={-1}>
           Week by day

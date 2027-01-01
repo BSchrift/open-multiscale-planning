@@ -221,6 +221,9 @@ describe('the week in the widget snapshot', () => {
   it('has none once signed out, as nothing else of the account stays', async () => {
     const { db, clock } = await widgetScenario('signedout', nodeSqliteDriver());
     expect(buildWidgetSnapshot(await loadWidgetData(db, clock), { clock })).not.toHaveProperty('week');
+    // Signed out, a widget still draws in the colours picked.
+    expect(buildWidgetSnapshot(await loadWidgetData(db, clock), { clock, colors: 'blue' }).colors).toBe('blue');
+    expect(buildWidgetSnapshot(await loadWidgetData(db, clock), { clock, colors: 'brown' })).not.toHaveProperty('colors');
   });
 
   it('cuts names to 120 characters, and keeps the first aims and practices', async () => {

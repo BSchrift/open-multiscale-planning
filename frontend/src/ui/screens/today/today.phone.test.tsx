@@ -148,21 +148,22 @@ describe('Today on phone', () => {
     expect(within(await dialog('Notes for today')).getByText('Gate code 4417')).toBeVisible();
   });
 
-  it("in the evening of a planned day, with nothing left, the Done line leads; through the day it isn't there", async () => {
+  it("in the evening of a planned day, with nothing left, what it came to leads; through the day it isn't there", async () => {
     const morning = async (w: Writer) => {
       await day(w);
       await w.create('block_outcome', { result: 'done', answered_at: at('10:00') }, outcomeId('b1'));
     };
     await open(morning, { layout: 'phone' });
     await screen.findByRole('region', { name: "Today's timeline" });
-    expect(screen.queryByRole('button', { name: /^Done/ })).toBeNull();
+    expect(document.querySelector('.doneline')).toBeNull();
     cleanup();
     const answered = async (w: Writer) => {
       await morning(w);
       await w.create('block_outcome', { result: 'done', answered_at: at('16:00') }, outcomeId('b2'));
     };
     await open(answered, { layout: 'phone', now: at('20:30') });
-    expect(await screen.findByRole('button', { name: /^Done/ })).toHaveClass('doneline');
+    // Both blocks answered Done, neither task finished: the time alone, never that nothing's done.
+    expect(await screen.findByRole('button', { name: '2h worked today' })).toHaveTextContent(/^2h worked$/);
   });
 
   it('after midnight, a block under way since before it is drawn from midnight, and the day opens there', async () => {
@@ -412,7 +413,8 @@ describe("Today on phone, with the week's strip over the day", () => {
       { layout: 'phone', now: at('22:15') },
     );
     await heading('Tomorrow');
-    expect(screen.getByRole('button', { name: /^Done/ })).toHaveClass('doneline');
+    // Under tomorrow's name, it says which day it's for.
+    expect(await screen.findByRole('button', { name: '1h worked today' })).toHaveTextContent(/^1h worked today$/);
     expect(within(await strip()).getByRole('button', { name: /^Tue Nov 3/ })).toHaveAttribute('aria-pressed', 'true');
     await userEvent.click(screen.getByRole('button', { name: 'Today' }));
     await heading('Today');

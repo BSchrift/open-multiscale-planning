@@ -69,6 +69,8 @@ export function StripFold(props: {
     let openedAt = 0;
     let frame = 0;
     let lastHalf: boolean | null = null;
+    // The day row's height, which grows with the text size.
+    let rowH = fd.offsetHeight || undefined;
 
     // Where the day row docks: the bottom of the week row, in the page's scroll.
     const dockAt = () => row.getBoundingClientRect().bottom - pane.getBoundingClientRect().top + pane.scrollTop;
@@ -84,7 +86,7 @@ export function StripFold(props: {
       else slim.setAttribute('aria-hidden', 'true');
     };
     const paint = (p: number) => {
-      const f = foldPaint(p);
+      const f = foldPaint(p, rowH);
       bg.style.transform = `scaleY(${f.rowScale})`;
       card.style.transform = `scaleY(${f.rowScale})`;
       card.style.opacity = String(f.cardOpacity);
@@ -203,9 +205,11 @@ export function StripFold(props: {
         ? null
         : new ResizeObserver(() => {
             band();
+            rowH = fd.offsetHeight || undefined;
             tick(performance.now());
           });
     sizes?.observe(slim);
+    sizes?.observe(fd);
     const first = progress();
     paint(first);
     capAt(first);

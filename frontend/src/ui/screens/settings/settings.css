@@ -16,8 +16,8 @@
 [data-layout] :is(.settings, .setup) .card {
   padding: var(--space-4);
 }
-/* The card's gap spaces its rows, so a row keeps only the padding below its hairline. */
-[data-layout] :is(.settings, .setup) .card > :is(.setrow, .rowline) {
+/* A card's gap spaces the Data retention page's rows, so a row keeps only the padding below its hairline. */
+[data-layout] .settings .card > :is(.setrow, .rowline) {
   padding-bottom: 0;
 }
 [data-layout] :is(.settings, .setup) .card > :first-child {
@@ -28,6 +28,163 @@
   margin-top: var(--space-2);
 }
 
+/* A row (Rows.tsx): its words, then its control in one column at the card's end, under them where both don't fit. The rows
+   space themselves, a hairline between each. */
+.settinggroup {
+  display: flex;
+  flex-direction: column;
+}
+.setting {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-3) 0;
+  border-top: var(--border-hairline) solid var(--hairline);
+}
+[data-layout] :is(.settings, .setup) .card > .setting:last-child {
+  padding-bottom: 0;
+}
+.settingline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+.settingwords {
+  display: flex;
+  flex: 1 1 9em;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.settingmeta {
+  display: flex;
+  flex-direction: column;
+  color: var(--ink-3);
+  font-size: var(--fs-meta);
+  line-height: var(--lh-meta);
+}
+.settingmeta > :empty {
+  display: none;
+}
+/* A card's own line, heading or form, clear of the rows beside it. */
+.settinggroup > :is(p, h3, form):not(:last-child) {
+  margin-bottom: var(--space-2);
+}
+.settinggroup > .setting + p {
+  margin-top: var(--space-2);
+}
+/* What to know before its control, rather than about it. */
+.settingsays {
+  color: var(--ink);
+}
+.settingtrail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  min-width: 0;
+  margin-left: auto;
+}
+.setting > .btn {
+  align-self: flex-start;
+}
+/* A switch is pressed over its row's whole height, and takes only its words' room in it, so the line about it sits as
+   close as any row's. It goes under its words only where their longest wouldn't fit beside it. */
+.setting > .switch {
+  flex-wrap: wrap;
+  width: 100%;
+  margin-block: calc(-1 * var(--space-3));
+  padding-block: var(--space-3);
+}
+.setting > .switch > .switchlabel {
+  flex: 1 1 auto;
+  width: min-content;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: break-word;
+}
+.setting > .switch + .settingmeta {
+  margin-top: calc(-1 * var(--space-1));
+}
+/* The aim's slider takes the rest of its row on desktop, its name set as the other rows' are. */
+[data-layout='desktop'] .setting > .estslider {
+  flex: none;
+  max-width: none;
+}
+[data-layout] .setting > .estslider > label {
+  font-size: inherit;
+}
+/* A choice's words stay on one line. On phone it takes the row's width under its name, at Meta with the least sides, so a
+   calendar's three choices fit but on the narrowest, where the last goes under. */
+.settingtrail > .seg > button {
+  white-space: nowrap;
+}
+/* A set of colours, by a swatch in its own: the accent's mark, projects, practices and one offs. */
+.colorsname {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.colorsswatch {
+  display: inline-flex;
+  flex: none;
+  overflow: hidden;
+  border-radius: var(--radius-block);
+  /* Forced colours, as Windows' high contrast has, would blank it. */
+  forced-color-adjust: none;
+}
+.colorsswatch > i {
+  width: 0.5em;
+  height: 1em;
+  background: var(--accent-mark);
+}
+/* Narrower at the largest text, so the longest name stays on its line on the narrowest phone. */
+[data-text='large']:where([data-layout='phone']) .colorsname {
+  gap: var(--space-1);
+}
+[data-text='large']:where([data-layout='phone']) .colorsswatch > i {
+  width: 0.35em;
+}
+.colorsswatch > i:nth-child(2) {
+  background: var(--project);
+}
+.colorsswatch > i:nth-child(3) {
+  background: var(--practice);
+}
+.colorsswatch > i:nth-child(4) {
+  background: var(--oneoff);
+}
+[data-layout='phone'] .settingtrail:has(> .seg) {
+  flex: 1 0 100%;
+}
+[data-layout='phone'] .settingtrail > .seg {
+  flex-wrap: wrap;
+  width: 100%;
+}
+[data-layout='phone'] .settingtrail > .seg > button {
+  flex: 1 1 auto;
+  padding-inline: var(--space-1);
+  font-size: var(--fs-meta);
+}
+[data-text='large']:where([data-layout='phone']) .settingtrail {
+  flex-direction: column;
+  align-items: stretch;
+  width: 100%;
+}
+[data-text='large']:where([data-layout='phone']) .settingtrail > .seg > button {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+[data-text='large']:where([data-layout='phone']) .setting > .btn {
+  align-self: stretch;
+}
+
 /* A time slider: its label above on phone, beside it on desktop. */
 /* Unavailable hours: two native range inputs stacked on one track, so each handle keeps its keyboard and screen
    reader behaviour. Only the handles take the pointer, so either can be dragged where they overlap the other input. */
@@ -36,7 +193,7 @@
   width: 100%;
 }
 [data-layout='desktop'] .hourslider {
-  max-width: 440px;
+  max-width: calc(440px * var(--text));
 }
 .hourtrack {
   position: relative;
@@ -56,7 +213,7 @@
   background: var(--line);
 }
 .timewindow {
-  background: var(--accent);
+  background: var(--accent-mark);
 }
 .hourtrack input[type='range'] {
   position: absolute;
@@ -83,7 +240,7 @@
   height: var(--thumb);
   border: none;
   border-radius: var(--radius-circle);
-  background: radial-gradient(circle, var(--card) 0 9px, var(--accent) 9.5px 12px, transparent 12.5px);
+  background: radial-gradient(circle, var(--card) 0 9px, var(--accent-mark) 9.5px 12px, transparent 12.5px);
   pointer-events: auto;
   cursor: grab;
 }
@@ -92,7 +249,7 @@
   height: var(--thumb);
   border: none;
   border-radius: var(--radius-circle);
-  background: radial-gradient(circle, var(--card) 0 9px, var(--accent) 9.5px 12px, transparent 12.5px);
+  background: radial-gradient(circle, var(--card) 0 9px, var(--accent-mark) 9.5px 12px, transparent 12.5px);
   pointer-events: auto;
   cursor: grab;
 }
@@ -100,10 +257,10 @@
   outline: none;
 }
 .hourtrack input[type='range']:focus-visible::-webkit-slider-thumb {
-  background: radial-gradient(circle, var(--card) 0 9px, var(--accent) 9.5px 16px, transparent 16.5px);
+  background: radial-gradient(circle, var(--card) 0 9px, var(--accent-mark) 9.5px 16px, transparent 16.5px);
 }
 .hourtrack input[type='range']:focus-visible::-moz-range-thumb {
-  background: radial-gradient(circle, var(--card) 0 9px, var(--accent) 9.5px 16px, transparent 16.5px);
+  background: radial-gradient(circle, var(--card) 0 9px, var(--accent-mark) 9.5px 16px, transparent 16.5px);
 }
 .hourticks {
   position: relative;
@@ -118,10 +275,6 @@
 }
 [data-layout='phone'] .settings .delay input[type='range'] {
   display: block;
-  color: var(--ink-3);
-}
-[data-layout='phone'] .settings .delay input[type='range'] {
-  display: block;
   width: 100%;
   min-height: 44px;
 }
@@ -129,17 +282,12 @@
 [data-layout='phone'] .settings .delay .between {
   flex-wrap: wrap;
 }
-/* A slider takes a line of its own under its switch, however short the switch's words. */
 [data-layout='desktop'] .settings .delay {
-  flex-basis: 100%;
   flex-direction: row;
   align-items: center;
 }
 [data-layout='desktop'] .settings .delay .between {
   flex-wrap: nowrap;
-}
-[data-layout='phone'] .settings .rowline select.field {
-  width: 100%;
 }
 [data-layout='desktop'] .settings form.row .field {
   width: auto;
@@ -151,6 +299,10 @@
   gap: var(--space-4);
 }
 /* The page that opens in the app is a button, which lines up with the links beside it. */
+:root[data-textsize] [data-layout='desktop'] .settings .source {
+  line-height: var(--lh-meta);
+}
+
 [data-layout='desktop'] .settings button.source {
   min-height: 0;
   padding: 0;
@@ -160,8 +312,7 @@
   align-items: center;
   min-height: 44px;
 }
-/* A block's Projects and One offs ticks, under the Closed to that says what a tick means: beside them on desktop, above
-   them on phone. */
+/* A block's Projects and One offs ticks, under the Closed to that says what a tick means. */
 [data-layout] .closedto {
   min-width: 0;
   margin: 0;
@@ -170,16 +321,14 @@
 }
 [data-layout] .closedto legend {
   padding: 0;
-  color: var(--ink-2);
 }
-[data-layout='desktop'] .closedto legend {
-  float: left;
-  margin-right: var(--space-1);
+[data-layout] .closedto .row {
+  gap: var(--space-1) var(--space-6);
 }
 /* A Mac app update downloading: a plain bar, which doesn't animate. */
 .settings .updbar {
   height: 6px;
-  max-width: 320px;
+  max-width: calc(320px * var(--text));
   border-radius: var(--radius-block);
   background: var(--hairline);
   overflow: hidden;
@@ -188,7 +337,7 @@
 .settings .updbar > i {
   display: block;
   height: 100%;
-  background: var(--accent);
+  background: var(--accent-mark);
 }
 
 /* Open source licenses: a row per package, its license's text opening under it. */
@@ -329,7 +478,7 @@
   top: calc(100% + var(--space-1));
   left: 0;
   z-index: calc(var(--z-raised) + 7);
-  width: 240px;
+  width: calc(240px * var(--text));
   padding-bottom: var(--space-2);
   border: var(--border-hairline) solid var(--hairline);
   border-radius: var(--radius-control);

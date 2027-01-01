@@ -1462,7 +1462,7 @@ describe.each(['desktop', 'phone'] as const)('hold to create in Schedule, on %s'
     const capture = await screen.findByRole('dialog', { name: 'Capture' });
     expect(waitingAt()).toBeInTheDocument();
     await userEvent.type(within(capture).getByRole('combobox', { name: 'Capture to Inbox' }), 'Book dentist');
-    await userEvent.click(within(capture).getByRole('button', { name: 'Save' }));
+    await userEvent.click(within(capture).getByRole('button', { name: 'Save to Inbox' }));
     await waitFor(() => expect(draft()).toBeNull());
     const item = (await listRecords(t.db, 'task')).find((x) => x.kind === 'inbox')!;
     expect(await blocks(t, item.id as string)).toEqual([[at(WEEK, 20), at(WEEK, 21)]]);
@@ -1487,7 +1487,7 @@ describe.each(['desktop', 'phone'] as const)('hold to create in Schedule, on %s'
     const capture = await screen.findByRole('dialog', { name: 'Capture' });
     expect(within(capture).getByText('Today, 5pm to 6pm')).toBeVisible();
     await userEvent.type(within(capture).getByRole('combobox', { name: 'Capture to Inbox' }), 'Book dentist');
-    await userEvent.click(within(capture).getByRole('button', { name: 'Save' }));
+    await userEvent.click(within(capture).getByRole('button', { name: 'Save to Inbox' }));
     await waitFor(() => expect(screen.queryByText('Mon Nov 2, 5pm to 7pm (2h)')).toBeNull());
     expect(screen.queryByText(/^Overlaps /)).toBeNull();
     const item = (await listRecords(t.db, 'task')).find((x) => x.kind === 'inbox')!;
@@ -1517,7 +1517,7 @@ describe.each(['desktop', 'phone'] as const)('hold to create in Schedule, on %s'
     letGo(20 * 60);
     const capture = await screen.findByRole('dialog', { name: 'Capture' });
     await userEvent.type(within(capture).getByRole('combobox', { name: 'Capture to Inbox' }), title);
-    await userEvent.click(within(capture).getByRole('button', { name: 'Save' }));
+    await userEvent.click(within(capture).getByRole('button', { name: 'Save to Inbox' }));
     await waitFor(() => expect(draft()).toBeNull());
   };
   const made = async (t: Awaited<ReturnType<typeof open>>) => (await listRecords(t.db, 'task')).filter((x) => x.kind === 'inbox' && !x.deleted_at).map((x) => x.title);
@@ -1651,7 +1651,7 @@ describe.each(['desktop', 'phone'] as const)('hold to create in Schedule, on %s'
     const capture = await screen.findByRole('dialog', { name: 'Capture' });
     expect(within(capture).getByText(layout === 'phone' ? 'Today, 6pm to 7pm' : 'Thu Nov 5, 4pm to 5pm')).toBeVisible();
     await userEvent.type(within(capture).getByRole('combobox', { name: 'Capture to Inbox' }), 'Book dentist');
-    await userEvent.click(within(capture).getByRole('button', { name: 'Save' }));
+    await userEvent.click(within(capture).getByRole('button', { name: 'Save to Inbox' }));
     await waitFor(() => expect(draft()).toBeNull());
     const item = (await listRecords(t.db, 'task')).find((x) => x.kind === 'inbox');
     expect(item).toMatchObject({ title: 'Book dentist', estimate_min: 60 });
@@ -1686,7 +1686,7 @@ describe.each(['desktop', 'phone'] as const)('hold to create in Schedule, on %s'
     const capture = await screen.findByRole('dialog', { name: 'Capture' });
     expect(within(capture).getByText('Thu Nov 5, 3pm to 4:45pm')).toBeVisible();
     await userEvent.type(within(capture).getByRole('combobox', { name: 'Capture to Inbox' }), 'Book dentist');
-    await userEvent.click(within(capture).getByRole('button', { name: 'Save' }));
+    await userEvent.click(within(capture).getByRole('button', { name: 'Save to Inbox' }));
     await waitFor(() => expect(draft()).toBeNull());
     const item = (await listRecords(t.db, 'task')).find((x) => x.kind === 'inbox');
     expect(item).toMatchObject({ title: 'Book dentist', estimate_min: 105 });
@@ -1736,7 +1736,7 @@ describe('a new task in Schedule while a task waits, on desktop', () => {
     const capture = await screen.findByRole('dialog', { name: 'Capture' });
     expect(within(capture).getByText(when)).toBeVisible();
     await userEvent.type(within(capture).getByRole('combobox', { name: 'Capture to Inbox' }), 'Book dentist');
-    await userEvent.click(within(capture).getByRole('button', { name: 'Save' }));
+    await userEvent.click(within(capture).getByRole('button', { name: 'Save to Inbox' }));
     await waitFor(async () => expect((await listRecords(t.db, 'task')).some((x) => x.kind === 'inbox')).toBe(true));
     return (await listRecords(t.db, 'task')).find((x) => x.kind === 'inbox')!;
   };
@@ -1792,7 +1792,7 @@ describe('a new task in Schedule while a task waits, on phone', () => {
     // The harness clock reads 2pm, and nothing is placed today.
     expect(within(capture).getByText('Today, 2pm to 3pm')).toBeVisible();
     await userEvent.type(within(capture).getByRole('combobox', { name: 'Capture to Inbox' }), 'Book dentist');
-    await userEvent.click(within(capture).getByRole('button', { name: 'Save' }));
+    await userEvent.click(within(capture).getByRole('button', { name: 'Save to Inbox' }));
     await waitFor(async () => expect((await listRecords(t.db, 'task')).some((x) => x.kind === 'inbox')).toBe(true));
     const item = (await listRecords(t.db, 'task')).find((x) => x.kind === 'inbox')!;
     expect(await blocks(t, item.id as string)).toEqual([[at(WEEK, 14), at(WEEK, 15)]]);

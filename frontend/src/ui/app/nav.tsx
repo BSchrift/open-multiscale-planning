@@ -54,8 +54,12 @@ export interface Nav {
   backLabel: string | null;
   /** The page back shows, at the top of its tab once this one has gone, with its own back label; null at a tab's root. */
   behind: { tab: TabId; depth: number; backLabel: string | null } | null;
+  /** How many times back goes back, one page after another. */
+  depth: number;
   /** Names the page these params opened, once its screen has read what it's called, and again as that changes. */
   nameRoute(params: RouteParams, title: string): void;
+  /** Each tab's pages, as they were or as they're to be: a tab without any is at its first. */
+  setStacks(stacks: Nav['stacks']): void;
   openFlow(area: AreaId, params?: RouteParams): void;
   closeFlow(): void;
   openOverlay(area: AreaId, params?: RouteParams): void;
@@ -108,6 +112,17 @@ function behind(state: NavState): { tab: TabId; stack: Route[] } | null {
   return { tab, stack: tab === state.tab ? stack.slice(0, -1) : stackOf(state, tab) };
 }
 
+const goneBack = (state: NavState): NavState => {
+  const to = behind(state);
+  return to ? { ...state, stacks: { ...state.stacks, [state.tab]: stackOf(state, state.tab).slice(0, -1) }, tab: to.tab } : state;
+};
+/** How many times back goes back. */
+function depthOf(state: NavState): number {
+  let depth = 0;
+  for (let s = state; behind(s); s = goneBack(s)) depth++;
+  return depth;
+}
+
 /**
  * Which way a change moves the screen, from what it did: forward into a page, from this tab or another, as from Search;
  * back out of one; and, to another tab, across the tabs in their order (`tabs`), from the right to one further right or
@@ -126,15 +141,32 @@ export function screenMotion(was: NavState, now: NavState, tabs: readonly TabId[
   return place(now.tab) > place(was.tab) ? 'next' : 'previous';
 }
 
+/** There while somebody is away connecting a calendar from setup's pages, open again from Settings (screens/setup/Again.tsx). */
+export const AWAY = 'multiscale.setup.away';
+function away() {
+  try {
+    return !!sessionStorage.getItem(AWAY);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Where the app opens as setup makes way for it (screens/setup): planning the week, with what was typed, or Plan. Back from
+ * connecting a calendar, where that was. Otherwise Today.
+ */
+export const start: { route?: Route | undefined; flow?: Overlay | undefined } = away() ? { route: { area: 'settings', params: {} }, flow: { area: 'setup', params: { again: 'yes' } } } : {};
+
 export function NavProvider(props: { layout: Layout; initial?: Route; children: ReactNode }) {
   const { layout, initial, children } = props;
   const [state, setState] = useState<NavState>(() => {
-    const opened = initial && { ...initial, area: areaOn(initial.area, layout) };
+    const first = start.route ?? initial;
+    const opened = first && { ...first, area: areaOn(first.area, layout) };
     const tab = opened ? tabForArea(opened.area, layout) : 'today';
     return {
       tab,
       stacks: { [tab]: opened && opened.area !== tab ? [root(tab), opened] : [opened ?? root(tab)] },
-      flow: null,
+      flow: start.flow ?? null,
       topSignal: 0,
     };
   });
@@ -186,10 +218,7 @@ export function NavProvider(props: { layout: Layout; initial?: Route; children: 
   }, [layout, move]);
 
   const goBack = useCallback((byHand: boolean) => {
-    move((s) => {
-      const to = behind(s);
-      return to ? { ...s, stacks: { ...s.stacks, [s.tab]: stackOf(s, s.tab).slice(0, -1) }, tab: to.tab } : s;
-    }, false, byHand);
+    move(goneBack, false, byHand);
   }, [move]);
   const back = useCallback(() => goBack(false), [goBack]);
   const swipedBack = useCallback(() => goBack(true), [goBack]);
@@ -218,7 +247,9 @@ export function NavProvider(props: { layout: Layout; initial?: Route; children: 
       swipedBack,
       backLabel: backLabel(stack),
       behind: under && { tab: under.tab, depth: under.stack.length - 1, backLabel: backLabel(under.stack) },
+      depth: depthOf(state),
       nameRoute,
+      setStacks: (stacks) => setState((s) => ({ ...s, stacks })),
       openFlow: (area, params = {}) => setState((s) => ({ ...s, flow: { area, params } })),
       closeFlow: () => setState((s) => ({ ...s, flow: null })),
       openOverlay,

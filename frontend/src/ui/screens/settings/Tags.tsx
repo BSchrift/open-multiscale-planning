@@ -19,6 +19,8 @@ import { TagPill } from '../../components/ds/TagPill';
 import { NO_TAGS_YET, useTagFilter } from '../../components/ds/TagFilter';
 import { Sheet } from '../../components/Sheet';
 import { useToast } from '../../components/Toast';
+import { useKeepIn } from '../../components/keepIn';
+import { useOver } from '../../components/useDialogFocus';
 
 interface Counted {
   tag: string;
@@ -300,7 +302,7 @@ function TagRow(props: {
           ref={colourButton}
           type="button"
           className={`tagcolourbtn${props.colourOpen ? ' open' : ''}`}
-          aria-label={`${name}, colour for tag ${tag}`}
+          aria-label={`${name}, color for tag ${tag}`}
           aria-haspopup="menu"
           aria-expanded={props.colourOpen}
           onClick={() => props.onColour(!props.colourOpen)}
@@ -340,6 +342,10 @@ function ColourMenu(props: { tag: string; current: TagColour; phone: boolean; wr
   const { tag, current, phone, wrap, onPick, onClose } = props;
   const menu = useRef<HTMLDivElement>(null);
   const items = () => [...(menu.current?.querySelectorAll<HTMLElement>('[role="menuitemradio"]') ?? [])];
+  // On phone the sheet it's in says so.
+  useOver(menu, onClose, !phone);
+  const pop = useRef<HTMLDivElement>(null);
+  useKeepIn(pop);
 
   useEffect(() => {
     items()[TAG_COLOURS.indexOf(current)]?.focus({ preventScroll: phone });
@@ -378,10 +384,10 @@ function ColourMenu(props: { tag: string; current: TagColour; phone: boolean; wr
   };
 
   const body = (
-    <div ref={menu} role="menu" aria-label="Colour" className="tagcolours" onKeyDown={onKey}>
+    <div ref={menu} role="menu" aria-label="Color" className="tagcolours" onKeyDown={onKey}>
       {!phone && (
         <div className="tagcolourshead" aria-hidden="true">
-          Colour
+          Color
         </div>
       )}
       {TAG_COLOURS.map((colour) => {
@@ -401,9 +407,9 @@ function ColourMenu(props: { tag: string; current: TagColour; phone: boolean; wr
     </div>
   );
 
-  if (!phone) return <div className="tagcolourpop">{body}</div>;
+  if (!phone) return <div ref={pop} className="tagcolourpop">{body}</div>;
   return (
-    <Sheet label="Colour" className="tagcoloursheet" onClose={onClose}>
+    <Sheet label="Color" className="tagcoloursheet" onClose={onClose}>
       {body}
     </Sheet>
   );

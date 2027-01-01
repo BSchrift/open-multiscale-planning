@@ -14,19 +14,11 @@ import type { ReactNode, RefObject } from 'react';
 import { fadeAway } from '../app/motion';
 import { TOAST_UNDO_MS, undoMessage, useUndoHistory } from '../app/undoHistory';
 import type { UndoStep } from '../app/undoHistory';
+import { escFree, onLastEsc } from '../app/lastEsc';
+import { useTour } from '../tour/needed';
 import { DoneCheck } from './ds/DoneCheck';
 
 const PLAIN_MS = 3500;
-/** What keeps Esc for itself while it's open. Not desktop's corner prompt, which has Esc only with focus inside it. */
-const OPEN = '[role=dialog]:not(.prompt), [role=menu], [role=listbox]';
-/** Inputs that take no typing. */
-const UNTYPED = new Set(['checkbox', 'radio', 'range', 'button', 'submit', 'reset', 'color', 'file', 'image']);
-
-/** Whether focus is where typing goes, which has its own undo and Esc: a text field or area, a select, or anything editable. */
-export function typing(el: Element | null): boolean {
-  if (el instanceof HTMLInputElement) return !UNTYPED.has(el.type);
-  return el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement || (el instanceof HTMLElement && el.isContentEditable);
-}
 /** The check draws in half a second and starts to go 1.2s after it shows, fading over --dur-medium, or at once with less motion. */
 const CHECK_MS = 1200;
 const FADE_MS = 200;
@@ -190,6 +182,8 @@ export function ToastProvider(props: { children: ReactNode }) {
   const [check, setCheck] = useState<Check | null>(null);
   // Focus or the mouse on the toast holds it open, so Undo can't vanish while someone is reaching for it.
   const [held, setHeld] = useState({ focus: false, hover: false });
+  // So does a tutorial's step, which is over it: it can't be read or reached till that's gone, so no press there is for it.
+  const hidden = useTour() === 'over';
   const counter = useRef(0);
   const cameFrom = useRef<HTMLElement | null>(null);
   const toastEl = useRef<HTMLDivElement>(null);
@@ -271,7 +265,7 @@ export function ToastProvider(props: { children: ReactNode }) {
       return () => clearTimeout(timer);
     }
     // In the iPhone tests that ask, it stays until a tap too: its 1.4 seconds have gone before XCUITest's first look.
-    const timer = window.multiscaleToastsStay ? undefined : setTimeout(leave, CHECK_MS);
+    const timer = window.multiscaleToastsStay || hidden ? undefined : setTimeout(leave, CHECK_MS);
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
       event.stopPropagation();
@@ -282,58 +276,33 @@ export function ToastProvider(props: { children: ReactNode }) {
       clearTimeout(timer);
       document.removeEventListener('keydown', onKey, true);
     };
-  }, [check]);
+  }, [check, hidden]);
 
   useEffect(() => {
     // A toast waiting for the check isn't showing yet, so nothing puts it away.
-    if (!current || check) return;
+    if (!current || check || hidden) return;
     // A tap on the message or anywhere else puts it away; only Undo keeps it for its own click. Once the tap finishes,
     // on its click: on phone the toast holds space above the bottom bar, and put away as the finger went down, the page
     // moved under it, so the release pressed whatever had moved there.
     return onTaps((target) => {
       if (!target.closest?.('.toastact')) setCurrent(null);
     });
-  }, [current, !!check]);
+  }, [current, !!check, hidden]);
 
-  // Esc puts away a toast that stays, once nothing else has taken it: an open dialog, menu or list, or a text field, keeps
-  // Esc for itself, and so does anything that moves focus or changes the page as Esc goes down, such as an inline form
-  // it closes. That's read once the page has drawn what the key did. Focus on Undo goes back to where it came from.
+  // Esc puts away a toast that stays, once nothing else has taken it (lastEsc.ts). Focus on Undo goes back to where it
+  // came from.
   const staying = !!current?.stay && !check;
   useEffect(() => {
     const toast = toastEl.current;
     if (!staying || !toast) return;
-    let press: { event: KeyboardEvent; focus: Element | null; changes: MutationObserver } | null = null;
-    const stop = () => {
-      press?.changes.disconnect();
-      press = null;
-    };
-    const pressed = (event: KeyboardEvent) => {
-      stop();
-      const focus = document.activeElement;
-      if (event.key !== 'Escape' || (!toast.contains(focus) && (typing(focus) || document.querySelector(OPEN)))) return;
-      const changes = new MutationObserver(() => {});
-      changes.observe(document.body, { childList: true, subtree: true });
-      press = { event, focus, changes };
-    };
-    // Last, as the key reaches the window: not when something on the way stopped it.
-    const reached = (event: KeyboardEvent) => {
-      const p = press;
-      if (p?.event !== event) return;
-      queueMicrotask(() => {
-        const changed = p.changes.takeRecords().some((record) => !toast.contains(record.target));
-        if (press === p) stop();
-        if (event.defaultPrevented || changed || document.activeElement !== p.focus) return;
-        if (toast.contains(p.focus) && cameFrom.current?.isConnected) cameFrom.current.focus();
+    return onLastEsc({
+      own: toast,
+      takes: (_, focus) => toast.contains(focus) || escFree(focus),
+      act(focus) {
+        if (toast.contains(focus) && cameFrom.current?.isConnected) cameFrom.current.focus();
         setCurrent(null);
-      });
-    };
-    window.addEventListener('keydown', pressed, true);
-    window.addEventListener('keydown', reached);
-    return () => {
-      stop();
-      window.removeEventListener('keydown', pressed, true);
-      window.removeEventListener('keydown', reached);
-    };
+      },
+    });
   }, [staying]);
 
   // A toast that takes another's place is the same element with a new message, so the mouse resting on it and focus on
@@ -378,6 +347,7 @@ export function ToastProvider(props: { children: ReactNode }) {
   // at the largest text sizes, where a flow scrolls whole, leaves the toast at the foot; and one with no room above it for
   // all of the toast gives way to the next bar down. What a bar marks inside itself, such as the four choices in Schedule's
   // dock, is never covered, wherever it's scrolled: where the toast fits nowhere, it shrinks above the first of them.
+  // A computer's prompt in the corner is one too, where the toast would reach it, as larger text or a small window has it.
   useLayoutEffect(() => {
     const el = toastEl.current;
     if (!showing || !el) return;
@@ -389,10 +359,16 @@ export function ToastProvider(props: { children: ReactNode }) {
         frame = 0;
         return el.removeAttribute('data-docked');
       }
+      // The prompt can be over Today, so it's first measured with the next frame, once the change is made.
+      if (!frame && docks.every((dock) => dock.matches('.prompt'))) {
+        frame = requestAnimationFrame(follow);
+        return;
+      }
+      const own = el.getBoundingClientRect();
       const kept: DOMRect[] = [];
       const tops = docks.flatMap((dock) => {
         const r = dock.getBoundingClientRect();
-        if (!r.height) return [];
+        if (!r.height || (dock.matches('.prompt') && (r.right <= own.left || r.left >= own.right))) return [];
         const inside = !!dock.parentElement?.closest('[data-dock]');
         // One kept clear counts while any of it is in view.
         const middle = Math.max(r.top + r.height / 2, inside ? 0 : -Infinity);
@@ -418,7 +394,7 @@ export function ToastProvider(props: { children: ReactNode }) {
     };
   }, [current, showing]);
 
-  const paused = held.focus || held.hover;
+  const paused = held.focus || held.hover || hidden;
   useEffect(() => {
     if (!current || paused || check || current.stay || window.multiscaleToastsStay) return;
     const timer = setTimeout(() => setCurrent(null), current.undo ? TOAST_UNDO_MS : PLAIN_MS);
@@ -444,6 +420,7 @@ export function ToastProvider(props: { children: ReactNode }) {
           <div
             ref={toastEl}
             className={current.undo ? 'toast withaction' : 'toast'}
+            data-stays={staying || undefined}
             onFocus={() => setHeld((h) => ({ ...h, focus: true }))}
             onBlur={(e) => {
               if (!e.currentTarget.contains(e.relatedTarget)) setHeld((h) => ({ ...h, focus: false }));

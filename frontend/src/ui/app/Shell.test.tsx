@@ -5,6 +5,7 @@ import { answerBlock } from '../../core/blocks';
 import { listRecords, outcomeId, updateSettings, weekPlanId } from '../../core/records';
 import type { Writer } from '../../core/records';
 import { setAppearance } from './appearance';
+import { setColors } from './colors';
 import { AREAS, DESKTOP_TABS, PHONE_TABS, tabForArea } from './registry';
 import type { AreaId } from './registry';
 import { fakeUpdater, renderApp, renderScreen } from './testing';
@@ -48,8 +49,15 @@ describe('shell on desktop', () => {
   });
 
   it('opens Done from the side navigation, after Analytics, on today, and Today’s line opens it too', async () => {
-    await renderApp({ seed: planned });
-    await userEvent.click(await screen.findByRole('button', { name: 'Done: nothing done yet today' }));
+    await renderApp({
+      seed: async (w) => {
+        await planned(w);
+        await w.create('task', { kind: 'one_off', title: 'Write the report' }, 't1');
+        await w.create('time_block', { task_id: 't1', start: '2026-11-02T15:00:00Z', end: '2026-11-02T16:00:00Z', tz: 'America/Chicago' }, 'b1');
+        await w.create('block_outcome', { result: 'partly', answered_at: '2026-11-02T16:00:00Z', remaining_min: 30 }, outcomeId('b1'));
+      },
+    });
+    await userEvent.click(await screen.findByRole('button', { name: '1h worked today' }));
     // Opened on a day, it's a page above Done's own, which stays hidden.
     expect(await screen.findByRole('region', { name: 'Done' })).toBeVisible();
     expect(tab('Done')).toHaveAttribute('aria-current', 'page');
@@ -207,13 +215,44 @@ describe('shell on desktop', () => {
     await waitFor(() => expect(document.querySelector('.flowpane')).not.toBeNull());
   });
 
-  // One filled button per view: Capture is always there, so it's outlined and the page's own primary stands out.
-  it('draws Capture in the sidebar as an outlined button', async () => {
+  // Planning's step has the one filled button there, so Capture is outlined until it's left.
+  it('fills Capture in the sidebar, and not Search', async () => {
     await renderApp();
     await showsPane('Today');
-    const button = screen.getByRole('button', { name: /Capture/ });
-    expect(button).toHaveClass('btn');
-    expect(button).not.toHaveClass('pri');
+    expect(screen.getByRole('button', { name: /Capture/ })).toHaveClass('btn', 'pri');
+    expect(screen.getByRole('button', { name: /Search/ })).not.toHaveClass('pri');
+  });
+
+  it("the Mac's capture shortcut opens what Capture's button does, and is left to its own window over a dialog", async () => {
+    let key = () => false;
+    await renderApp({ kind: 'electron', onCaptureKey: (listener) => ((key = listener), () => undefined) });
+    await showsPane('Today');
+    let took = false;
+    act(() => void (took = key()));
+    expect(took).toBe(true);
+    expect(await screen.findByRole('combobox', { name: 'Capture to Inbox' })).toHaveFocus();
+    // Pressed again, it's already open.
+    await waitFor(() => expect(document.documentElement.dataset.screen).toBe('capture'));
+    act(() => void (took = key()));
+    expect(took).toBe(true);
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    await userEvent.click(within(main()).getByRole('button', { name: /^Search/ }));
+    expect(await screen.findByRole('dialog', { name: 'Search' })).toBeVisible();
+    act(() => void (took = key()));
+    expect(took).toBe(false);
+    expect(screen.queryByRole('dialog', { name: 'Capture' })).toBeNull();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    // A tutorial's is the browser's own.
+    const tour = document.body.appendChild(document.createElement('dialog'));
+    tour.open = true;
+    act(() => void (took = key()));
+    tour.remove();
+    expect(took).toBe(false);
+    expect(screen.queryByRole('dialog', { name: 'Capture' })).toBeNull();
   });
 
   it('opens Capture over the page from the button and the keyboard, and returns focus on Esc', async () => {
@@ -372,17 +411,17 @@ describe('shell on phone', () => {
       await planned(w);
       await w.create('task', { kind: 'one_off', title: 'Write the report' }, 't1');
       await w.create('time_block', { task_id: 't1', start: '2026-11-02T19:00:00Z', end: '2026-11-02T20:00:00Z', tz: 'America/Chicago' }, 'b1');
-      await w.create('block_outcome', { result: 'not', answered_at: '2026-11-02T20:00:00Z' }, outcomeId('b1'));
+      await w.create('block_outcome', { result: 'partly', answered_at: '2026-11-02T20:00:00Z', remaining_min: 30 }, outcomeId('b1'));
     };
     await renderApp({ layout: 'phone', seed: answered, now: '2026-11-03T03:00:00Z' });
-    await userEvent.click(await screen.findByRole('button', { name: 'Done: nothing done yet today' }));
+    await userEvent.click(await screen.findByRole('button', { name: '1h worked today' }));
     await showsPane('Done');
     expect(tab('More')).toHaveAttribute('aria-current', 'page');
     expect(await screen.findByRole('heading', { name: 'Monday, Nov 2' })).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Back to Today' }));
     await showsPane('Today');
     await userEvent.click(tab('More'));
-    expect(await screen.findByText('Nothing done yet today', { selector: '.morerow .small' })).toBeVisible();
+    expect(await screen.findByText('1h worked today', { selector: '.morerow .small' })).toBeVisible();
   });
 
   it('tapping the current tab returns to its root, and other tabs keep their page', async () => {
@@ -501,6 +540,16 @@ describe('appearance', () => {
     await waitFor(() => expect(t.platform.appearances).toEqual(['dark', 'light']));
     act(() => setAppearance('system'));
     await waitFor(() => expect(t.platform.appearances).toEqual(['dark', 'light', 'system']));
+  });
+
+  it('tells them the colours too, at launch and on each change', async () => {
+    localStorage.setItem('multiscale.colors', 'blue');
+    const t = await renderApp({ firstRun: true });
+    await waitFor(() => expect(t.platform.nativeColors).toEqual(['blue']));
+    act(() => setColors('orange'));
+    await waitFor(() => expect(t.platform.nativeColors).toEqual(['blue', 'orange']));
+    act(() => setColors('brown'));
+    await waitFor(() => expect(t.platform.nativeColors).toEqual(['blue', 'orange', 'brown']));
   });
 });
 

@@ -65,17 +65,17 @@ test('connecting Google Calendar reads its calendars, whose events take time fro
   await expect.poll(async () => (await timeBlocks()).length).toBe(before.length + 1);
 
   await calendar.getByRole('button', { name: 'Refresh' }).click();
-  const mode = calendar.getByRole('combobox', { name: home });
-  await expect(mode).toHaveValue('block', NETWORK);
+  const mode = calendar.getByRole('group', { name: home });
+  await expect(mode.getByRole('button', { name: 'Blocks my time' })).toHaveAttribute('aria-pressed', 'true', NETWORK);
   await expect(hours.getByText(/, before 2h of calendar busy time next week\.$/)).toBeVisible();
   await go(a.page, 'Week', 'This week');
   await pane(a.page, 'Week').getByRole('button', { name: 'Next week' }).click();
   await expect(pane(a.page, 'Week').getByRole('heading', { name: 'Next week', level: 1 })).toBeVisible();
   await expect(pane(a.page, 'Week').getByText('Team lunch')).toBeVisible();
 
-  // Ignored, it's in neither the hours nor the Week.
+  // Hidden, it's in neither the hours nor the Week.
   await go(a.page, 'Settings');
-  await mode.selectOption('ignore');
+  await mode.getByRole('button', { name: 'Hidden' }).click();
   await expect(hours.getByText(/busy time/)).toHaveCount(0);
   await go(a.page, 'Week', 'Next week');
   await expect(pane(a.page, 'Week').getByText('Team lunch')).toHaveCount(0);
@@ -111,7 +111,7 @@ test('an event added in Google shows in the Week without pressing Refresh, once 
   // The stand-in's one Google account connects to one person at a time, so the next test's connect needs this one ended,
   // however this one goes.
   try {
-    await expect(calendar.getByRole('combobox', { name: work })).toHaveValue('block', NETWORK);
+    await expect(calendar.getByRole('group', { name: work }).getByRole('button', { name: 'Blocks my time' })).toHaveAttribute('aria-pressed', 'true', NETWORK);
     await go(a.page, 'Week', 'This week');
     await pane(a.page, 'Week').getByRole('button', { name: 'Next week' }).click();
     await expect(pane(a.page, 'Week').getByRole('heading', { name: 'Next week', level: 1 })).toBeVisible();

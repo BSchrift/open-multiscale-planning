@@ -7,11 +7,13 @@ import type { Locator, Page } from '@playwright/test';
 import { loseSignIn } from './api';
 import { finger } from './finger';
 import { deleteFromProcess } from './journeys/journey';
-import { account, deleteQuestion, openCurrentPlan, openGoal, openProjectPopup, openSeeded, pane, screenStill, seed, settled, startPlanningOnToday, textSize } from './seed';
+import { atRest, fits, HOUSE, opens, planned, press, reviewDrawn, start, unplanned } from './fits';
+import { keptSample } from './kept-sample';
+import { account, addTo, dayBox, deleteQuestion, openCurrentPlan, openGoal, openInGoal, openProjectPopup, openSeeded, pane, planCard, planStretch, screenStill, seed, settled, startPlanningOnToday, textSize } from './seed';
 import type { Seed } from './seed';
 import { NOW as BREAD_DAY, SAMPLE as SHORT_BLOCKS } from './short-blocks-sample';
 import { backend, openSettings, openSignedIn, standInFor, unsynced } from './sign-out';
-import { pressDay, showNow } from './today';
+import { openStrip, pressDay, showNow } from './today';
 
 test.use({ timezoneId: 'America/Chicago', blur: true });
 
@@ -37,6 +39,12 @@ const records: Seed[] = [
   { type: 'time_block', id: 'b2', fields: { task_id: 'pt2', start: at(4, 16), end: at(4, 17), tz: 'America/Chicago' } },
 ];
 
+// Tuesday with part of its block done, and a one off finished, so the day says what it came to.
+const tuesday: Seed[] = [
+  { type: 'block_outcome', id: 'outcome:b1', fields: { result: 'partly', answered_at: at(3, 11), remaining_min: 30 } },
+  { type: 'task', id: 'stamps', fields: { kind: 'one_off', title: 'Buy stamps', done_at: at(3, 12) } },
+];
+
 // The Inbox's count is on its tab: two digits on the narrowest phone, where it has least room.
 const inbox = (n: number): Seed[] => Array.from({ length: n }, (_, i): Seed => ({ type: 'task', id: `i${i}`, fields: { kind: 'inbox', title: `Thing to sort ${i + 1}` } }));
 
@@ -50,11 +58,11 @@ const noSideways = async (page: Page, where: string) =>
   expect(await page.evaluate(() => [...document.querySelectorAll('.pane')].filter((p) => (p as HTMLElement).checkVisibility()).map((p) => p.scrollWidth - p.clientWidth)), `${where} scrolls sideways`).toEqual([0]);
 
 /** Pressed where short blocks are in a row, the five cards they rise as are whole on the screen, with Cancel. */
-async function cardsFit(page: Page, phone: boolean) {
+async function cardsFit(page: Page, phone: boolean, by = 0.5) {
   const block = page.locator(':is([data-block="row1"], [data-id="row1"])').filter({ visible: true });
   await block.evaluate((e) => e.scrollIntoView({ block: 'center' }));
   const r = await box(block);
-  const press = { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+  const press = { x: r.x + r.width / 2, y: r.y + r.height * by };
   await (phone ? page.touchscreen.tap(press.x, press.y) : page.mouse.click(press.x, press.y));
   const cards = page.getByRole('dialog', { name: /^Which block\?/ });
   await expect(cards.locator('.liftcard')).toHaveCount(5);
@@ -79,7 +87,7 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
     await page.setViewportSize({ width, height });
     await page.clock.install({ time: NOW });
     const toSort = inbox(width === 320 ? 28 : 3);
-    await openSeeded(page, [...records, ...toSort]);
+    await openSeeded(page, [...records, ...tuesday, ...toSort]);
     await page.addStyleTag({ content: '.toast { display: none !important; }' });
 
     // Today: what has passed is darker, down to the line at now.
@@ -113,10 +121,26 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
           return parts.flatMap((a, i) => parts.slice(i + 1).filter((b) => Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left) > 1 && Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top) > 1).map((b) => `${a.name} and ${b.name}`));
         });
       expect(await covered(), 'today').toEqual([]);
+      // Today's number is on a round disc beside its letter, inside its day, and stays there with another day shown.
+      const strip = await openStrip(page);
+      const disc = async () => {
+        const [round, letter, day] = [await box(strip.locator('.todayfig')), await box(strip.locator('[aria-current="date"] > span:first-child > span:first-child')), await box(strip.locator('[aria-current="date"]'))];
+        expect(Math.abs(round.width - round.height)).toBeLessThanOrEqual(1);
+        expect(letter.x + letter.width).toBeLessThanOrEqual(round.x + 1);
+        expect(Math.abs(letter.y + letter.height / 2 - (round.y + round.height / 2))).toBeLessThanOrEqual(2);
+        expect([round.x >= day.x, round.x + round.width <= day.x + day.width, round.y >= day.y]).toEqual([true, true, true]);
+      };
+      await disc();
       await pressDay(page, /^Tue Nov 3/);
       await expect(pane(page, 'Today').getByRole('heading', { level: 1, name: 'Yesterday' })).toBeVisible();
       await screenStill(page);
       expect(await covered(), 'yesterday').toEqual([]);
+      const cameTo = pane(page, 'Today').getByRole('button', { name: '1 done, 2h worked on Tuesday, Nov 3' });
+      await expect(cameTo).toHaveText('1 done · 2h worked');
+      expect((await box(cameTo)).height).toBeLessThanOrEqual(width < 375 ? 80 : 56);
+      await openStrip(page);
+      await expect(strip.locator('[aria-pressed="true"]')).toHaveAccessibleName(/^Tue Nov 3/);
+      await disc();
       await noSideways(page, 'yesterday');
     } else {
       // Week: days gone by are darker whole, today down to now, and nothing after.
@@ -126,6 +150,24 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
       const tall = await columns.evaluateAll((all) => all.map((c) => (c.querySelector('.pasttime')?.getBoundingClientRect().height ?? 0) / c.getBoundingClientRect().height));
       expect(tall.map((t) => (t > 0.99 ? 'all' : t > 0 ? 'part' : 'none'))).toEqual(['all', 'all', 'part', 'none', 'none', 'none', 'none']);
       await noSideways(page, 'Week');
+      // Tuesday's heading says what the day came to inside its own column, and every day starts level under the headings.
+      const cameTo = pane(page, 'Week').getByRole('button', { name: 'Tue Nov 3: 1 done, 2h worked' });
+      const words = await cameTo.evaluate((h) => [...h.querySelectorAll('.dnlink > span > span')].map((w) => w.getBoundingClientRect().right <= h.getBoundingClientRect().right && w.scrollWidth <= w.clientWidth + 1));
+      expect(words).toEqual([true, true]);
+      expect(new Set(await columns.evaluateAll((all) => all.map((c) => Math.round(c.getBoundingClientRect().top)))).size).toBe(1);
+      // Zoom out and Zoom in are over the hours: clear of the first day, and of the first hour under them.
+      const weekZoom = await box(pane(page, 'Week').getByRole('group', { name: 'Calendar zoom' }));
+      expect(weekZoom.x + weekZoom.width).toBeLessThanOrEqual((await box(pane(page, 'Week').locator('.colhead').first())).x);
+      expect(weekZoom.y + weekZoom.height).toBeLessThanOrEqual((await box(pane(page, 'Week').locator('.hours span').first())).y);
+      // Today's are at the end of its calendar's heading and inside it, on one line with Calendar and List where there's room.
+      await go(page, 'Today');
+      const head = pane(page, 'Today').locator('.tlhead');
+      const [headAt, view, dayZoom] = [await box(head), await box(head.getByRole('group', { name: 'Timeline view' })), await box(head.getByRole('group', { name: 'Calendar zoom' }))];
+      if (headAt.width >= 300) {
+        expect(Math.abs(view.y + view.height / 2 - (dayZoom.y + dayZoom.height / 2))).toBeLessThanOrEqual(1);
+        expect(view.x + view.width).toBeLessThanOrEqual(dayZoom.x);
+      }
+      expect(dayZoom.x + dayZoom.width).toBeLessThanOrEqual(headAt.x + headAt.width);
     }
 
     // An empty Inbox, its items moved to One offs, reads down one edge, from its title.
@@ -795,9 +837,9 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
     const late = { schedule: { type: 'once', from: '2026-11-27', to: null }, next_due: '2026-11-27', deadline: true, planned_for: { from: '2026-11-28' } };
     await openSeeded(page, [...records, { type: 'task', id: 'late', fields: { kind: 'inbox', title: 'Send the forms back', estimate_min: 30, ...late } }]);
 
-    const fits = async (sheet: Locator, where: string) => {
+    const fits = async (sheet: Locator, where: string, shown = (name: string) => sheet.getByLabel(name, { exact: true })) => {
       for (const name of ['Day', 'Deadline']) {
-        const [field, clear] = [sheet.getByLabel(name, { exact: true }), sheet.getByRole('button', { name: `Clear ${name.toLowerCase()}` })];
+        const [field, clear] = [shown(name), sheet.getByRole('button', { name: `Clear ${name.toLowerCase()}` })];
         await field.scrollIntoViewIfNeeded();
         await expect(field).toBeInViewport({ ratio: 0.98 });
         await expect(clear).toBeInViewport({ ratio: 0.98 });
@@ -837,7 +879,73 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
     for (const size of texts) {
       if (phone) await textSize(page, size);
       await screenStill(page);
-      await fits(sheet, `Capture at ${size}`);
+      await fits(sheet, `Capture at ${size}`, (name) => dayBox(sheet, name));
+    }
+  });
+}
+
+// Capture's Make it a…: at every size the four actions, Cancel and Save, and then a place or a kind chosen with its
+// fields, are whole in its sheet, none over another, and the list is whole in the window; at the largest text too.
+for (const [width, height] of [...PHONES, ...WIDER]) {
+  test(`Capture's Make it a… at ${width} by ${height}`, async ({ page }, info) => {
+    // Two text sizes, a step at a time, which a slow CI machine takes over half a minute for.
+    test.setTimeout(90_000);
+    const phone = info.project.name === 'phone';
+    test.skip(phone !== PHONES.some(([w]) => w === width), 'phones as a phone, and wider screens as a computer');
+    test.skip(onMac && width < 900, "the Mac app's window is never narrower than 900");
+    await page.setViewportSize({ width, height });
+    await page.clock.install({ time: NOW });
+    await openSeeded(page, records);
+    const sheet = page.getByRole('dialog', { name: 'Capture', exact: true });
+    const make = sheet.locator('.capmake');
+    const whole = async (where: string, controls: Locator[]) => {
+      await screenStill(page);
+      const edge = await box(sheet);
+      expect(edge.x >= 0 && edge.x + edge.width <= width && edge.y >= 0 && edge.y + edge.height <= height + 0.5, `${where}: Capture in the window`).toBe(true);
+      expect(await sheet.evaluate((e) => e.scrollWidth - e.clientWidth), `${where} scrolls sideways`).toBeLessThanOrEqual(1);
+      for (const control of controls) {
+        await control.scrollIntoViewIfNeeded();
+        await expect(control, where).toBeInViewport({ ratio: 0.98 });
+        const b = await box(control);
+        expect(b.x >= edge.x && b.x + b.width <= edge.x + edge.width + 0.5, `${where}: inside the sheet`).toBe(true);
+        expect(await control.evaluate((e) => e.scrollWidth <= e.clientWidth + 1), `${where}: its words are cut`).toBe(true);
+        if (phone) expect(b.height, `${where}: a tap's height`).toBeGreaterThanOrEqual(43.5);
+        await control.click({ trial: true });
+      }
+    };
+    const list = phone ? page.getByRole('dialog', { name: 'Make it a' }) : page.getByRole('menu', { name: 'Make it a' });
+    const choose = async (where: string, row: string) => {
+      await make.scrollIntoViewIfNeeded();
+      await make.click();
+      await screenStill(page);
+      const rows = list.getByRole(phone ? 'button' : 'menuitem').filter({ hasText: /./ });
+      await expect(rows).toHaveCount(4);
+      // On the smallest phone at the largest text the list scrolls.
+      for (const r of await rows.all()) {
+        await r.scrollIntoViewIfNeeded();
+        await expect(r, where).toBeInViewport({ ratio: 0.98 });
+      }
+      await page.clock.runFor(550);
+      await list.getByRole(phone ? 'button' : 'menuitem', { name: row, exact: true }).click();
+      await page.clock.runFor(550);
+    };
+    const button = (name: string) => sheet.getByRole('button', { name, exact: true });
+    for (const size of phone ? [17, 53] : [17]) {
+      if (phone) await textSize(page, size);
+      await (phone ? page.getByRole('button', { name: 'Capture a task' }) : page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /Capture/ })).click();
+      await whole(`Capture at ${size}`, [...['Add details', 'Add day', 'Add deadline'].map(button), make, button('Cancel'), button('Save to Inbox')]);
+      await choose(`the list at ${size}`, 'Task in a project…');
+      // The longest name there is.
+      await page.getByRole('dialog', { name: 'Task in a project' }).getByRole('option', { name: new RegExp(NAMES[1]!) }).click();
+      await page.clock.runFor(550);
+      await whole(`a place chosen at ${size}`, [make, button('Back'), button('Add task')]);
+      await choose(`the list again at ${size}`, 'Project');
+      await button('Change dates').click();
+      await whole(`a project at ${size}`, [sheet.getByRole('combobox', { name: 'Goal' }), sheet.locator('.daybox').first(), sheet.locator('.daybox').last(), make, button('Back'), button('Add project')]);
+      await button('Back').click();
+      await page.clock.runFor(550);
+      await button('Cancel').click();
+      await expect(sheet).toHaveCount(0);
     }
   });
 }
@@ -873,4 +981,264 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
       await noSideways(page, `Current plan at ${size}`);
     }
   });
+}
+
+// The block under way: Pause is the ring in its card's corner, with its word under it, clear of the block's name, on the
+// phone at the largest text too.
+for (const [width, height] of [...PHONES, ...WIDER]) {
+  test(`Pause at ${width} by ${height}`, async ({ page }, info) => {
+    const phone = info.project.name === 'phone';
+    test.skip(phone !== PHONES.some(([w]) => w === width), 'phones as a phone, and wider screens as a computer');
+    test.skip(onMac && width < 900, "the Mac app's window is never narrower than 900");
+    await page.setViewportSize({ width, height });
+    await page.clock.install({ time: NOW });
+    await openSeeded(page, [...records, { type: 'time_block', id: 'now', fields: { task_id: 'pt1', start: at(4, 14), end: at(4, 16), started_at: at(4, 14), tz: 'America/Chicago' } }]);
+    await settled(page);
+    for (const text of phone ? [17, 53] : [17]) {
+      if (text > 17) await textSize(page, text);
+      const card = await showNow(page, phone);
+      const ring = card.getByRole('button', { name: /^Pause, 40 minutes spent, 33% of the block$/ });
+      await expect(ring).toHaveText('Pause');
+      await ring.scrollIntoViewIfNeeded();
+      const [c, r, face] = [await box(card), await box(ring), await box(ring.locator('.ringface'))];
+      expect(Math.min(r.width, r.height)).toBeGreaterThanOrEqual(44);
+      expect(Math.abs(face.width - face.height), 'the ring is round').toBeLessThanOrEqual(1);
+      expect(r.x >= c.x && r.x + r.width <= c.x + c.width && r.y >= c.y, `Pause is inside the card at ${text}pt`).toBe(true);
+      expect(await ring.evaluate((e) => e.scrollWidth <= e.clientWidth), 'its word fits it').toBe(true);
+      const name = await card.getByText('Next step 2').first().evaluate((e) => {
+        const words = document.createRange();
+        words.selectNodeContents(e);
+        return Math.max(...[...words.getClientRects()].map((x) => x.right));
+      });
+      expect(name, `the name is clear of Pause at ${text}pt`).toBeLessThanOrEqual(r.x);
+    }
+  });
+}
+
+// Settings' rows: every switch, button and choice ends where its card's rows do, inside the row, each choice whole, and an
+// unavailable time's seven days fit, on the phone at the largest text too, and at a computer's Large and Larger. Each of
+// Colors' choices has its swatch whole, beside its name on one line.
+for (const [width, height] of [...PHONES, ...WIDER]) {
+  test(`Settings' rows at ${width} by ${height}`, async ({ page }, info) => {
+    const phone = info.project.name === 'phone';
+    test.skip(phone !== PHONES.some(([w]) => w === width), 'phones as a phone, and wider screens as a computer');
+    test.skip(onMac && width < 900, "the Mac app's window is never narrower than 900");
+    await page.setViewportSize({ width, height });
+    await page.clock.install({ time: NOW });
+    await openSeeded(page, [
+      ...records,
+      { type: 'calendar_source', id: 'src1', fields: { google_id: 'a', name: 'Holidays in the United States and its territories', mode: 'info' } },
+      { type: 'calendar', id: 'calendar', fields: { connected: true, synced_at: at(4, 13), events: [] } },
+    ]);
+    await openSettings(page);
+    await settled(page);
+    const settings = pane(page, 'Settings');
+    // Narrower than the Mac app's window, a browser's takes the phone's layout for the larger words (text-size.spec.ts).
+    for (const text of phone ? [17, 53] : width < 900 ? [15] : [15, 19, 23]) {
+      if (phone && text > 17) await textSize(page, text);
+      if (text === 19 || text === 23) await settings.getByRole('group', { name: 'Text size' }).getByRole('button', { name: text === 19 ? 'Large' : 'Larger', exact: true }).click();
+      await expect(settings.getByRole('switch').first()).toBeVisible();
+      const picks = await settings.getByRole('group', { name: 'Colors' }).evaluate((group, wide) =>
+        [...group.querySelectorAll('button')].map((b) => {
+          const words = document.createRange();
+          words.selectNodeContents([...b.querySelector('.colorsname')!.childNodes].at(-1)!);
+          const [r, swatch, name] = [b.getBoundingClientRect(), b.querySelector('.colorsswatch')!.getBoundingClientRect(), words.getBoundingClientRect()];
+          const em = parseFloat(getComputedStyle(b).fontSize);
+          return {
+            left: r.left, right: r.right, top: r.top, bottom: r.bottom,
+            whole: Math.abs(swatch.width - wide * em) <= 1 && Math.abs(swatch.height - em) <= 1 && swatch.left >= r.left && name.right <= r.right + 1,
+            beside: words.getClientRects().length === 1 && name.left >= swatch.right && Math.abs((name.top + name.bottom - swatch.top - swatch.bottom) / 2) <= 0.15 * em,
+          };
+        }),
+        phone && text === 53 ? 1.4 : 2,
+      );
+      expect(picks.map(({ whole, beside }) => ({ whole, beside })), `Colors at ${text}pt`).toEqual(Array.from({ length: 3 }, () => ({ whole: true, beside: true })));
+      // In rows as wide as each other, none over the next: all three in one, or on the narrowest phones the last under.
+      const rows = [...new Set(picks.map((p) => p.top))].map((top) => picks.filter((p) => p.top === top));
+      const ends = (row: typeof picks) => ({ left: Math.round(row[0]!.left), right: Math.round(row.at(-1)!.right) });
+      expect(rows.map(ends), `Colors' rows at ${text}pt`).toEqual(rows.map(() => ends(rows[0]!)));
+      expect(rows.flatMap((row, k) => [...row.slice(1).map((p, n) => p.left - row[n]!.right), ...(k ? [row[0]!.top - rows[k - 1]![0]!.bottom] : [])]).filter((gap) => gap < 0), `Colors overlap at ${text}pt`).toEqual([]);
+      if (!phone) expect(rows).toHaveLength(1);
+      const off = await settings.evaluate((p) =>
+        [...p.querySelectorAll<HTMLElement>('.settingtrail, .switchtrack')].flatMap((e) => {
+          const [end, row] = [e.getBoundingClientRect(), e.closest('.setting')!.getBoundingClientRect()];
+          return Math.abs(end.right - row.right) > 1 || end.left < row.left - 1 ? [`${e.closest('.setting')!.textContent!.slice(0, 40)}: ${end.left} to ${end.right} in ${row.left} to ${row.right}`] : [];
+        }),
+      );
+      expect(off, `out of line at ${text}pt`).toEqual([]);
+      const cut = await settings.evaluate((p) => [...p.querySelectorAll<HTMLElement>('.seg > button, .daychip')].filter((b) => b.scrollWidth > b.clientWidth + 1 || b.getBoundingClientRect().right > b.closest('.setting')!.getBoundingClientRect().right + 1).map((b) => b.textContent));
+      expect(cut, `cut at ${text}pt`).toEqual([]);
+      await noSideways(page, `Settings at ${text}pt`);
+      if (phone) for (const control of await settings.locator('.switch, .seg > button, .daychip').all()) expect((await box(control)).height).toBeGreaterThanOrEqual(44);
+    }
+  });
+}
+
+for (const [width, height] of [[1440, 900], [900, 600]] as const) {
+  test(`at ${width} by ${height} with the largest of a computer's text, the cards that short blocks rise as fit the screen`, async ({ page }, info) => {
+    test.skip(info.project.name === 'phone', "a computer's setting");
+    await page.setViewportSize({ width, height });
+    await page.addInitScript(() => localStorage.setItem('multiscale.textsize', 'larger'));
+    await page.clock.install({ time: BREAD_DAY });
+    await openSeeded(page, SHORT_BLOCKS);
+    await page.addStyleTag({ content: '.toast { display: none !important; }' });
+    await go(page, 'Week');
+    // Its hours are taller, so a press in the middle of one is that one alone, and near its edge could be either.
+    await cardsFit(page, false, 0.1);
+  });
+}
+
+// A computer's Text size, Large and Larger: every page, and what's opened most, with the room the words leave at each
+// window. Nothing scrolls sideways or lies over anything else, no word is broken, and every control is big enough to
+// press. The phone has the same walk at its own sizes in large-text-screens.spec.ts.
+type Stop = [name: string, go: (page: Page) => Promise<unknown>];
+const planningStep = (page: Page, name: string) => page.getByRole('navigation', { name: 'Planning steps' }).getByRole('button', { name: new RegExp(`^(\\d\\. )?${name}`) }).click();
+/** One that opens a popup or a menu, whose code or words can come a moment later. */
+const popup = (name: string, go: Stop[1]): Stop => [name, async (page) => (await go(page), await expect(page.locator(':is([role=dialog], [role=menu]):visible').first()).toBeVisible())];
+/** Its menu, from a right-click. It's brought into view first, since a menu closes on a scroll. */
+const menuOf = async (page: Page, at: Locator) => (await at.scrollIntoViewIfNeeded(), await atRest(page, 2), await at.click({ button: 'right' }));
+/** Today with all of it in, since what lands late moves the page under a menu. */
+const todayDrawn = async (page: Page) => {
+  const today = pane(page, 'Today');
+  for (const last of [today.getByRole('button', { name: /^Filter by tag/ }), today.getByRole('region', { name: 'Unscheduled' }).getByRole('listitem').first(), today.getByRole('button', { name: /^1 done/ })]) await expect(last).toBeVisible();
+};
+const LARGER_TEXT: [name: string, records: Seed[], stops: Stop[]][] = [
+  ['Today and Week', planned, [
+    ['Today', (page) => expect(pane(page, 'Today').getByRole('region', { name: 'Unscheduled' }).getByRole('listitem').first()).toBeVisible()],
+    ["Today's calendar", (page) => pane(page, 'Today').locator('.tlhead').evaluate((e) => e.scrollIntoView({ block: 'start' }))],
+    popup("a block's popup", (page) => press(page, /^Visit the showroom, 4pm to 5pm/)),
+    ['a day gone by', async (page) => (await go(page, 'Done'), await press(page, 'Previous day'))],
+    popup('Capture, its details open', async (page) => (await press(page, /^Capture/), await press(page, 'Add details'))),
+    popup('what Capture can make', async (page) => (await press(page, /^Capture/), await press(page, /^Make it a…/))),
+    popup('a project from Capture', async (page) => (await press(page, /^Capture/), await press(page, /^Make it a…/), await page.getByRole('menuitem', { name: 'Project', exact: true }).press('Enter'), await press(page, 'Change dates'))),
+    popup('Search', async (page) => (await press(page, /^Search/), await page.getByRole('combobox', { name: 'Search' }).fill('the'))),
+    ['Week', async (page) => (await go(page, 'Week'), await expect(pane(page, 'Week').getByRole('region', { name: 'Unscheduled' })).toBeVisible())],
+    ["Week's days", (page) => pane(page, 'Week').locator('.wkgrid .grid').evaluate((e) => e.scrollIntoView({ block: 'start' }))],
+    ['Shift days', (page) => press(page, 'Shift days')],
+  ]],
+  ['Plan', planned, [
+    ['Plan', (page) => go(page, 'Plan')],
+    ['the current plan', openCurrentPlan],
+    ['a goal', (page) => openGoal(page, HOUSE)],
+    ['Add project', (page) => addTo(page, HOUSE, 'Add project')],
+    ['Add practice', (page) => addTo(page, HOUSE, 'Add practice')],
+    ['a project', (page) => openInGoal(page, HOUSE, 'Kitchen renovation')],
+    popup("a project's popup", (page) => openProjectPopup(page, 'Kitchen renovation')),
+  ]],
+  ['lists', [...planned, ...keptSample('2026-11-09')], [
+    ['the Inbox', (page) => go(page, 'Inbox')],
+    ['some chosen', async (page) => (await press(page, 'Select'), await press(page, 'Select all'))],
+    popup('Process', async (page) => (await press(page, 'Cancel'), await press(page, /^Process \d+ items/))),
+    ['One offs', (page) => go(page, 'One offs')],
+    popup("a one off's popup, a day added", async (page) => (await press(page, 'Paint the fence'), await press(page, 'Add day'), await press(page, 'Add tag'))),
+    popup("a task's Delete, asked first", async (page) => (await press(page, 'Paint the fence'), await press(page, 'Delete task…'))),
+    ['Notes', (page) => go(page, 'Notes')],
+    popup('a note', (page) => press(page, /^Shops on the high street/)),
+    ['Analytics', (page) => go(page, 'Analytics')],
+    ['this stretch', (page) => press(page, 'This stretch')],
+    popup("a practice's popup", (page) => press(page, /^Strength, Partly kept/)),
+    ['Done', (page) => go(page, 'Done')],
+    ['Done, All', (page) => press(page, 'All')],
+    ['Settings', (page) => go(page, 'Settings')],
+    ['the planning cadence', (page) => press(page, 'Change planning cadence')],
+  ]],
+  // What no button says it opens, or only its own steps reach. The Mac app's menus are macOS's own.
+  ["the page's menus", planned, [
+    popup("a block's menu", async (page) => (await todayDrawn(page), await menuOf(page, pane(page, 'Today').locator('[data-block="x2"]')))),
+    popup('its days to move to', async (page) => (await menuOf(page, pane(page, 'Today').locator('[data-block="x2"]')), await page.getByRole('menuitem', { name: 'Move to' }).press('ArrowRight'), await expect(page.getByRole('menu', { name: 'Move to' })).toBeVisible())),
+    popup("a one off's menu", async (page) => (await go(page, 'One offs'), await menuOf(page, pane(page, 'One offs').getByRole('button', { name: 'Paint the fence', exact: true })))),
+    popup('until a date', async (page) => (await press(page, 'Paint the fence'), await press(page, 'Later'), await page.getByRole('menuitem', { name: /^Until a date/ }).press('Enter'))),
+    ['a time chosen by hand', async (page) => (await press(page, 'Paint the fence'), await press(page, 'Schedule…'), await page.getByRole('menuitem', { name: 'Choose a time…' }).press('Enter'), await expect(page.getByRole('group', { name: 'Placing Paint the fence' })).toBeVisible())],
+  ]],
+  ['popups', planned, [
+    popup("a row's day", (page) => press(page, /^Add day or time: Draw the plans/)),
+    ['Plan today', async (page) => (await press(page, 'Plan today'), await expect(page.locator('.ptpanel')).toBeVisible())],
+    ['a toast', async (page) => (await page.evaluate(() => document.documentElement.toggleAttribute('data-toasts', true)), await go(page, 'One offs'), await pane(page, 'One offs').getByRole('checkbox', { name: 'Pay the water bill done' }).click(), await expect(page.locator('.toast').getByRole('button', { name: 'Undo' })).toBeVisible(), await expect(page.locator('.prompt')).toBeVisible())],
+    ["the tags under a title", async (page) => (await page.getByRole('form', { name: 'Add a one off' }).getByLabel('Title').click(), await page.keyboard.type('Buy paint #err'), await expect(page.getByRole('listbox', { name: 'Tags' })).toBeVisible())],
+    popup('missed blocks', async (page) => (await go(page, 'Week'), await press(page, /^Check in on /))),
+    popup("Process's keys", async (page) => (await go(page, 'Inbox'), await press(page, /^Process \d+ items/), await page.getByRole('dialog', { name: 'Process Inbox' }).getByRole('combobox').press('Alt+h'))),
+    popup("Process's Later", async (page) => (await press(page, /^Process \d+ items/), await press(page, 'Later'))),
+    popup("Process's backlogs", async (page) => (await press(page, /^Process \d+ items/), await page.getByRole('dialog', { name: 'Process Inbox' }).getByRole('combobox').press('Alt+b'))),
+  ]],
+  ['a block not started', planned.map((s) => (s.id === 'x1' ? { ...s, fields: { ...s.fields, start: '2026-11-16T19:50:00Z', started_at: null } } : s)), [
+    ['whether it has, in the corner', async (page) => (await page.evaluate(() => document.documentElement.toggleAttribute('data-toasts', true)), await expect(page.locator('.prompt')).toBeVisible())],
+  ]],
+  ['planning a week', unplanned, [
+    ['Today, the week not planned', (page) => expect(planCard(page)).toBeVisible()],
+    ['Week, not planned', (page) => go(page, 'Week')],
+    ['Inbox', async (page) => (await go(page, 'Today'), await startPlanningOnToday(page), await planningStep(page, 'Inbox'))],
+    ['Pick', async (page) => (await planningStep(page, 'Pick'), await expect(page.getByRole('heading', { name: 'Pick tasks for the week' })).toBeVisible())],
+    ['Schedule', async (page) => (await planningStep(page, 'Schedule'), await expect(page.getByRole('button', { name: 'Place here' })).toBeVisible())],
+    ['Review', async (page) => (await planningStep(page, 'Review'), await reviewDrawn(page))],
+  ]],
+  ['planning a stretch', planned, [
+    ['Goals', async (page) => (await go(page, 'Plan'), await planStretch(page), await planningStep(page, 'Goals'))],
+    ...['Practices', 'Projects', 'Inbox', 'Finish'].map((name): Stop => [name, (page) => planningStep(page, name)]),
+  ]],
+];
+
+// Windows and Linux, and a Mac set to, draw a scrollbar that takes room from the page. The test's browser hides them all, so
+// a border stands in for it, which takes the same room from the same side.
+test('a row\'s day stays inside the page beside a scrollbar that takes room, and as the window narrows', async ({ page }, info) => {
+  test.skip(info.project.name === 'phone', "a computer's scrollbars");
+  await page.setViewportSize({ width: 960, height: 600 });
+  await page.addInitScript(() => localStorage.setItem('multiscale.textsize', 'larger'));
+  await start(page, planned);
+  await page.addStyleTag({ content: '.pane { border-right: 15px solid transparent; } :is(.toast, .prompt) { display: none !important; }' });
+  await todayDrawn(page);
+  await press(page, /^Add day or time: Draw the plans/);
+  await expect(page.getByRole('dialog', { name: 'Day for Draw the plans' })).toBeVisible();
+  await fits(page, "a row's day");
+  await page.setViewportSize({ width: 900, height: 600 });
+  await fits(page, "a row's day, the window narrower");
+});
+
+/** What's pressed that's under 24px either way, but for what a calendar draws, which is as tall as its time. */
+const small = (page: Page) =>
+  page.evaluate(() => {
+    const top = [...document.querySelectorAll('[role=dialog], [role=menu]')].filter((e) => e.checkVisibility()).at(-1) ?? document.body;
+    return [...top.querySelectorAll<HTMLElement>('button, a[href], input, select, textarea')]
+      .filter((e) => e.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && !e.closest('.sr, [inert], .colbody, .day, .collane') && !e.matches('.sr, [tabindex="-1"]'))
+      .map((e) => ({ e, r: (e.closest('label') ?? e).getBoundingClientRect() }))
+      .filter(({ r }) => r.width > 1 && Math.min(r.width, r.height) < 23.9)
+      .map(({ e, r }) => `${e.tagName.toLowerCase()}.${e.className} “${(e.getAttribute('aria-label') ?? e.textContent ?? '').trim().slice(0, 30)}” ${Math.round(r.width)} by ${Math.round(r.height)}`);
+  });
+
+// At the usual size too in windows narrower than the Mac app's, where a browser still has a computer's layout.
+const NARROW = [['default', 744, 1133], ['default', 820, 1180]] as const;
+const LARGE = (['large', 'larger'] as const).flatMap((size) => ([[1440, 900], [1280, 720], [900, 600]] as const).map(([w, h]) => [size, w, h] as const));
+for (const [size, width, height] of [...NARROW, ...LARGE]) {
+  for (const [name, records, stops] of LARGER_TEXT) {
+    test(`Text size ${size} at ${width} by ${height}: ${name}`, async ({ page }, info) => {
+      test.skip(info.project.name === 'phone', "a computer's setting");
+      test.skip(onMac && name === "the page's menus", "the Mac app's menus are macOS's own");
+      test.skip(onMac && width < 900, "the Mac app's window is never narrower than 900");
+      test.setTimeout(120_000);
+      await page.setViewportSize({ width, height });
+      await page.addInitScript((s) => localStorage.setItem('multiscale.textsize', s), size);
+      await start(page, records);
+      await page.addStyleTag({ content: ':root:not([data-toasts]) :is(.toast, .prompt) { display: none !important; }' });
+      const seen = new Set<string>();
+      const popup = page.locator(':is([role=dialog], [role=menu]):visible');
+      for (const [stop, open] of stops) {
+        await test.step(stop, async () => {
+          await open(page);
+          // Its words are read a moment after it opens.
+          await expect(page.locator(':is(.pane[aria-hidden="false"], .flowpane) :is(h1, h2, h3)').filter({ visible: true }).first()).toBeVisible();
+          await screenStill(page);
+          await fits(page, `${name}, ${stop}`);
+          // Each popup and menu it opens, but on the Mac, whose menus are macOS's own.
+          if (size !== 'default' && width !== 1280 && !onMac && !(await page.getByRole('menu').count())) await opens(page, `${name}, ${stop}`, seen);
+          // The usual size has names and links a line tall, which these sizes draw larger.
+          if (size !== 'default') expect.soft(await small(page), `${name}, ${stop}: under 24px`).toEqual([]);
+          if (process.env.SHOTS_DIR) await page.screenshot({ path: `${process.env.SHOTS_DIR}/${`${name}-${stop}`.replace(/[^a-z]+/gi, '-')}-${size}-${width}.png` });
+          await page.evaluate(() => document.documentElement.toggleAttribute('data-toasts', false));
+          await expect(async () => {
+            if (await popup.count()) await page.keyboard.press('Escape');
+            await expect(popup).toHaveCount(0, { timeout: 500 });
+          }).toPass();
+        });
+      }
+    });
+  }
 }

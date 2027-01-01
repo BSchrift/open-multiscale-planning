@@ -12,6 +12,7 @@ import {
   deleteGoal,
   endPractice,
   goalContents,
+  addHome,
   makeHome,
   retickOneOff,
   saveTask,
@@ -554,6 +555,33 @@ describe('undoProjectChange', () => {
     expect((await getRecord(db, 'time_block', 'later'))?.cancelled).toBeNull();
     expect((await getRecord(db, 'week_pick', 'pick:2026-11-02:t'))?.deleted_at).toBe(NOW);
     expect((await getRecord(db, 'week_pick', 'pick:2026-11-09:t'))?.deleted_at).toBeNull();
+  });
+});
+
+describe('addHome', () => {
+  it.each([
+    ['project', { kind: 'project', title: 'Repaint the hallway', goal: null, start: '2026-11-04', end: '2026-12-31', keep: false }, { type: 'project', fields: { objective_id: null, start: '2026-11-04', end: '2026-12-31', added_on: '2026-11-04', state: 'active' } }],
+    ['practice', { kind: 'practice', title: 'Repaint the hallway', goal: { id: 'g' }, target_min: 30, per: 'day', keep: false }, { type: 'practice', fields: { objective_id: 'g', target_min: 30, per: 'day', preferred_times: [], state: 'active' } }],
+    ['goal', { kind: 'goal', title: 'Repaint the hallway', keep: false }, { type: 'objective', fields: { state: 'active' } }],
+  ] as const)('makes a %s from no item, and its reverse takes it away', async (_, home, { type, fields }) => {
+    const clock = fixedClock(NOW);
+    const db = await openTestDb();
+    await transact(db, clock, (w) => w.create('objective', { title: 'A calmer home', state: 'active' }, 'g'));
+    const { made, reverse } = await transact(db, clock, (w) => addHome(w, home, clock));
+    expect(await getRecord(db, type, made.id)).toMatchObject({ title: 'Repaint the hallway', ...fields });
+    expect(await listRecords(db, 'task')).toEqual([]);
+    await transact(db, clock, (w) => applyPlanChange(w, reverse));
+    expect((await listRecords(db, type)).map((r) => r.title)).toEqual(type === 'objective' ? ['A calmer home'] : []);
+  });
+
+  it('makes a new goal with it, which goes with it', async () => {
+    const clock = fixedClock(NOW);
+    const db = await openTestDb();
+    const { made, reverse } = await transact(db, clock, (w) => addHome(w, { kind: 'practice', title: 'Walk', goal: { title: 'Health' }, target_min: 20, per: 'week', keep: false }, clock));
+    expect(await getRecord(db, 'objective', made.goal!)).toMatchObject({ title: 'Health', state: 'active' });
+    expect(await getRecord(db, 'practice', made.id)).toMatchObject({ objective_id: made.goal });
+    await transact(db, clock, (w) => applyPlanChange(w, reverse));
+    expect(await listRecords(db, 'objective')).toEqual([]);
   });
 });
 

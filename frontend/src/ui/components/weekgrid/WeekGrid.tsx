@@ -11,6 +11,8 @@
 
 import { Fragment, useEffect, useRef, useState } from 'react';
 import type { CSSProperties, KeyboardEvent, MouseEvent, PointerEvent as ReactPointerEvent, ReactNode } from 'react';
+import { doneWords } from '../../../core/done';
+import type { DoneDay } from '../../../core/done';
 import { diffDays, formatMinutes, formatTimeOfDay, formatWeekdayLong, instantMs, weekDates } from '../../../core/dates';
 import type { BlockRow } from '../../../core/queries';
 import { dayBaseAhead, dayFree, dragResult, DRAWN_DAY, isOpen, TIGHT_SHARE } from '../../../core/slots';
@@ -30,6 +32,7 @@ import './weekgrid.css';
 import { Icon } from '../ds/Icon';
 import { BlockTags, blockTagLook } from '../blocks/BlockTags';
 import type { CalendarTags } from '../blocks/BlockTags';
+import { useAppIfAny } from '../../app/store';
 import { hourHeight, hourLabelStep } from '../zoom';
 import { drawnHeight } from '../crowd/press';
 import { useLift } from '../crowd/useLift';
@@ -45,7 +48,7 @@ export interface GridBlock extends Slot {
   clash?: boolean;
   /** Drawn, but never dragged or removed. */
   fixed?: boolean;
-  /** The block being placed: solid orange over the others, and Enter places it through onOpen. */
+  /** The block being placed: solid over the others, and Enter places it through onOpen. */
   draft?: boolean;
   /** Where a change being previewed would put it, as Shift days does: drawn dashed, as a suggestion is. */
   moving?: boolean;
@@ -98,9 +101,6 @@ export function placedBlocks(placed: readonly Span[], rows: readonly BlockRow[],
   });
 }
 
-/** '4 done' under a day's heading, which opens Done on that day. */
-export const finishedCount = (n: number) => (n ? `${n} done` : 'Nothing done');
-
 /** '5pm to 6:30pm' */
 export const slotRange = (s: { start: number; end: number }) => `${formatTimeOfDay(s.start)} to ${formatTimeOfDay(s.end)}`;
 
@@ -121,7 +121,7 @@ interface GridLaneItem {
   draw?(style: CSSProperties): ReactNode;
   /** Planning, drawn grey rather than as a one off. */
   planning?: boolean;
-  /** A practice's session for that day, drawn teal as practices are. */
+  /** A practice's session for that day, drawn as practices are. */
   practice?: boolean;
   /** Its set time is taken: the warning icon leads, and alt says why. */
   warn?: boolean;
@@ -144,6 +144,8 @@ export interface WeekGridProps {
   editing?: boolean;
   /** How far its hours are zoomed in, as Week's Zoom in and Zoom out step them: a multiple of the usual hour. */
   zoom?: number;
+  /** In the corner over the hours, beside the days' headings: Week's zoom. The hours' column is then as wide as it. */
+  corner?: ReactNode;
   /** Time before ctx.earliest is greyed, its blocks stay put, and nothing moves into it. */
   lockPast?: boolean;
   /**
@@ -168,8 +170,8 @@ export interface WeekGridProps {
   openId?: string | null;
   /** Now, in the week's zone: a line marks it across today's column, when today is in the week, and the time before it is darker. */
   now?: { date: LocalDate; minutes: number };
-  /** How many things were finished each day up to today: those days' headings say so, and open Done. */
-  done?: { finished: Readonly<Record<LocalDate, number>>; open(date: LocalDate): void };
+  /** What each day up to today came to: those days' headings say it, and open Done. A day with nothing done says nothing. */
+  done?: { totals: Readonly<Record<LocalDate, DoneDay['total']>>; open(date: LocalDate): void };
   /** Hold to create, from HoldWeekGrid. */
   hold?: ReturnType<typeof useHoldToCreate>;
   /**
@@ -187,17 +189,22 @@ export const COLUMN_GAP = 4;
 // Shorter than this, a block draws no edge to change its length: the edge, at least 4px, would take more than a quarter
 // of it, and most presses would change its length instead of moving it. Shift and the arrow keys still do.
 const EDGE_MIN = 16;
+/** Shorter than this, a block has no room for two lines of its name, so it keeps to one, cut with "…". */
+const TWO_LINES = 36;
 const LANE_ROW = 28;
 /** A day's band shows this many rows at most, the last saying how many more there are. */
 const LANE_MAX = 3;
 
 const same = (a: Slot, b: Slot) => a.date === b.date && a.start === b.start && a.end === b.end;
-/** An hour's height: taller while editing, and at the zoom chosen. */
-export const hourPx = (editing: boolean, zoom = 1) => hourHeight(editing ? 40 : 26, zoom);
+/** An hour's height: taller while editing, at the zoom chosen, and with a computer's larger text. */
+export const hourPx = (editing: boolean, zoom = 1, text = 1) => hourHeight(editing ? 40 : 32, zoom * text);
 
 export function WeekGrid(props: WeekGridProps) {
   const { ctx, blocks, info = [], ghosts = [], lane = [], editing = false, lockPast = false } = props;
-  const hr = hourPx(editing, props.zoom);
+  const text = useAppIfAny()?.text ?? 1;
+  const hr = hourPx(editing, props.zoom, text);
+  const laneRow = LANE_ROW * text;
+  const twoLines = TWO_LINES * text;
   const y = (m: number) => ((Math.max(FROM, Math.min(TO, m)) - FROM) * hr) / 60;
   // held: still under the pointer, drawn lifted; a block let go stays where it landed, put down, until it's saved.
   const [drag, setDrag] = useState<{ id: string; slot: Slot; held?: boolean } | null>(null);
@@ -361,20 +368,30 @@ export function WeekGrid(props: WeekGridProps) {
   const depth = (date: LocalDate) => Math.max(0, ...lane.map((a, i) => (covers(a, date) ? laneAt.rows[i]! + 1 : 0)));
   const full = new Set(days.filter((date) => depth(date) > LANE_MAX));
   const hidden = new Set(lane.flatMap((a, i) => (laneAt.rows[i]! >= LANE_MAX - 1 && days.some((date) => full.has(date) && covers(a, date)) ? [i] : [])));
-  const laneH = laneAt.count ? Math.min(laneAt.count, LANE_MAX) * LANE_ROW + 4 : 0;
+  const laneH = laneAt.count ? Math.min(laneAt.count, LANE_MAX) * laneRow + 4 : 0;
   const gridH = (TO - FROM) * (hr / 60);
   const hours: number[] = [];
   for (let h = FROM / 60; h < TO / 60; h += hourLabelStep(hr)) hours.push(h);
+  // Not while editing, which shows neither, nor under a note, whose control can't sit inside the heading's.
+  const doneOn = (date: LocalDate) => {
+    const total = editing || props.dayNote?.(date) ? undefined : props.done?.totals[date];
+    return total ? doneWords(total) : null;
+  };
+  // A day with things done and time worked says them on two lines in a narrow column, and every heading is as tall.
+  const headLines = days.some((date) => doneOn(date)?.shown.includes(' · ')) ? 2 : 1;
 
   return (
     <div className="gridbox">
-      <div ref={grid} className={held ? 'grid drafting' : 'grid'} role="group" aria-label="Week calendar">
-        <div className="hours" aria-hidden="true" style={{ height: gridH, marginTop: `calc(48px + ${laneH}px)` }}>
-          {hours.map((h) => (
-            <span key={h} style={{ top: (h * 60 - FROM) * (hr / 60) }}>
-              {formatTimeOfDay(h * 60)}
-            </span>
-          ))}
+      <div ref={grid} className={`grid${props.corner ? ' cornered' : ''}${held ? ' drafting' : ''}`} role="group" aria-label="Week calendar" style={{ '--head-lines': headLines } as CSSProperties}>
+        <div className="gridgutter">
+          {props.corner && <div className="gridcorner">{props.corner}</div>}
+          <div className="hours" aria-hidden="true" style={{ height: gridH, marginTop: `calc(var(--colhead) + ${laneH}px)` }}>
+            {hours.map((h) => (
+              <span key={h} style={{ top: (h * 60 - FROM) * (hr / 60) }}>
+                {formatTimeOfDay(h * 60)}
+              </span>
+            ))}
+          </div>
         </div>
         {days.map((date) => {
           const base = dayBaseAhead(date, 'project', ctx);
@@ -382,24 +399,30 @@ export function WeekGrid(props: WeekGridProps) {
           // Counted from now on: a day gone by shows what happened, never free time.
           const past = date < ctx.earliest.date;
           const note = props.dayNote?.(date);
-          // Not while editing, which shows neither, nor under a note, whose control can't sit inside the heading's.
-          const count = editing || note ? undefined : props.done?.finished[date];
+          const done = doneOn(date);
           const closed = closedZones(date, ctx, y);
           if (lockPast && date <= ctx.earliest.date) {
             closed.push({ top: 0, h: date < ctx.earliest.date ? gridH : y(ctx.earliest.minutes), end: TO });
           }
           return (
             <div key={date}>
-              {count !== undefined ? (
+              {done ? (
                 <button
                   type="button"
                   className={`colhead dnhead${free < base * TIGHT_SHARE ? ' tight' : ''}`}
-                  aria-label={`Done on ${dayName(date)}: ${finishedCount(count).toLowerCase()}`}
+                  aria-label={`Done on ${dayName(date)}: ${done.said}`}
                   onClick={() => props.done!.open(date)}
                 >
                   <span className="strong">{dayName(date)}</span>{' '}
                   <span className="free dnlink">
-                    {finishedCount(count)} <Icon name="chevron-right" size={16} />
+                    <span>
+                      {done.shown.split(' · ').map((part, i, all) => (
+                        <span key={part}>
+                          {part}
+                          {i === all.length - 1 && <Icon name="chevron-right" size={16} />}
+                        </span>
+                      ))}
+                    </span>
                   </span>
                 </button>
               ) : (
@@ -415,7 +438,7 @@ export function WeekGrid(props: WeekGridProps) {
                   // Across its days it's one chip, from its first: each later day has its words for a screen reader.
                   if (first !== date) return covers(a, date) && a.draw ? <span key={a.id} className="sr">{a.alt}</span> : null;
                   const span = diffDays(first, a.to > days[6]! ? days[6]! : a.to) + 1;
-                  const style = { top: laneAt.rows[i]! * LANE_ROW + 2, width: `calc(${span} * 100% + ${(span - 1) * COLUMN_GAP}px)` };
+                  const style = { top: laneAt.rows[i]! * laneRow + 2, width: `calc(${span} * 100% + ${(span - 1) * COLUMN_GAP}px)` };
                   if (a.draw) return <span key={a.id}>{a.draw(style)}</span>;
                   return (
                     <button
@@ -438,7 +461,7 @@ export function WeekGrid(props: WeekGridProps) {
                   <button
                     type="button"
                     className="dlbandmore"
-                    style={{ top: (LANE_MAX - 1) * LANE_ROW + 2 }}
+                    style={{ top: (LANE_MAX - 1) * laneRow + 2 }}
                     aria-label={`${lane.filter((a, i) => hidden.has(i) && covers(a, date)).length} more on ${formatWeekdayLong(date)}`}
                     aria-haspopup="dialog"
                     onClick={() => props.onMore!(date)}
@@ -496,7 +519,7 @@ export function WeekGrid(props: WeekGridProps) {
                 {props.ranges
                   ?.filter((r) => r.date === date)
                   .map((r) => (
-                    <Fragment key={r.key}>{r.draw(y(r.from), Math.max(LANE_ROW, y(r.to) - y(r.from)))}</Fragment>
+                    <Fragment key={r.key}>{r.draw(y(r.from), Math.max(laneRow, y(r.to) - y(r.from)))}</Fragment>
                   ))}
                 {blocks.map((b) => {
                   const at = drag?.id === b.id ? { ...b, ...drag.slot } : b;
@@ -505,7 +528,7 @@ export function WeekGrid(props: WeekGridProps) {
                   const h = y(at.end) - y(at.start);
                   const lane = laneOf.get(b.id);
                   // Never drawn over the block after it, which takes the presses there.
-                  const style = { top: y(at.start), height: drawnHeight(at, placed.filter((o) => o.date === date && o.id !== b.id), y, 13), ...lane?.style };
+                  const style = { top: y(at.start), height: drawnHeight(at, placed.filter((o) => o.date === date && o.id !== b.id), y, 13 * text), ...lane?.style };
                   const when = `${dayName(at.date)}, ${formatTimeOfDay(at.start)} to ${formatTimeOfDay(at.end)}`;
                   const tagged = blockTagLook(b.tags ?? [], props.tags, !!b.now || !!b.draft);
                   // The block being placed floats beside what it overlaps, so nothing under it moves or hides.
@@ -515,7 +538,7 @@ export function WeekGrid(props: WeekGridProps) {
                   const lead = blockLead(state, b.result);
                   const said = `${lead ? `${lead}, ` : ''}${b.title}, ${when}, ${alsoOf(b)}`;
                   // Under two lines tall, the title stays on one line rather than being cut through.
-                  const short = h < 30;
+                  const short = h < twoLines;
                   const look = blockClass(LOOK[b.kind], state, { short });
                   const pills = props.tags && tagged.shown.length > 0;
                   const cls = `${b.draft ? `ev evdrag evdraft${beside ? ' beside' : ''} ${look}` : `ev ${look}${b.clash ? ' clash' : ''}`}${tagged.veiled ? ' veiled' : ''}${pills ? ' tagged' : ''}${railed ? ' railclear' : ''}${lift.risen(b.id)}`;
@@ -542,6 +565,7 @@ export function WeekGrid(props: WeekGridProps) {
                       <div
                         key={b.id}
                         data-id={b.id}
+                        data-tour={b.draft ? 'schedule-block' : undefined}
                         className={`${cls}${b.draft ? '' : ' evdrag'}${drag?.id === b.id && drag.held ? ' lifted' : ''}`}
                         tabIndex={0}
                         role="group"
@@ -618,7 +642,7 @@ export function WeekGrid(props: WeekGridProps) {
                 {held?.date === date && (
                   <div
                     ref={holdNew!.draftRef}
-                    className={`ev holddraft ${blockClass('project', 'placing', { short: y(held.end) - y(held.start) < 30 })}${sharedWith(held, blocks, ctx).length ? ' beside' : ''}${holdNew!.draft!.fresh ? ' pop' : ''}`}
+                    className={`ev holddraft ${blockClass('project', 'placing', { short: y(held.end) - y(held.start) < twoLines })}${sharedWith(held, blocks, ctx).length ? ' beside' : ''}${holdNew!.draft!.fresh ? ' pop' : ''}`}
                     style={{ top: y(held.start), height: Math.max(13, y(held.end) - y(held.start)) }}
                     title={slotRange(held)}
                     aria-hidden="true"

@@ -1,4 +1,4 @@
-// Later in Pick tasks (core/later.ts): One offs' undated live ones under Not picked, with any that came back on their day
+// Later in Pick tasks (core/later.ts): One offs' undated live ones under Not due this week, with any that came back on their day
 // first and marked Back, then a closed Later group; each goal's backlog the same. Later tasks are never suggested and
 // never need you. With the device's Later setting off, Pick is as it was.
 
@@ -53,11 +53,11 @@ async function seed(w: Writer) {
 }
 
 describe('Pick tasks with Later', () => {
-  it("heads One offs' undated live ones Not picked, Back ones first, then the Later group", async () => {
+  it("heads One offs' undated live ones Not due this week, Back ones first, then the Later group", async () => {
     const { view } = await load(seed);
     expect(groups(view)).toEqual([
       ['This week', ['Paint the fence']],
-      ['Not picked', ['Renew passport', 'Learn to juggle', 'Fix the gate']],
+      ['Not due this week', ['Renew passport', 'Learn to juggle', 'Fix the gate']],
       ['Later', ['Try the ramen place', 'Sort the garage']],
     ]);
     const later = view.oneOffs.groups.find((g) => g.later)!;

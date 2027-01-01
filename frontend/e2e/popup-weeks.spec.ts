@@ -77,7 +77,8 @@ test('adds a task to this week from One offs, where Unscheduled has it, then mov
   await popup.getByRole('button', { name: 'Save' }).click();
   await expect(popup).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^Order the seeds, / })).toHaveCount(0);
-  await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();
+  // On phone the sheet it was opened from says it.
+  await (phone ? page.getByRole('dialog', { name: 'Unscheduled' }) : page.locator('.toast')).getByRole('button', { name: 'Undo' }).click();
   await expect(page.getByRole('button', { name: /^Order the seeds, / }).first()).toBeVisible();
   expect(errors).toEqual([]);
 });

@@ -108,7 +108,9 @@ export function Hanging(props: { label: string; onClose(): void; children: React
     const [width, height] = [el.offsetWidth, el.offsetHeight];
     const below = at ? at.bottom + 4 : (innerHeight - height) / 2;
     el.style.left = `${Math.max(8, Math.min(edge - width - 8, at ? at.left : (innerWidth - width) / 2))}px`;
-    el.style.top = `${at && below + height > innerHeight - 8 ? Math.max(8, at.top - height - 4) : below}px`;
+    // What had focus can have moved out of sight, as a row coming in above the day does to a block.
+    const top = at && below + height > innerHeight - 8 ? at.top - height - 4 : below;
+    el.style.top = `${Math.max(8, Math.min(innerHeight - height - 8, top))}px`;
   }, [at, edge, ref]);
   // A press outside is Cancel, but not one on a toast's Undo. Heard on its way down, as a block pressed to drag stops it.
   const close = useRef(props.onClose);

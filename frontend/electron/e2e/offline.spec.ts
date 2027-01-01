@@ -15,6 +15,7 @@ import { join } from 'node:path';
 import { _electron as electron, expect, test } from '@playwright/test';
 import type { ElectronApplication, Locator, Page } from '@playwright/test';
 import { account, go, oneOffRow, pane, setDate, syncNow } from '../../e2e/seed';
+import { pastHours } from '../../e2e/setup';
 import { addDays, formatDate, localDate } from '../../src/core/dates';
 import type { ElectronBridge } from '../bridge';
 
@@ -105,11 +106,8 @@ async function firstRun(d: Device, user: string) {
   await signIn(d, user, page.getByRole('button', { name: 'Sign in' }));
   await expect(page.getByText('Signed in', { exact: true })).toBeVisible(A_SYNC);
   await page.getByRole('button', { name: 'Next' }).click();
-  await expect(page.getByRole('heading', { name: 'Google Calendar' })).toBeVisible();
-  await page.getByRole('button', { name: 'Skip' }).click();
-  await expect(page.getByRole('heading', { name: 'Unavailable hours' })).toBeVisible();
-  await page.getByRole('button', { name: 'Next' }).click();
-  await page.getByRole('button', { name: 'Skip' }).click();
+  await pastHours(page);
+  await page.getByRole('button', { name: 'Skip', exact: true }).click();
   await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
 }
 

@@ -3,7 +3,7 @@
 // item, planning moves on. The tag filter's slot after the title shows only the items with the chosen tags, and Process
 // then walks only those.
 
-import { useId, useRef } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import { inboxTasks } from '../../../../core/queries';
 import { getSettings } from '../../../../core/records';
 import { colourOf, hereCounts, matchesFilter } from '../../../../core/tags';
@@ -17,8 +17,8 @@ import { InboxList, processWords } from '../../../components/inbox/InboxList';
 import { useHeadingAfterProcess } from '../../../components/inbox/useHeadingAfterProcess';
 import { Button, nothingTagged, TagFilter, useFilterTags, useTagFilter } from '../../../components/ds';
 
-/** onEmptied: Process has closed with the Inbox empty. */
-export function InboxStep(props: { week: LocalDate; layout: Layout; onNext(): void; onEmptied(): void }) {
+/** onEmptied: Process has closed with the Inbox empty. onDrawn: what's in it has been read, and drawn. */
+export function InboxStep(props: { week: LocalDate; layout: Layout; onNext(): void; onEmptied(): void; onDrawn(): void }) {
   const { week, layout } = props;
   const nav = useNav();
   const data = useQuery(async (sql) => {
@@ -32,7 +32,11 @@ export function InboxStep(props: { week: LocalDate; layout: Layout; onNext(): vo
   const shown = data?.rows.filter((r) => matchesFilter(r.tags, filter));
   // With tags chosen, Process can leave the items without them, so only an empty Inbox moves on.
   useHeadingAfterProcess(heading, shown?.length === 0, undefined, data?.rows.length === 0 ? props.onEmptied : undefined);
-  useDrawn('plan.step', !!data && !!shown);
+  const drawn = !!data && !!shown;
+  useDrawn('plan.step', drawn);
+  useEffect(() => {
+    if (drawn) props.onDrawn();
+  }, [drawn]);
   if (!data || !shown) return null;
   const { rows, settings } = data;
   const known = tags ?? [];

@@ -1,0 +1,1358 @@
+{
+ "kind": "main",
+ "commit": "43477a630799dd0ed105af0be6b208e2acceb205",
+ "runner": "ubuntu-latest",
+ "at": "2027-01-01T08:31:35.973Z",
+ "rows": [
+  {
+   "kpi": "capture.open",
+   "platform": "web-desktop",
+   "scenario": "one-year",
+   "n": 500,
+   "p50": 17.5,
+   "p95": 21.8,
+   "p99": 23.8
+  },
+  {
+   "kpi": "capture.key",
+   "platform": "web-desktop",
+   "scenario": "one-year",
+   "n": 1500,
+   "p50": 8.9,
+   "p95": 18.1,
+   "p99": 24.9
+  },
+  {
+   "kpi": "capture.save",
+   "platform": "web-desktop",
+   "scenario": "one-year",
+   "n": 500,
+   "p50": 43.1,
+   "p95": 54.2,
+   "p99": 67.8
+  },
+  {
+   "kpi": "start.cold",
+   "platform": "web-desktop",
+   "scenario": "one-year",
+   "n": 30,
+   "p50": 811.9,
+   "p95": 850.7,
+   "p99": 973
+  },
+  {
+   "kpi": "start.warm",
+   "platform": "web-desktop",
+   "scenario": "one-year",
+   "n": 30,
+   "p50": 595.7,
+   "p95": 632.4,
+   "p99": 634.3
+  },
+  {
+   "kpi": "nav.today",
+   "platform": "web-desktop",
+   "scenario": "one-year",
+   "n": 500,
+   "p50": 27.6,
+   "p95": 31.8,
+   "p99": 37
+  },
+  {
+   "kpi": "nav.week",
+   "platform": "web-desktop",
+   "scenario": "one-year",
+   "n": 500,
+   "p50": 26,
+   "p95": 30.7,
+   "p99": 33.8
+  },
+  {
+   "kpi": "nav.done",
+   "platform": "web-desktop",
+   "scenario": "one-year",
+   "n": 500,
+   "p50": 23.8,
+   "p95": 28.5,
+   "p99": 34.2
+  },
+  {
+   "kpi": "nav.analytics",
+   "platform": "web-desktop",
+   "scenario": "one-year",
+   "n": 500,
+   "p50": 23.9,
+   "p95": 27.5,
+   "p99": 31.9
+  },
+  {
+   "kpi": "popup.open",
+   "platform": "web-desktop",
+   "scenario": "one-year",
+   "n": 170,
+   "p50": 48.3,
+   "p95": 57,
+   "p99": 68.8
+  },
+  {
+   "kpi": "popup.save",
+   "platform": "web-desktop",
+   "scenario": "one-year",
+   "n": 170,
+   "p50": 38.1,
+   "p95": 42.3,
+   "p99": 89
+  },
+  {
+   "kpi": "process.step",
+   "platform": "web-desktop",
+   "scenario": "one-year",
+   "n": 170,
+   "p50": 52.6,
+   "p95": 62.5,
+   "p99": 73.1
+  },
+  {
+   "kpi": "drag.frame",
+   "platform": "web-desktop",
+   "scenario": "one-year",
+   "n": 1190,
+   "p50": 9.7,
+   "p95": 21.3,
+   "p99": 34.1
+  },
+  {
+   "kpi": "drag.drop",
+   "platform": "web-desktop",
+   "scenario": "one-year",
+   "n": 170,
+   "p50": 29.2,
+   "p95": 36.6,
+   "p99": 61.4
+  },
+  {
+   "kpi": "plan.step",
+   "platform": "web-desktop",
+   "scenario": "one-year",
+   "n": 680,
+   "p50": 107.7,
+   "p95": 171.6,
+   "p99": 187.8
+  },
+  {
+   "kpi": "mem.heap",
+   "platform": "web-desktop",
+   "scenario": "one-year",
+   "n": 1,
+   "p50": 17,
+   "p95": 17,
+   "p99": 17
+  },
+  {
+   "kpi": "web.firstload",
+   "platform": "web-desktop",
+   "scenario": "one-year",
+   "n": 30,
+   "p50": 717,
+   "p95": 717,
+   "p99": 717
+  },
+  {
+   "kpi": "capture.open",
+   "platform": "web-desktop",
+   "scenario": "empty",
+   "n": 100,
+   "p50": 11.2,
+   "p95": 22,
+   "p99": 22.6
+  },
+  {
+   "kpi": "capture.key",
+   "platform": "web-desktop",
+   "scenario": "empty",
+   "n": 300,
+   "p50": 9.6,
+   "p95": 16.2,
+   "p99": 17.9
+  },
+  {
+   "kpi": "capture.save",
+   "platform": "web-desktop",
+   "scenario": "empty",
+   "n": 100,
+   "p50": 24.6,
+   "p95": 36.2,
+   "p99": 58.9
+  },
+  {
+   "kpi": "start.cold",
+   "platform": "web-desktop",
+   "scenario": "empty",
+   "n": 10,
+   "p50": 621.5,
+   "p95": 668.1,
+   "p99": 668.1
+  },
+  {
+   "kpi": "start.warm",
+   "platform": "web-desktop",
+   "scenario": "empty",
+   "n": 10,
+   "p50": 450.5,
+   "p95": 475.1,
+   "p99": 475.1
+  },
+  {
+   "kpi": "nav.today",
+   "platform": "web-desktop",
+   "scenario": "empty",
+   "n": 100,
+   "p50": 15.7,
+   "p95": 16.2,
+   "p99": 19.2
+  },
+  {
+   "kpi": "nav.week",
+   "platform": "web-desktop",
+   "scenario": "empty",
+   "n": 100,
+   "p50": 15.7,
+   "p95": 16.3,
+   "p99": 16.7
+  },
+  {
+   "kpi": "nav.done",
+   "platform": "web-desktop",
+   "scenario": "empty",
+   "n": 100,
+   "p50": 15.7,
+   "p95": 16.1,
+   "p99": 16.3
+  },
+  {
+   "kpi": "nav.analytics",
+   "platform": "web-desktop",
+   "scenario": "empty",
+   "n": 100,
+   "p50": 16.4,
+   "p95": 16.9,
+   "p99": 17.3
+  },
+  {
+   "kpi": "popup.open",
+   "platform": "web-desktop",
+   "scenario": "empty",
+   "n": 40,
+   "p50": 33.2,
+   "p95": 36.7,
+   "p99": 48.6
+  },
+  {
+   "kpi": "popup.save",
+   "platform": "web-desktop",
+   "scenario": "empty",
+   "n": 40,
+   "p50": 32.5,
+   "p95": 33,
+   "p99": 33.5
+  },
+  {
+   "kpi": "process.step",
+   "platform": "web-desktop",
+   "scenario": "empty",
+   "n": 40,
+   "p50": 38.1,
+   "p95": 48.8,
+   "p99": 51.8
+  },
+  {
+   "kpi": "drag.frame",
+   "platform": "web-desktop",
+   "scenario": "empty",
+   "n": 280,
+   "p50": 12.8,
+   "p95": 14.8,
+   "p99": 15.5
+  },
+  {
+   "kpi": "drag.drop",
+   "platform": "web-desktop",
+   "scenario": "empty",
+   "n": 40,
+   "p50": 30.7,
+   "p95": 31.4,
+   "p99": 55.4
+  },
+  {
+   "kpi": "plan.step",
+   "platform": "web-desktop",
+   "scenario": "empty",
+   "n": 160,
+   "p50": 33.4,
+   "p95": 52.4,
+   "p99": 53.5
+  },
+  {
+   "kpi": "mem.heap",
+   "platform": "web-desktop",
+   "scenario": "empty",
+   "n": 1,
+   "p50": 11.7,
+   "p95": 11.7,
+   "p99": 11.7
+  },
+  {
+   "kpi": "web.firstload",
+   "platform": "web-desktop",
+   "scenario": "empty",
+   "n": 10,
+   "p50": 717,
+   "p95": 717,
+   "p99": 717
+  },
+  {
+   "kpi": "capture.open",
+   "platform": "mac",
+   "scenario": "empty",
+   "n": 100,
+   "p50": 14.4,
+   "p95": 21.3,
+   "p99": 22.3
+  },
+  {
+   "kpi": "capture.global",
+   "platform": "mac",
+   "scenario": "empty",
+   "n": 100,
+   "p50": 9.4,
+   "p95": 16,
+   "p99": 16.4
+  },
+  {
+   "kpi": "capture.key",
+   "platform": "mac",
+   "scenario": "empty",
+   "n": 300,
+   "p50": 10,
+   "p95": 16.7,
+   "p99": 17.5
+  },
+  {
+   "kpi": "capture.save",
+   "platform": "mac",
+   "scenario": "empty",
+   "n": 100,
+   "p50": 20.2,
+   "p95": 106,
+   "p99": 180.2
+  },
+  {
+   "kpi": "start.cold",
+   "platform": "mac",
+   "scenario": "empty",
+   "n": 10,
+   "p50": 747.9,
+   "p95": 797.7,
+   "p99": 797.7
+  },
+  {
+   "kpi": "start.warm",
+   "platform": "mac",
+   "scenario": "empty",
+   "n": 10,
+   "p50": 760.2,
+   "p95": 777.3,
+   "p99": 777.3
+  },
+  {
+   "kpi": "start.resume",
+   "platform": "mac",
+   "scenario": "empty",
+   "n": 100,
+   "p50": 2.1,
+   "p95": 12.1,
+   "p99": 13.5
+  },
+  {
+   "kpi": "nav.today",
+   "platform": "mac",
+   "scenario": "empty",
+   "n": 100,
+   "p50": 15.4,
+   "p95": 16,
+   "p99": 16.5
+  },
+  {
+   "kpi": "nav.week",
+   "platform": "mac",
+   "scenario": "empty",
+   "n": 100,
+   "p50": 15.1,
+   "p95": 15.8,
+   "p99": 15.9
+  },
+  {
+   "kpi": "nav.done",
+   "platform": "mac",
+   "scenario": "empty",
+   "n": 100,
+   "p50": 15.3,
+   "p95": 15.8,
+   "p99": 16.2
+  },
+  {
+   "kpi": "nav.analytics",
+   "platform": "mac",
+   "scenario": "empty",
+   "n": 100,
+   "p50": 15.5,
+   "p95": 16.4,
+   "p99": 16.5
+  },
+  {
+   "kpi": "popup.open",
+   "platform": "mac",
+   "scenario": "empty",
+   "n": 40,
+   "p50": 15.8,
+   "p95": 16.3,
+   "p99": 16.9
+  },
+  {
+   "kpi": "popup.save",
+   "platform": "mac",
+   "scenario": "empty",
+   "n": 40,
+   "p50": 66,
+   "p95": 307.3,
+   "p99": 437.2
+  },
+  {
+   "kpi": "process.step",
+   "platform": "mac",
+   "scenario": "empty",
+   "n": 40,
+   "p50": 37,
+   "p95": 182.8,
+   "p99": 283.4
+  },
+  {
+   "kpi": "drag.frame",
+   "platform": "mac",
+   "scenario": "empty",
+   "n": 280,
+   "p50": 12.2,
+   "p95": 14,
+   "p99": 14.6
+  },
+  {
+   "kpi": "drag.drop",
+   "platform": "mac",
+   "scenario": "empty",
+   "n": 40,
+   "p50": 14.1,
+   "p95": 45.9,
+   "p99": 47.4
+  },
+  {
+   "kpi": "plan.step",
+   "platform": "mac",
+   "scenario": "empty",
+   "n": 160,
+   "p50": 18.2,
+   "p95": 81.3,
+   "p99": 116.1
+  },
+  {
+   "kpi": "notify.action",
+   "platform": "mac",
+   "scenario": "empty",
+   "n": 30,
+   "p50": 44.6,
+   "p95": 150.2,
+   "p99": 166.5
+  },
+  {
+   "kpi": "mem.heap",
+   "platform": "mac",
+   "scenario": "empty",
+   "n": 1,
+   "p50": 24.3,
+   "p95": 24.3,
+   "p99": 24.3
+  },
+  {
+   "kpi": "capture.open",
+   "platform": "mac",
+   "scenario": "five-year",
+   "n": 100,
+   "p50": 15.7,
+   "p95": 44.8,
+   "p99": 50.2
+  },
+  {
+   "kpi": "capture.global",
+   "platform": "mac",
+   "scenario": "five-year",
+   "n": 100,
+   "p50": 9.5,
+   "p95": 16,
+   "p99": 17
+  },
+  {
+   "kpi": "capture.key",
+   "platform": "mac",
+   "scenario": "five-year",
+   "n": 300,
+   "p50": 10.5,
+   "p95": 27.1,
+   "p99": 31.3
+  },
+  {
+   "kpi": "capture.save",
+   "platform": "mac",
+   "scenario": "five-year",
+   "n": 100,
+   "p50": 14.5,
+   "p95": 22.6,
+   "p99": 24.4
+  },
+  {
+   "kpi": "start.cold",
+   "platform": "mac",
+   "scenario": "five-year",
+   "n": 10,
+   "p50": 912.4,
+   "p95": 934.4,
+   "p99": 934.4
+  },
+  {
+   "kpi": "start.warm",
+   "platform": "mac",
+   "scenario": "five-year",
+   "n": 10,
+   "p50": 914.5,
+   "p95": 941.1,
+   "p99": 941.1
+  },
+  {
+   "kpi": "start.resume",
+   "platform": "mac",
+   "scenario": "five-year",
+   "n": 100,
+   "p50": 2.6,
+   "p95": 12.5,
+   "p99": 15.5
+  },
+  {
+   "kpi": "nav.today",
+   "platform": "mac",
+   "scenario": "five-year",
+   "n": 100,
+   "p50": 36.3,
+   "p95": 40.5,
+   "p99": 44.5
+  },
+  {
+   "kpi": "nav.week",
+   "platform": "mac",
+   "scenario": "five-year",
+   "n": 100,
+   "p50": 27.7,
+   "p95": 32.3,
+   "p99": 35.9
+  },
+  {
+   "kpi": "nav.done",
+   "platform": "mac",
+   "scenario": "five-year",
+   "n": 100,
+   "p50": 25.7,
+   "p95": 28.7,
+   "p99": 32.1
+  },
+  {
+   "kpi": "nav.analytics",
+   "platform": "mac",
+   "scenario": "five-year",
+   "n": 100,
+   "p50": 34.1,
+   "p95": 38.8,
+   "p99": 42.3
+  },
+  {
+   "kpi": "popup.open",
+   "platform": "mac",
+   "scenario": "five-year",
+   "n": 40,
+   "p50": 31.5,
+   "p95": 32.6,
+   "p99": 44.2
+  },
+  {
+   "kpi": "popup.save",
+   "platform": "mac",
+   "scenario": "five-year",
+   "n": 40,
+   "p50": 32,
+   "p95": 32.4,
+   "p99": 34.5
+  },
+  {
+   "kpi": "process.step",
+   "platform": "mac",
+   "scenario": "five-year",
+   "n": 40,
+   "p50": 21.6,
+   "p95": 23.2,
+   "p99": 23.2
+  },
+  {
+   "kpi": "drag.frame",
+   "platform": "mac",
+   "scenario": "five-year",
+   "n": 280,
+   "p50": 9.5,
+   "p95": 13.7,
+   "p99": 20.5
+  },
+  {
+   "kpi": "drag.drop",
+   "platform": "mac",
+   "scenario": "five-year",
+   "n": 40,
+   "p50": 27.8,
+   "p95": 29,
+   "p99": 29.6
+  },
+  {
+   "kpi": "plan.step",
+   "platform": "mac",
+   "scenario": "five-year",
+   "n": 160,
+   "p50": 223.2,
+   "p95": 277.5,
+   "p99": 310.2
+  },
+  {
+   "kpi": "notify.action",
+   "platform": "mac",
+   "scenario": "five-year",
+   "n": 30,
+   "p50": 85.3,
+   "p95": 127.6,
+   "p99": 143.2
+  },
+  {
+   "kpi": "mem.heap",
+   "platform": "mac",
+   "scenario": "five-year",
+   "n": 1,
+   "p50": 44.1,
+   "p95": 44.1,
+   "p99": 44.1
+  },
+  {
+   "kpi": "capture.open",
+   "platform": "web-phone",
+   "scenario": "empty",
+   "n": 100,
+   "p50": 25.3,
+   "p95": 32.2,
+   "p99": 37.9
+  },
+  {
+   "kpi": "capture.key",
+   "platform": "web-phone",
+   "scenario": "empty",
+   "n": 300,
+   "p50": 14,
+   "p95": 22,
+   "p99": 25.9
+  },
+  {
+   "kpi": "capture.save",
+   "platform": "web-phone",
+   "scenario": "empty",
+   "n": 100,
+   "p50": 62.3,
+   "p95": 76.3,
+   "p99": 81.2
+  },
+  {
+   "kpi": "start.cold",
+   "platform": "web-phone",
+   "scenario": "empty",
+   "n": 10,
+   "p50": 6921.6,
+   "p95": 6954.9,
+   "p99": 6954.9
+  },
+  {
+   "kpi": "start.warm",
+   "platform": "web-phone",
+   "scenario": "empty",
+   "n": 10,
+   "p50": 901.7,
+   "p95": 923.5,
+   "p99": 923.5
+  },
+  {
+   "kpi": "nav.today",
+   "platform": "web-phone",
+   "scenario": "empty",
+   "n": 100,
+   "p50": 52.8,
+   "p95": 63.6,
+   "p99": 66.9
+  },
+  {
+   "kpi": "nav.done",
+   "platform": "web-phone",
+   "scenario": "empty",
+   "n": 100,
+   "p50": 53.2,
+   "p95": 58.5,
+   "p99": 87.6
+  },
+  {
+   "kpi": "nav.analytics",
+   "platform": "web-phone",
+   "scenario": "empty",
+   "n": 100,
+   "p50": 61.3,
+   "p95": 75.5,
+   "p99": 87
+  },
+  {
+   "kpi": "popup.open",
+   "platform": "web-phone",
+   "scenario": "empty",
+   "n": 40,
+   "p50": 48.3,
+   "p95": 65.8,
+   "p99": 71.7
+  },
+  {
+   "kpi": "popup.save",
+   "platform": "web-phone",
+   "scenario": "empty",
+   "n": 40,
+   "p50": 50.5,
+   "p95": 56.8,
+   "p99": 60.6
+  },
+  {
+   "kpi": "process.step",
+   "platform": "web-phone",
+   "scenario": "empty",
+   "n": 40,
+   "p50": 64,
+   "p95": 75.2,
+   "p99": 81.1
+  },
+  {
+   "kpi": "drag.frame",
+   "platform": "web-phone",
+   "scenario": "empty",
+   "n": 280,
+   "p50": 11.3,
+   "p95": 17.1,
+   "p99": 19.9
+  },
+  {
+   "kpi": "drag.drop",
+   "platform": "web-phone",
+   "scenario": "empty",
+   "n": 40,
+   "p50": 47.6,
+   "p95": 52.9,
+   "p99": 64.7
+  },
+  {
+   "kpi": "mem.heap",
+   "platform": "web-phone",
+   "scenario": "empty",
+   "n": 1,
+   "p50": 11.7,
+   "p95": 11.7,
+   "p99": 11.7
+  },
+  {
+   "kpi": "capture.open",
+   "platform": "web-phone",
+   "scenario": "five-year",
+   "n": 100,
+   "p50": 37.6,
+   "p95": 48.7,
+   "p99": 54.4
+  },
+  {
+   "kpi": "capture.key",
+   "platform": "web-phone",
+   "scenario": "five-year",
+   "n": 300,
+   "p50": 19.4,
+   "p95": 28.6,
+   "p99": 34.2
+  },
+  {
+   "kpi": "capture.save",
+   "platform": "web-phone",
+   "scenario": "five-year",
+   "n": 100,
+   "p50": 281.3,
+   "p95": 480.9,
+   "p99": 559.9
+  },
+  {
+   "kpi": "start.cold",
+   "platform": "web-phone",
+   "scenario": "five-year",
+   "n": 10,
+   "p50": 7327.8,
+   "p95": 7402.2,
+   "p99": 7402.2
+  },
+  {
+   "kpi": "start.warm",
+   "platform": "web-phone",
+   "scenario": "five-year",
+   "n": 10,
+   "p50": 1467,
+   "p95": 1602.2,
+   "p99": 1602.2
+  },
+  {
+   "kpi": "nav.today",
+   "platform": "web-phone",
+   "scenario": "five-year",
+   "n": 100,
+   "p50": 209.6,
+   "p95": 228.3,
+   "p99": 232.9
+  },
+  {
+   "kpi": "nav.done",
+   "platform": "web-phone",
+   "scenario": "five-year",
+   "n": 100,
+   "p50": 122.7,
+   "p95": 164.1,
+   "p99": 226.6
+  },
+  {
+   "kpi": "nav.analytics",
+   "platform": "web-phone",
+   "scenario": "five-year",
+   "n": 100,
+   "p50": 974.3,
+   "p95": 1029.6,
+   "p99": 1062
+  },
+  {
+   "kpi": "popup.open",
+   "platform": "web-phone",
+   "scenario": "five-year",
+   "n": 40,
+   "p50": 112.9,
+   "p95": 162.4,
+   "p99": 195.7
+  },
+  {
+   "kpi": "popup.save",
+   "platform": "web-phone",
+   "scenario": "five-year",
+   "n": 40,
+   "p50": 58.4,
+   "p95": 77.6,
+   "p99": 117.6
+  },
+  {
+   "kpi": "process.step",
+   "platform": "web-phone",
+   "scenario": "five-year",
+   "n": 40,
+   "p50": 90,
+   "p95": 129.8,
+   "p99": 147.7
+  },
+  {
+   "kpi": "drag.frame",
+   "platform": "web-phone",
+   "scenario": "five-year",
+   "n": 280,
+   "p50": 14.8,
+   "p95": 24.9,
+   "p99": 28.3
+  },
+  {
+   "kpi": "drag.drop",
+   "platform": "web-phone",
+   "scenario": "five-year",
+   "n": 40,
+   "p50": 218.2,
+   "p95": 283.1,
+   "p99": 419.2
+  },
+  {
+   "kpi": "mem.heap",
+   "platform": "web-phone",
+   "scenario": "five-year",
+   "n": 1,
+   "p50": 43.4,
+   "p95": 43.4,
+   "p99": 43.4
+  },
+  {
+   "kpi": "capture.open",
+   "platform": "mac",
+   "scenario": "one-year",
+   "n": 500,
+   "p50": 24.4,
+   "p95": 29.5,
+   "p99": 32.7
+  },
+  {
+   "kpi": "capture.global",
+   "platform": "mac",
+   "scenario": "one-year",
+   "n": 500,
+   "p50": 2.8,
+   "p95": 15.5,
+   "p99": 16.8
+  },
+  {
+   "kpi": "capture.key",
+   "platform": "mac",
+   "scenario": "one-year",
+   "n": 1500,
+   "p50": 9.7,
+   "p95": 22.4,
+   "p99": 27.8
+  },
+  {
+   "kpi": "capture.save",
+   "platform": "mac",
+   "scenario": "one-year",
+   "n": 500,
+   "p50": 15.1,
+   "p95": 26.7,
+   "p99": 49.1
+  },
+  {
+   "kpi": "start.cold",
+   "platform": "mac",
+   "scenario": "one-year",
+   "n": 30,
+   "p50": 875.4,
+   "p95": 911,
+   "p99": 986.7
+  },
+  {
+   "kpi": "start.warm",
+   "platform": "mac",
+   "scenario": "one-year",
+   "n": 30,
+   "p50": 873.9,
+   "p95": 900,
+   "p99": 1040.5
+  },
+  {
+   "kpi": "start.resume",
+   "platform": "mac",
+   "scenario": "one-year",
+   "n": 500,
+   "p50": 2,
+   "p95": 9.7,
+   "p99": 15.6
+  },
+  {
+   "kpi": "nav.today",
+   "platform": "mac",
+   "scenario": "one-year",
+   "n": 500,
+   "p50": 23.3,
+   "p95": 25.8,
+   "p99": 28
+  },
+  {
+   "kpi": "nav.week",
+   "platform": "mac",
+   "scenario": "one-year",
+   "n": 500,
+   "p50": 22.4,
+   "p95": 25.6,
+   "p99": 29.8
+  },
+  {
+   "kpi": "nav.done",
+   "platform": "mac",
+   "scenario": "one-year",
+   "n": 500,
+   "p50": 20.7,
+   "p95": 22.9,
+   "p99": 24.6
+  },
+  {
+   "kpi": "nav.analytics",
+   "platform": "mac",
+   "scenario": "one-year",
+   "n": 500,
+   "p50": 20.6,
+   "p95": 22.3,
+   "p99": 24.1
+  },
+  {
+   "kpi": "popup.open",
+   "platform": "mac",
+   "scenario": "one-year",
+   "n": 170,
+   "p50": 31.1,
+   "p95": 31.8,
+   "p99": 32.5
+  },
+  {
+   "kpi": "popup.save",
+   "platform": "mac",
+   "scenario": "one-year",
+   "n": 170,
+   "p50": 32.4,
+   "p95": 74.8,
+   "p99": 167.4
+  },
+  {
+   "kpi": "process.step",
+   "platform": "mac",
+   "scenario": "one-year",
+   "n": 170,
+   "p50": 26.5,
+   "p95": 49.4,
+   "p99": 70.2
+  },
+  {
+   "kpi": "drag.frame",
+   "platform": "mac",
+   "scenario": "one-year",
+   "n": 1190,
+   "p50": 13,
+   "p95": 16.8,
+   "p99": 18.4
+  },
+  {
+   "kpi": "drag.drop",
+   "platform": "mac",
+   "scenario": "one-year",
+   "n": 170,
+   "p50": 15.9,
+   "p95": 30.5,
+   "p99": 63.2
+  },
+  {
+   "kpi": "plan.step",
+   "platform": "mac",
+   "scenario": "one-year",
+   "n": 680,
+   "p50": 82.9,
+   "p95": 123.2,
+   "p99": 155.6
+  },
+  {
+   "kpi": "notify.action",
+   "platform": "mac",
+   "scenario": "one-year",
+   "n": 30,
+   "p50": 46.4,
+   "p95": 72.9,
+   "p99": 77
+  },
+  {
+   "kpi": "mem.heap",
+   "platform": "mac",
+   "scenario": "one-year",
+   "n": 1,
+   "p50": 19.2,
+   "p95": 19.2,
+   "p99": 19.2
+  },
+  {
+   "kpi": "capture.open",
+   "platform": "web-desktop",
+   "scenario": "five-year",
+   "n": 100,
+   "p50": 19,
+   "p95": 22.2,
+   "p99": 23.8
+  },
+  {
+   "kpi": "capture.key",
+   "platform": "web-desktop",
+   "scenario": "five-year",
+   "n": 300,
+   "p50": 10.8,
+   "p95": 28.8,
+   "p99": 41.5
+  },
+  {
+   "kpi": "capture.save",
+   "platform": "web-desktop",
+   "scenario": "five-year",
+   "n": 100,
+   "p50": 46,
+   "p95": 359.6,
+   "p99": 363.1
+  },
+  {
+   "kpi": "start.cold",
+   "platform": "web-desktop",
+   "scenario": "five-year",
+   "n": 10,
+   "p50": 1043,
+   "p95": 1278.3,
+   "p99": 1278.3
+  },
+  {
+   "kpi": "start.warm",
+   "platform": "web-desktop",
+   "scenario": "five-year",
+   "n": 10,
+   "p50": 724.7,
+   "p95": 738,
+   "p99": 738
+  },
+  {
+   "kpi": "nav.today",
+   "platform": "web-desktop",
+   "scenario": "five-year",
+   "n": 100,
+   "p50": 45.9,
+   "p95": 55.7,
+   "p99": 66.4
+  },
+  {
+   "kpi": "nav.week",
+   "platform": "web-desktop",
+   "scenario": "five-year",
+   "n": 100,
+   "p50": 33.7,
+   "p95": 43.4,
+   "p99": 51.3
+  },
+  {
+   "kpi": "nav.done",
+   "platform": "web-desktop",
+   "scenario": "five-year",
+   "n": 100,
+   "p50": 30.3,
+   "p95": 38.9,
+   "p99": 41
+  },
+  {
+   "kpi": "nav.analytics",
+   "platform": "web-desktop",
+   "scenario": "five-year",
+   "n": 100,
+   "p50": 41.7,
+   "p95": 49.2,
+   "p99": 54.9
+  },
+  {
+   "kpi": "popup.open",
+   "platform": "web-desktop",
+   "scenario": "five-year",
+   "n": 40,
+   "p50": 64.4,
+   "p95": 83.8,
+   "p99": 105.7
+  },
+  {
+   "kpi": "popup.save",
+   "platform": "web-desktop",
+   "scenario": "five-year",
+   "n": 40,
+   "p50": 32.9,
+   "p95": 37.6,
+   "p99": 55.1
+  },
+  {
+   "kpi": "process.step",
+   "platform": "web-desktop",
+   "scenario": "five-year",
+   "n": 40,
+   "p50": 52,
+   "p95": 89.1,
+   "p99": 92.2
+  },
+  {
+   "kpi": "drag.frame",
+   "platform": "web-desktop",
+   "scenario": "five-year",
+   "n": 280,
+   "p50": 9.6,
+   "p95": 13.3,
+   "p99": 18.6
+  },
+  {
+   "kpi": "drag.drop",
+   "platform": "web-desktop",
+   "scenario": "five-year",
+   "n": 40,
+   "p50": 61.6,
+   "p95": 270.3,
+   "p99": 293.7
+  },
+  {
+   "kpi": "plan.step",
+   "platform": "web-desktop",
+   "scenario": "five-year",
+   "n": 160,
+   "p50": 274.4,
+   "p95": 627.5,
+   "p99": 644.2
+  },
+  {
+   "kpi": "mem.heap",
+   "platform": "web-desktop",
+   "scenario": "five-year",
+   "n": 1,
+   "p50": 34.5,
+   "p95": 34.5,
+   "p99": 34.5
+  },
+  {
+   "kpi": "web.firstload",
+   "platform": "web-desktop",
+   "scenario": "five-year",
+   "n": 10,
+   "p50": 717,
+   "p95": 717,
+   "p99": 717
+  },
+  {
+   "kpi": "capture.open",
+   "platform": "web-phone",
+   "scenario": "one-year",
+   "n": 500,
+   "p50": 25.1,
+   "p95": 31.9,
+   "p99": 35.8
+  },
+  {
+   "kpi": "capture.key",
+   "platform": "web-phone",
+   "scenario": "one-year",
+   "n": 1500,
+   "p50": 13.2,
+   "p95": 20.4,
+   "p99": 22.4
+  },
+  {
+   "kpi": "capture.save",
+   "platform": "web-phone",
+   "scenario": "one-year",
+   "n": 500,
+   "p50": 62.3,
+   "p95": 75.8,
+   "p99": 86.4
+  },
+  {
+   "kpi": "start.cold",
+   "platform": "web-phone",
+   "scenario": "one-year",
+   "n": 10,
+   "p50": 6983.9,
+   "p95": 7024.9,
+   "p99": 7024.9
+  },
+  {
+   "kpi": "start.warm",
+   "platform": "web-phone",
+   "scenario": "one-year",
+   "n": 10,
+   "p50": 1218,
+   "p95": 1241.8,
+   "p99": 1241.8
+  },
+  {
+   "kpi": "nav.today",
+   "platform": "web-phone",
+   "scenario": "one-year",
+   "n": 500,
+   "p50": 114.5,
+   "p95": 124.6,
+   "p99": 128.5
+  },
+  {
+   "kpi": "nav.done",
+   "platform": "web-phone",
+   "scenario": "one-year",
+   "n": 500,
+   "p50": 81.7,
+   "p95": 94.8,
+   "p99": 110.2
+  },
+  {
+   "kpi": "nav.analytics",
+   "platform": "web-phone",
+   "scenario": "one-year",
+   "n": 500,
+   "p50": 209.4,
+   "p95": 241.5,
+   "p99": 252.6
+  },
+  {
+   "kpi": "popup.open",
+   "platform": "web-phone",
+   "scenario": "one-year",
+   "n": 170,
+   "p50": 123.7,
+   "p95": 152.5,
+   "p99": 171.9
+  },
+  {
+   "kpi": "popup.save",
+   "platform": "web-phone",
+   "scenario": "one-year",
+   "n": 170,
+   "p50": 70.6,
+   "p95": 82,
+   "p99": 100.5
+  },
+  {
+   "kpi": "process.step",
+   "platform": "web-phone",
+   "scenario": "one-year",
+   "n": 170,
+   "p50": 83.8,
+   "p95": 99.5,
+   "p99": 105.2
+  },
+  {
+   "kpi": "drag.frame",
+   "platform": "web-phone",
+   "scenario": "one-year",
+   "n": 1190,
+   "p50": 13.9,
+   "p95": 43.2,
+   "p99": 107.2
+  },
+  {
+   "kpi": "drag.drop",
+   "platform": "web-phone",
+   "scenario": "one-year",
+   "n": 170,
+   "p50": 62.6,
+   "p95": 82.1,
+   "p99": 119.3
+  },
+  {
+   "kpi": "mem.heap",
+   "platform": "web-phone",
+   "scenario": "one-year",
+   "n": 1,
+   "p50": 20.3,
+   "p95": 20.3,
+   "p99": 20.3
+  }
+ ]
+}

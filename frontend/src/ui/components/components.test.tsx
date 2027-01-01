@@ -1480,7 +1480,10 @@ describe('Menu', () => {
     const keys = screen.getByRole('menuitem', { name: 'All keys' });
     fireEvent.pointerEnter(keys);
     expect(screen.getByRole('menuitem', { name: 'Delete…' })).toHaveFocus();
-    fireEvent.pointerMove(keys);
+    // A window that comes to the front under the mouse hears of it as a move, and may again: the mouse is still.
+    for (let i = 0; i < 2; i++) fireEvent.pointerMove(keys, { clientX: 20, clientY: 30 });
+    expect(screen.getByRole('menuitem', { name: 'Delete…' })).toHaveFocus();
+    fireEvent.pointerMove(keys, { clientX: 21, clientY: 30 });
     expect(keys).toHaveFocus();
   });
 

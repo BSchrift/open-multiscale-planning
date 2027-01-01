@@ -122,6 +122,19 @@ export function Menu(props: { label: string; entries: readonly MenuEntry[]; at: 
     };
   }, [onClose]);
 
+  // A window that comes to the front under the mouse, as the Mac's does once its capture window goes, hears of a move though
+  // the mouse is still, by as far as it went since the window last heard of it. That took the keys' place in the list to
+  // whatever row was there. So the first word since the menu opened only says where it is, and another place is a move.
+  const mouse = useRef<{ x: number; y: number; moved: boolean } | null>(null);
+  useEffect(() => {
+    const note = ({ clientX: x, clientY: y }: PointerEvent) => {
+      const was = mouse.current;
+      mouse.current = { x, y, moved: !!was && (was.x !== x || was.y !== y) };
+    };
+    document.addEventListener('pointermove', note, true);
+    return () => document.removeEventListener('pointermove', note, true);
+  }, []);
+
   const closeSub = () => {
     from.current = open?.id ?? null;
     setOpen(null);
@@ -188,6 +201,7 @@ export function Menu(props: { label: string; entries: readonly MenuEntry[]; at: 
             phone
               ? undefined
               : (event) => {
+                  if (!mouse.current?.moved) return;
                   if (document.activeElement === event.currentTarget && (list !== entries || open?.id === (e.submenu ? e.id : undefined))) return;
                   moved.current = true;
                   event.currentTarget.focus({ preventScroll: true });

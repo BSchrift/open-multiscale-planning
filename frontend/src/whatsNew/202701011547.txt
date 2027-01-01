@@ -1,0 +1,1 @@
+Keys in a menu choose the row you're on, even with the mouse resting over another.

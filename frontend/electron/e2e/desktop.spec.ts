@@ -237,6 +237,12 @@ test("⌥Enter in the capture window opens the app's own Capture on its words, w
   // The window has gone, and the app's own is in front.
   await expect.poll(() => running.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((w) => w.isVisible()).map((w) => w.webContents.getURL().endsWith('capture.html')))).toEqual([false]);
   expect(await inbox(page)).toEqual([]);
+  // Its window came to the front under the mouse, which the page hears as a move. The keys still choose.
+  const under = (await page.getByRole('menuitem', { name: 'Practice' }).boundingBox())!;
+  await running.evaluate(
+    ({ BrowserWindow }, at) => BrowserWindow.getAllWindows().find((w) => !w.webContents.getURL().endsWith('capture.html'))!.webContents.sendInputEvent({ type: 'mouseMove', ...at }),
+    { x: Math.round(under.x + 40), y: Math.round(under.y + under.height / 2) },
+  );
   for (const key of ['ArrowUp', 'Enter', 'Enter']) await page.keyboard.press(key);
   await expect(page.locator('.toast')).toContainText('Added goal Repaint the hallway.');
   // Empty again for the next, with nothing typed it opens the same.

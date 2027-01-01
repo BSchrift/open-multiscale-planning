@@ -282,13 +282,18 @@ test('after the phone ends the storage, files and photos are still kept, found a
   await expect(section.getByRole('listitem')).toHaveCount(3);
   await section.getByRole('alert').scrollIntoViewIfNeeded();
   await page.screenshot({ path: info.outputPath(`unsaved-${info.project.name}.png`) });
-  // Nor is anything called lost: a sync meanwhile sends none, and each row stays as it was.
+  // Closed over, it's still there when the popup opens again.
+  await page.locator('.sheet.taskpop').getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.locator('.sheet.taskpop')).toHaveCount(0);
+  await pane(page, 'Inbox').getByRole('button', { name: 'Fix the gate', exact: true }).click();
+  await expect(again).toBeVisible();
+  // Nor is anything called lost, though this popup couldn't read one: a sync meanwhile sends none.
   server.offline = false;
   server.letGo();
   await page.evaluate(() => window.dispatchEvent(new Event('online')));
   await page.clock.runFor(5_000);
   await expect(section.getByText(/lost/)).toHaveCount(0);
-  await expect(waiting).toHaveCount(3);
+  await expect(section.getByText('Not uploaded yet')).toHaveCount(3);
   expect(server.uploaded).toEqual([]);
 
   await kept.break(false);

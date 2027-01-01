@@ -325,6 +325,99 @@ describe('attachments in the popup', () => {
     });
   }
 
+  describe("one that couldn't be saved", () => {
+    const broken = () => Promise.reject(new Error('The store closed'));
+    const choosePhoto = (section: HTMLElement) => fireEvent.change(within(section).getByLabelText('Add photo', { selector: 'input' }), { target: { files: [photoFile()] } });
+    /** A task's popup, as it opens, in place of any open before it. What's held is the page's, whichever popup is open. */
+    async function show(task = 't1', links = 0) {
+      cleanup();
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      const t = await renderScreen('task', {
+        sync: server().sync,
+        presentation: 'overlay',
+        params: { task },
+        seed: async (w) => {
+          await seed(w);
+          await w.create('task', { kind: 'inbox', title: 'Call the bank' }, 't2');
+          for (let i = 0; i < links; i++) await w.create('attachment', { task_id: 't1', kind: 'link', name: `Link ${i}`, url: 'https://example.com' });
+          await setMeta(w.sql, META.lastSyncAt, '2026-11-02T19:00:00Z');
+        },
+      });
+      const section = within(await screen.findByRole('dialog')).getByRole('region', { name: 'Attachments' });
+      if (links < 10) await within(section).findByRole('button', { name: 'Add photo' });
+      return { t, section };
+    }
+    /** Saved at last, so the page holds nothing. */
+    async function tryAgain({ t, section }: Awaited<ReturnType<typeof show>>) {
+      await userEvent.click(within(section).getByRole('button', { name: 'Try again to save Whiteboard.jpg' }));
+      await waitFor(async () => expect(await listRecords(t.db, 'attachment')).toMatchObject([{ task_id: 't1', name: 'Whiteboard.jpg' }]));
+      expect(within(section).queryByRole('alert')).toBeNull();
+    }
+
+    it('is held for its task once the popup closes, and no other, for Try again when it opens next', async () => {
+      const first = await show();
+      first.t.platform.files.put = broken;
+      choosePhoto(first.section);
+      expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't save Whiteboard.jpg.");
+      await show('t2');
+      expect(screen.queryByRole('alert')).toBeNull();
+      const again = await show();
+      expect(within(again.section).getByRole('alert')).toHaveTextContent("Couldn't save Whiteboard.jpg.");
+      await tryAgain(again);
+      await show();
+      expect(screen.queryByRole('alert')).toBeNull();
+    });
+
+    it('is held too when the popup closed before it failed', async () => {
+      const { t, section } = await show();
+      let fail = () => {};
+      const asked = vi.fn();
+      t.platform.files.put = () => (asked(), new Promise((_, reject) => (fail = () => reject(new Error('The store closed')))));
+      choosePhoto(section);
+      await waitFor(() => expect(asked).toHaveBeenCalled());
+      cleanup();
+      await act(async () => fail());
+      const again = await show();
+      expect(within(again.section).getByRole('alert')).toHaveTextContent("Couldn't save Whiteboard.jpg.");
+      await tryAgain(again);
+    });
+
+    it('asks before the page closes, as with any change not saved', async () => {
+      const leaving = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+      const { t, section } = await show();
+      t.platform.files.put = broken;
+      choosePhoto(section);
+      await within(section).findByRole('alert');
+      cleanup();
+      expect(leaving()).toBe(true);
+      await tryAgain(await show());
+      cleanup();
+      expect(leaving()).toBe(false);
+    });
+
+    it('says so when the device is out of space', async () => {
+      const first = await show();
+      const { put } = first.t.platform.files;
+      first.t.platform.files.put = () => Promise.reject(new DOMException('Full', 'QuotaExceededError'));
+      choosePhoto(first.section);
+      expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't save Whiteboard.jpg: this device is out of space.");
+      first.t.platform.files.put = put;
+      await tryAgain(first);
+    });
+
+    it('waits while its task has all the attachments it may', async () => {
+      const { t, section } = await show();
+      t.platform.files.put = broken;
+      choosePhoto(section);
+      await screen.findByRole('alert');
+      await show('t1', 10);
+      expect(await screen.findByText('A task can have up to 10 attachments.')).toBeVisible();
+      expect(screen.getByRole('alert')).toHaveTextContent("Couldn't save Whiteboard.jpg.");
+      expect(screen.queryByRole('button', { name: /^Try again/ })).toBeNull();
+      await tryAgain(await show());
+    });
+  });
+
   it("says a file isn't uploaded yet while this device's store can't be read", async () => {
     const said = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const { sync, setState } = server();
@@ -580,6 +673,48 @@ describe("Capture's attachments", () => {
       expect(others).toEqual([]);
       expect([...t.platform.files.kept.keys()]).toEqual([photo!.id]);
       expect(asked).toHaveBeenCalledTimes(1);
+    });
+
+    it(`Capture stays open while its file is being kept, and after that fails, whatever closes it (${layout})`, async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      const close = vi.fn();
+      const t = await renderScreen('capture', {
+        layout,
+        close,
+        sync: server().sync,
+        presentation: 'overlay',
+        seed: (w) => setMeta(w.sql, META.lastSyncAt, '2026-11-02T19:00:00Z'),
+      });
+      const capture = await screen.findByRole('dialog', { name: 'Capture' });
+      await userEvent.type(within(capture).getByRole('combobox', { name: /^Capture to/ }), 'Fix the gate');
+      await userEvent.click(within(capture).getByRole('button', { name: 'Add details' }));
+      const section = within(capture).getByRole('region', { name: 'Attachments' });
+      await within(section).findByRole('button', { name: 'Add photo' });
+      fireEvent.change(within(section).getByLabelText('Add photo', { selector: 'input' }), { target: { files: [photoFile('Hinge.png')] } });
+      await within(section).findByText('Uploads when you save');
+      const { put } = t.platform.files;
+      let settle: { keep(): void; fail(): void };
+      const asked = vi.fn();
+      t.platform.files.put = (id, file) =>
+        (asked(), new Promise((resolve, reject) => (settle = { keep: () => void put(id, file).then(resolve), fail: () => reject(new DOMException('Full', 'QuotaExceededError')) })));
+      const save = () => userEvent.click(within(capture).getByRole('button', { name: 'Save to Inbox' }));
+      await save();
+      await waitFor(() => expect(asked).toHaveBeenCalledTimes(1));
+      await userEvent.keyboard('{Escape}');
+      if (layout === 'phone') await userEvent.click(within(capture).getByRole('button', { name: 'Close' }));
+      await userEvent.click(within(capture).getByRole('button', { name: 'Cancel' }));
+      expect(close).not.toHaveBeenCalled();
+      await act(async () => settle.fail());
+      expect(await screen.findByText("Couldn't save Hinge.jpg: this device is out of space. Try again.")).toBeVisible();
+      expect(within(section).getByRole('button', { name: 'Remove Hinge.jpg' })).toBeVisible();
+      expect(within(capture).getByRole('combobox', { name: /^Capture to/ })).toHaveValue('Fix the gate');
+      await save();
+      await waitFor(() => expect(asked).toHaveBeenCalledTimes(2));
+      await act(async () => settle.keep());
+      await waitFor(async () => expect(await listRecords(t.db, 'attachment')).toHaveLength(1));
+      // Kept, it closes as it always did.
+      await userEvent.keyboard('{Escape}');
+      await waitFor(() => expect(close).toHaveBeenCalled());
     });
   }
 });

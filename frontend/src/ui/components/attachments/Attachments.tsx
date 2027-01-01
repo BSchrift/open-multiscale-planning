@@ -72,21 +72,48 @@ export type NewAttachment =
 export const recordOf = (a: NewAttachment): Omit<Attachment, 'id' | 'task_id' | 'memo_id'> =>
   a.kind === 'link' ? { kind: 'link', name: a.name, url: a.url } : { kind: a.kind, name: a.name, size: a.size, type: a.type, sha256: a.sha256 };
 
-/** Keeps a new photo's or file's bytes on this device until they upload, inside withFiles. False if they can't be kept. */
-export async function keepBytes(files: FileStore, id: string, a: NewAttachment): Promise<boolean> {
-  if (a.kind === 'link') return true;
+/** Keeps a new photo's or file's bytes on this device until they upload, inside withFiles. Answers what to say if it can't. */
+export async function keepBytes(files: FileStore, id: string, a: NewAttachment): Promise<string | undefined> {
+  if (a.kind === 'link') return undefined;
   try {
     const file = typeof a.bytes === 'string' ? await files.get(a.bytes) : new Blob([a.bytes], { type: a.type });
     if (!file) throw new Error('Its bytes are gone');
     await files.put(id, file);
-    return true;
+    return undefined;
   } catch (error) {
     console.error('Keeping a file failed', error);
-    return false;
+    return (error as { name?: unknown } | null)?.name === 'QuotaExceededError' ? `Couldn't save ${a.name}: this device is out of space.` : `Couldn't save ${a.name}.`;
   }
 }
 
 type Stored = Extract<NewAttachment, { sha256: string }>;
+
+/** One that couldn't be saved, and what to say of it. */
+interface Unsaved {
+  file: Stored;
+  why: string;
+}
+/**
+ * Those that couldn't be saved, by the task or note they're for. Held while the app is open, for Try again, whenever its
+ * popup closes: one just taken may be nowhere else.
+ */
+const unsavedFor = new Map<string, readonly Unsaved[]>();
+const unsavedListeners = new Set<() => void>();
+const NONE: readonly Unsaved[] = [];
+const askToStay = (event: BeforeUnloadEvent) => event.preventDefault();
+function setUnsaved(subject: string, change: (all: readonly Unsaved[]) => readonly Unsaved[]) {
+  const next = change(unsavedFor.get(subject) ?? NONE);
+  if (next.length) unsavedFor.set(subject, next);
+  else unsavedFor.delete(subject);
+  // The browser asks before the page closes, and the Mac app before it quits, as with any change not saved (useLeave).
+  if (unsavedFor.size) window.addEventListener('beforeunload', askToStay);
+  else window.removeEventListener('beforeunload', askToStay);
+  unsavedListeners.forEach((listener) => listener());
+}
+const onUnsaved = (listener: () => void) => {
+  unsavedListeners.add(listener);
+  return () => void unsavedListeners.delete(listener);
+};
 
 async function stored(kind: Stored['kind'], name: string, source: Blob, type: string): Promise<Stored | string> {
   if (source.size > MAX_FILE) return tooLarge(source.size, MAX_FILE);
@@ -122,8 +149,10 @@ async function readFile(file: File): Promise<Stored | string> {
  * the storage used under them. It checks a photo or file against the file cap and the quota before it's added, and says
  * why when it isn't.
  */
-function AddAttachment(props: { count: number; on: 'task' | 'note'; onAdd(a: NewAttachment): Promise<unknown>; start?: 'link' | 'photo' | 'file' | undefined }) {
+/** `subject` is the id of the task or note they go on at once. Capture's, which has none yet, go on as it saves. */
+function AddAttachment(props: { count: number; on: 'task' | 'note'; subject?: string; onAdd(a: NewAttachment): Promise<unknown>; start?: 'link' | 'photo' | 'file' | undefined }) {
   const { layout } = useApp();
+  const { subject = '' } = props;
   const { offered, usage } = useStorage();
   const [linking, setLinking] = useState(props.start === 'link');
   const [problem, setProblem] = useState('');
@@ -167,10 +196,9 @@ function AddAttachment(props: { count: number; on: 'task' | 'note'; onAdd(a: New
     drawNow();
   };
 
-  // Photos and files that couldn't be saved, each held for Try again: one just taken may be nowhere else.
-  const [unsaved, setUnsaved] = useState<Stored[]>([]);
+  const unsaved = useSyncExternalStore(onUnsaved, () => unsavedFor.get(subject) ?? NONE);
   const addStored = async (a: Stored) => {
-    if (!(await onAdd(a))) setUnsaved((all) => [...all.filter((u) => u.sha256 !== a.sha256), a]);
+    await onAdd(a);
     drawNow();
   };
   const choose = (read: typeof readFile) => async (event: ChangeEvent<HTMLInputElement>) => {
@@ -213,22 +241,25 @@ function AddAttachment(props: { count: number; on: 'task' | 'note'; onAdd(a: New
           {problem}
         </p>
       )}
-      {unsaved.map((a) => (
-        <p key={a.sha256} className="small attachalert" role="alert">
-          Couldn't save {a.name}.{' '}
-          <button
-            className="link small"
-            type="button"
-            aria-label={`Try again to save ${a.name}`}
-            onClick={() => {
-              // Focus goes on to Add link, before the line goes.
-              linkButton.current?.focus();
-              setUnsaved((all) => all.filter((u) => u !== a));
-              void addStored(a);
-            }}
-          >
-            Try again
-          </button>
+      {unsaved.map(({ file, why }) => (
+        <p key={file.sha256} className="small attachalert" role="alert">
+          {why}{' '}
+          {/* At the limit it waits for room, which the line under it says. */}
+          {!atLimit && (
+            <button
+              className="link small"
+              type="button"
+              aria-label={`Try again to save ${file.name}`}
+              onClick={() => {
+                // Focus goes on to Add link, before the line goes.
+                linkButton.current?.focus();
+                setUnsaved(subject, (all) => all.filter((u) => u.file !== file));
+                void addStored(file);
+              }}
+            >
+              Try again
+            </button>
+          )}
         </p>
       ))}
       {atLimit ? (
@@ -327,14 +358,21 @@ export function Attachments(props: {
     await answer.run(await answerOffer(offer?.answered, link));
   };
 
+  const subject = memoId ?? taskId ?? '';
   const add = async (a: NewAttachment) => {
     const id = newId(clock);
-    if (!(await withFiles([id], async () => (await keepBytes(platform.files, id, a)) && (await create.run(id, recordOf(a)))))) return false;
+    let why: string | undefined;
+    const made = await withFiles([id], async () => ((why = await keepBytes(platform.files, id, a)) ? undefined : create.run(id, recordOf(a))));
+    if (!made) {
+      // Here rather than in the popup, which may have closed by now.
+      if (a.kind !== 'link') setUnsaved(subject, (all) => [...all.filter((u) => u.file.sha256 !== a.sha256), { file: a, why: why ?? `Couldn't save ${a.name}.` }]);
+      return false;
+    }
     onWrite?.({ type: 'attachment', id, fields: { deleted_at: nowInstant(clock) } });
     return true;
   };
 
-  if (props.inline && rows.length === 0) return <AddAttachment count={0} on={memoId ? 'note' : 'task'} onAdd={add} start={props.start} />;
+  if (props.inline && rows.length === 0) return <AddAttachment count={0} on={memoId ? 'note' : 'task'} subject={subject} onAdd={add} start={props.start} />;
   return (
     <section ref={section} className="attachments stack8" aria-labelledby={props.labelledBy ?? label}>
       {!props.labelledBy && (
@@ -362,7 +400,7 @@ export function Attachments(props: {
           ))}
         </ul>
       )}
-      <AddAttachment count={rows.length} on={memoId ? 'note' : 'task'} onAdd={add} start={props.start} />
+      <AddAttachment count={rows.length} on={memoId ? 'note' : 'task'} subject={subject} onAdd={add} start={props.start} />
     </section>
   );
 }

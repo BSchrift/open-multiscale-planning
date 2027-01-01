@@ -33,7 +33,7 @@
 // What's typed stays on the device until it's saved or Cancel clears it: a tap outside, a drag down, the × and Esc close
 // Capture and keep the name, the details, the links taken and what Make it a… chose, and the next Capture opens with them.
 
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { ChangeEvent, FocusEvent, FormEvent, KeyboardEvent, PointerEvent as ReactPointerEvent, ReactNode, RefObject } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import { protocol } from '@multiscale/config';
@@ -304,7 +304,13 @@ export function Capture(props: {
   /** Opens with Make it a…'s list open. */
   list?: boolean | undefined;
 }) {
-  const { layout, close, slot } = props;
+  const { layout, slot } = props;
+  // While the files it saves are being kept, nothing closes it: one that can't be kept stays here to try again.
+  const filing = useRef(false);
+  const closeNow = props.close;
+  const close = useCallback(() => {
+    if (!filing.current) closeNow();
+  }, [closeNow]);
   const nav = useOptionalNav();
   const today = useToday();
   const toast = useToast();
@@ -424,6 +430,7 @@ export function Capture(props: {
     else if (kept !== aside) setKept(aside);
   }, [whole, notes, where, milestone, links, step, fields]);
   const cancel = () => {
+    if (filing.current) return;
     setKept(aside);
     close();
   };
@@ -851,10 +858,16 @@ export function Capture(props: {
     const task = { ...fieldsFor(title, where, into, est, notes, today, at, day, dueDate), ...tagged.fields };
     const attached = [...drafts, ...taken].map((a) => [newId(clock), a] as const);
     const done = await withFiles(attached.map(([id]) => id), async () => {
-      for (const [id, a] of attached) {
-        if (await keepBytes(platform.files, id, a)) continue;
-        toast.show(`Couldn't save ${a.name}. Try again.`);
-        return undefined;
+      filing.current = true;
+      try {
+        for (const [id, a] of attached) {
+          const why = await keepBytes(platform.files, id, a);
+          if (!why) continue;
+          toast.show(`${why} Try again.`);
+          return undefined;
+        }
+      } finally {
+        filing.current = false;
       }
       return save.run(answered.length ? { ...task, link_offers_answered: answered.slice(-MAX_ANSWERED) } : task, attached, at, chosenWeek);
     });

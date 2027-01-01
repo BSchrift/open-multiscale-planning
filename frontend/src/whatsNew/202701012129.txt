@@ -1,0 +1,1 @@
+If a photo or file can't be saved, its task keeps it until you try again.

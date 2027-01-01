@@ -36,16 +36,19 @@ function back(): string[] | null {
   }
 }
 
-export function SetupAgain(props: { layout: Layout; close(): void }) {
-  const { layout, close } = props;
+/** `shows`: with its tutorial shown again, which it begins itself where the page was started afresh meanwhile (app/FlowWait.tsx). */
+export function SetupAgain(props: { shows: boolean; layout: Layout; close(): void }) {
+  const { shows, layout, close } = props;
   const nav = useNav();
   const [step, setStep] = useState<'hours' | 'mind'>('hours');
   const [, keep] = useStickyState(AGAIN, step);
   useEffect(() => keep(step), [keep, step]);
   useEffect(() => {
-    const pages = back();
+    const pages = back() ?? (shows && !shownAgain() ? [] : null);
     if (pages) showAgain('first-week', pages);
     return () => void back();
+    // As it opens, and not as it's finished.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const heading = useRef<HTMLHeadingElement>(null);
   const root = useRef<HTMLDivElement>(null);

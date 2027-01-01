@@ -308,3 +308,27 @@ test("lights Settings while setup's pages are shown again", async ({ page }, inf
   // It was set up already, and when stays as it was.
   expect(await readRecord(page, 'settings', 'settings')).toMatchObject({ setup_done_at: '2026-01-01T00:00:00.000Z' });
 });
+
+test("a page whose code never comes says it's loading, and then has a way out and another go", async ({ page }, info) => {
+  test.skip(onMac, 'The Mac app has its code with it');
+  const phone = info.project.name === 'phone';
+  test.setTimeout(60_000);
+  let answers = false;
+  // Held rather than refused: a refusal is said by the screen itself (screenLoad.tsx).
+  await page.route(/\/src\/ui\/screens\/setup\/Again\.tsx(\?.*)?$/, (route) => (answers ? route.continue() : undefined));
+  await used(page, phone);
+  await show(page, 'first-week');
+  const flow = page.getByRole('region', { name: 'Setup' });
+  await expect(flow.getByText('Loading…')).toBeVisible();
+  await flow.getByRole('button', { name: 'Go back' }).click();
+  await expect(rows(page)).toBeVisible();
+  await gone(page);
+
+  await show(page, 'first-week');
+  await expect(flow.getByRole('button', { name: 'Try again' })).toBeVisible();
+  if (process.env.SHOTS_DIR) await page.screenshot({ path: `${process.env.SHOTS_DIR}/flow-waits-${info.project.name}.png` });
+  answers = true;
+  await flow.getByRole('button', { name: 'Try again' }).click();
+  await at(page, 'hours-free');
+  await expect(flow.getByText('Loading…')).toHaveCount(0);
+});

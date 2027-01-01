@@ -22,6 +22,7 @@ import { useShareImport } from './shareImport';
 import { useUndoKeys } from './undoKeys';
 import { SwitchAccount } from './SwitchAccount';
 import type { AreaId, Presentation, RouteParams, TabId } from './registry';
+import { FlowWait } from './FlowWait';
 import { lazyScreen, preloadScreens, ScreenBoundary } from './screenLoad';
 import { useApp, useMedia, useQuery } from './store';
 import { useTextScale } from './textSize';
@@ -64,7 +65,7 @@ export function AreaScreen(props: { area: AreaId; params: RouteParams; presentat
   const { layout } = useApp();
   const { Screen } = AREAS[props.area];
   return (
-    <ScreenBoundary>
+    <ScreenBoundary back={props.presentation === 'flow' ? props.close : undefined}>
       <Suspense fallback={null}>
         <Screen params={props.params} layout={layout} presentation={props.presentation} close={props.close} />
       </Suspense>
@@ -300,6 +301,7 @@ function Panes() {
           <FlowFrame.Provider value={flowFrame}>
             <AreaScreen area={nav.flow.area} params={nav.flow.params} presentation="flow" close={nav.closeFlow} />
           </FlowFrame.Provider>
+          <FlowWait flow={nav.flow} frame={flowFrame} close={nav.closeFlow} />
         </div>
       )}
     </>

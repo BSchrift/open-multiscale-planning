@@ -150,12 +150,18 @@ function away() {
     return false;
   }
 }
+/** A flow that drew nothing and was asked to try again (FlowWait.tsx), which starts the page afresh. Only the once. */
+function again(): Overlay | undefined {
+  const { flow, ...kept } = (history.state ?? {}) as { flow?: Overlay };
+  if (flow) history.replaceState(kept, '');
+  return flow;
+}
 
 /**
  * Where the app opens as setup makes way for it (screens/setup): planning the week, with what was typed, or Plan. Back from
- * connecting a calendar, where that was. Otherwise Today.
+ * connecting a calendar, where that was, or trying a flow again, on that. Otherwise Today.
  */
-export const start: { route?: Route | undefined; flow?: Overlay | undefined } = away() ? { route: { area: 'settings', params: {} }, flow: { area: 'setup', params: { again: 'yes' } } } : {};
+export const start: { route?: Route | undefined; flow?: Overlay | undefined } = away() ? { route: { area: 'settings', params: {} }, flow: { area: 'setup', params: { again: 'yes' } } } : { flow: again() };
 
 export function NavProvider(props: { layout: Layout; initial?: Route; children: ReactNode }) {
   const { layout, initial, children } = props;

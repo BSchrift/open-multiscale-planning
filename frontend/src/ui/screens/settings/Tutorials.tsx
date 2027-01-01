@@ -7,7 +7,7 @@ import { useNav } from '../../app/nav';
 import { useToast } from '../../components/Toast';
 import { Button } from '../../components/ds/Button';
 import { TourHost } from '../../tour/load';
-import { showAgain, startOver } from '../../tour/progress';
+import { showAgain, shownAgain, startOver } from '../../tour/progress';
 import { TOURS } from '../../tour/tours';
 import type { TourId } from '../../tour/tours';
 import { voice } from '../../tour/words';
@@ -20,7 +20,7 @@ export function Tutorials() {
   const toast = useToast();
   const id = useId();
   const open: Record<TourId, () => void> = {
-    'first-week': () => nav.openFlow('setup', { again: 'yes' }),
+    'first-week': () => nav.openFlow('setup', { again: shownAgain() ? 'show' : 'yes' }),
     around: () => nav.go('today'),
     'first-stretch': () => nav.openFlow('plan', { tour: 'yes' }),
   };

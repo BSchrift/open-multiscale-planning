@@ -1327,3 +1327,9 @@ input[type='range']:not(.hourtrack input)::-moz-range-track {
 [data-text='large'] .seg > button {
   flex: 1 1 auto;
 }
+
+/* What a flow shows until its screen has drawn (app/FlowWait.tsx), and where it couldn't. */
+.flowpane > :is(.flowwait, [role='alert']) {
+  margin: auto;
+  padding: var(--space-4);
+}

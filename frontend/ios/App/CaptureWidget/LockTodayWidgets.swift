@@ -58,7 +58,7 @@ private struct LockEntry: View {
 struct TodayWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "today", provider: DayProvider(minutes: false)) { entry in
-            TodayEntry(state: entry.state)
+            TodayEntry(state: entry.state, colors: entry.colors)
         }
         .configurationDisplayName("Today")
         .description("The rest of your day, with each block one tap from Today.")
@@ -68,10 +68,11 @@ struct TodayWidget: Widget {
 
 private struct TodayEntry: View {
     let state: WidgetState
+    let colors: Snapshot.Colors
     @Environment(\.widgetFamily) private var family
 
     var body: some View {
-        Looked { TodayView(state: state, size: family == .systemLarge ? .large : .medium) }
+        Looked(colors: colors) { TodayView(state: state, size: family == .systemLarge ? .large : .medium) }
             .widgetURL(TodayView.link)
     }
 }

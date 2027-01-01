@@ -84,4 +84,20 @@ describe('appearance', () => {
     new Function(script)();
     expect(root).not.toHaveAttribute('data-theme');
   });
+
+  it("colours a phone browser's own bars as the page, by the choice where there is one", () => {
+    const html = readFileSync(join(frontend, 'index.html'), 'utf8');
+    document.head.innerHTML = [...html.matchAll(/<meta name="theme-color"[^>]*>/g)].map((m) => m[0]).join('');
+    const media = () => [...document.querySelectorAll('meta')].map((meta) => meta.getAttribute('media'));
+    const system = ['(prefers-color-scheme: light)', '(prefers-color-scheme: dark)'];
+    expect(media()).toEqual(system);
+    act(() => setAppearance('dark'));
+    expect(media()).toEqual(['not all', 'all']);
+    act(() => setAppearance('system'));
+    expect(media()).toEqual(system);
+    localStorage.setItem('multiscale.appearance', 'light');
+    new Function(readFileSync(join(frontend, 'public/appearance.js'), 'utf8'))();
+    expect(media()).toEqual(['all', 'not all']);
+    document.head.innerHTML = '';
+  });
 });

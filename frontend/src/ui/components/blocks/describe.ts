@@ -7,7 +7,7 @@ import { dayLine, isRepeating, scheduleLabel } from '../../../core/schedule';
 import type { BlockResult, Instant, LocalDate, Objective, Practice, Project, Task } from '../../../core/types';
 import { practiceRule } from '../editors/PracticeSchedule';
 
-/** Blue for projects, purple for one offs, teal for practices, grey for planning, and no kind yet for the Inbox. */
+/** A hue each for projects, one offs and practices, grey for planning, and no kind yet for the Inbox. */
 export type BlockKind = 'project' | 'one_off' | 'practice' | 'planning' | 'inbox';
 
 /** The kind in words, for labels, so it never rests on colour alone. */

@@ -1,16 +1,26 @@
 import Capacitor
 import UIKit
 
-/// The colours the wheel's popover draws with, light and dark, with the same names and values as tokens.css. A test in
-/// the app (frontend/src/ui/styles/widgetTokens.test.ts) reads this file and tokens.css and fails on any difference.
-/// From iOS 27 the popover's background is the system's own, so "raised" is used only before it.
+/// The colours the wheel's popover draws with, light and dark, with the same names and values as tokens.css: Brown's, then
+/// what Blue changes of them. Orange changes none. A test in the app (frontend/src/ui/styles/widgetTokens.test.ts) reads
+/// this file and tokens.css and fails on any difference. From iOS 27 the popover's background is the system's own, so
+/// "raised" is used only before it.
 enum PickerToken {
-    static let light: [String: UInt32] = ["raised": 0xFFFFFFFF, "ground": 0xEFEFEAFF, "ink": 0x1E2126FF, "accent": 0x1F5F8BFF]
-    static let dark: [String: UInt32] = ["raised": 0x2A2C30FF, "ground": 0x0D0E10FF, "ink": 0xE4E5E1FF, "accent": 0x72B3E3FF]
+    static let light: [String: UInt32] = ["raised": 0xFFFDF9FF, "ground": 0xEFECE8FF, "ink": 0x262220FF, "accent": 0xB05F25FF]
+    static let dark: [String: UInt32] = ["raised": 0x35322DFF, "ground": 0x16130FFF, "ink": 0xF1E9DCFF, "accent": 0xC26F37FF]
+    static let blueLight: [String: UInt32] = ["accent": 0x2A597FFF]
+    static let blueDark: [String: UInt32] = ["accent": 0x679BC6FF]
+
+    /// Settings › Appearance › Colors, which the page says at launch and on each change (AppearancePlugin). Read and
+    /// changed on the main thread only.
+    static var colors = "brown"
 
     static func color(_ role: String) -> UIColor {
-        UIColor { traits in
-            let rgba = (traits.userInterfaceStyle == .dark ? dark : light)[role] ?? 0
+        let blue = colors == "blue"
+        return UIColor { traits in
+            let isDark = traits.userInterfaceStyle == .dark
+            let own = blue ? (isDark ? blueDark : blueLight)[role] : nil
+            let rgba = own ?? (isDark ? dark : light)[role] ?? 0
             return UIColor(red: CGFloat(rgba >> 24 & 0xFF) / 255, green: CGFloat(rgba >> 16 & 0xFF) / 255,
                            blue: CGFloat(rgba >> 8 & 0xFF) / 255, alpha: CGFloat(rgba & 0xFF) / 255)
         }

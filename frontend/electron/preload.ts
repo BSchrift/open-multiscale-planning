@@ -63,7 +63,7 @@ const bridge: ElectronBridge = {
   },
   captureDone: (id, error) => ipcRenderer.send('capture:done', id, error),
   ready: () => ipcRenderer.send('app:ready'),
-  setAppearance: (appearance) => ipcRenderer.invoke('appearance:set', appearance),
+  setAppearance: (appearance, colors) => ipcRenderer.invoke('appearance:set', appearance, colors),
   showMenu: (items) => ipcRenderer.invoke('menu:show', items),
   onUndo: (listener) => {
     undo = listener;

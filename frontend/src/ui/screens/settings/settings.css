@@ -124,6 +124,41 @@
 .settingtrail > .seg > button {
   white-space: nowrap;
 }
+/* A set of colours, by a swatch in its own: the accent's mark, projects, practices and one offs. */
+.colorsname {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.colorsswatch {
+  display: inline-flex;
+  flex: none;
+  overflow: hidden;
+  border-radius: var(--radius-block);
+  /* Forced colours, as Windows' high contrast has, would blank it. */
+  forced-color-adjust: none;
+}
+.colorsswatch > i {
+  width: 0.5em;
+  height: 1em;
+  background: var(--accent-mark);
+}
+/* Narrower at the largest text, so the longest name stays on its line on the narrowest phone. */
+[data-text='large']:where([data-layout='phone']) .colorsname {
+  gap: var(--space-1);
+}
+[data-text='large']:where([data-layout='phone']) .colorsswatch > i {
+  width: 0.35em;
+}
+.colorsswatch > i:nth-child(2) {
+  background: var(--project);
+}
+.colorsswatch > i:nth-child(3) {
+  background: var(--practice);
+}
+.colorsswatch > i:nth-child(4) {
+  background: var(--oneoff);
+}
 [data-layout='phone'] .settingtrail:has(> .seg) {
   flex: 1 0 100%;
 }
@@ -178,7 +213,7 @@
   background: var(--line);
 }
 .timewindow {
-  background: var(--accent);
+  background: var(--accent-mark);
 }
 .hourtrack input[type='range'] {
   position: absolute;
@@ -205,7 +240,7 @@
   height: var(--thumb);
   border: none;
   border-radius: var(--radius-circle);
-  background: radial-gradient(circle, var(--card) 0 9px, var(--accent) 9.5px 12px, transparent 12.5px);
+  background: radial-gradient(circle, var(--card) 0 9px, var(--accent-mark) 9.5px 12px, transparent 12.5px);
   pointer-events: auto;
   cursor: grab;
 }
@@ -214,7 +249,7 @@
   height: var(--thumb);
   border: none;
   border-radius: var(--radius-circle);
-  background: radial-gradient(circle, var(--card) 0 9px, var(--accent) 9.5px 12px, transparent 12.5px);
+  background: radial-gradient(circle, var(--card) 0 9px, var(--accent-mark) 9.5px 12px, transparent 12.5px);
   pointer-events: auto;
   cursor: grab;
 }
@@ -222,10 +257,10 @@
   outline: none;
 }
 .hourtrack input[type='range']:focus-visible::-webkit-slider-thumb {
-  background: radial-gradient(circle, var(--card) 0 9px, var(--accent) 9.5px 16px, transparent 16.5px);
+  background: radial-gradient(circle, var(--card) 0 9px, var(--accent-mark) 9.5px 16px, transparent 16.5px);
 }
 .hourtrack input[type='range']:focus-visible::-moz-range-thumb {
-  background: radial-gradient(circle, var(--card) 0 9px, var(--accent) 9.5px 16px, transparent 16.5px);
+  background: radial-gradient(circle, var(--card) 0 9px, var(--accent-mark) 9.5px 16px, transparent 16.5px);
 }
 .hourticks {
   position: relative;
@@ -302,7 +337,7 @@
 .settings .updbar > i {
   display: block;
   height: 100%;
-  background: var(--accent);
+  background: var(--accent-mark);
 }
 
 /* Open source licenses: a row per package, its license's text opening under it. */

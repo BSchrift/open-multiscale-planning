@@ -18,6 +18,11 @@ ipcRenderer.on('capture:pressed', (_event, at: number) => {
 });
 window.addEventListener('focus', measureOnceShown);
 
+// Settings › Appearance › Colors, for capture.css.
+ipcRenderer.on('capture:colors', (_event, colors: string) => {
+  document.documentElement.dataset.colors = colors;
+});
+
 contextBridge.exposeInMainWorld('multiscaleCapture', {
   save: (text: string): Promise<void> => ipcRenderer.invoke('capture:save', text),
   open: (text: string): Promise<void> => ipcRenderer.invoke('capture:open', text),

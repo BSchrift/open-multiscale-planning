@@ -1,9 +1,12 @@
+/* A page of its own, with nothing of the app's in it: a copy of Brown's --raised, --ink, --ink-3 and --danger in
+   tokens.css, which tokens.test.ts keeps the same. Orange draws the same four, and Blue all but the last. main.ts says
+   which is picked. */
 html,
 body {
   height: 100%;
   margin: 0;
-  background: #fff;
-  color: #1e2126;
+  background: #fffdf9;
+  color: #262220;
   font: 18px system-ui, -apple-system, sans-serif;
 }
 
@@ -29,14 +32,18 @@ input {
 }
 
 input::placeholder {
-  color: #6b7079;
+  color: #665c50;
 }
 
 [data-problem] {
   margin: 0;
-  color: #8f1e18;
+  color: #ac0c2d;
   font-size: 14px;
   white-space: nowrap;
+}
+
+[data-colors='blue'] [data-problem] {
+  color: #b51e23;
 }
 
 [data-problem][hidden] {
@@ -46,15 +53,19 @@ input::placeholder {
 @media (prefers-color-scheme: dark) {
   html,
   body {
-    background: #1e2126;
-    color: #f1f1ed;
+    background: #35322d;
+    color: #f1e9dc;
   }
 
   input::placeholder {
-    color: #a4a8ae;
+    color: #b7ac9f;
   }
 
   [data-problem] {
-    color: #f3a59f;
+    color: #f8959d;
+  }
+
+  [data-colors='blue'] [data-problem] {
+    color: #f99690;
   }
 }

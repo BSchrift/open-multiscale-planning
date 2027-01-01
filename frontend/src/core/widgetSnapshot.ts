@@ -122,6 +122,8 @@ export interface WidgetSnapshot {
   fromWidget: WidgetRecent[];
   /** Added after the first widgets, which ignore it, so the version stays 1. None once signed out. */
   week?: WidgetWeek;
+  /** Settings › Appearance › Colors, left out for Brown. Added later too: an older widget draws in its own. */
+  colors?: 'orange' | 'blue';
 }
 
 /** Everything the snapshot is built from, read by loadWidgetData. */
@@ -274,12 +276,16 @@ export function blockRev(b: BlockRow): string {
 const shownTitle = (title: string | null, space: WidgetSpace | null | undefined) => (space?.encrypted ? null : cut(title));
 const shownSpace = (space: WidgetSpace | null | undefined): WidgetSpace | null => (space ? { name: cut(space.name)!, encrypted: space.encrypted } : null);
 
-export function buildWidgetSnapshot(data: WidgetData, options: { clock: Clock; fromWidget?: readonly WidgetRecent[] }): WidgetSnapshot {
+export function buildWidgetSnapshot(
+  data: WidgetData,
+  options: { clock: Clock; fromWidget?: readonly WidgetRecent[]; colors?: 'brown' | 'orange' | 'blue' },
+): WidgetSnapshot {
   const { clock } = options;
+  const colors = options.colors && options.colors !== 'brown' ? { colors: options.colors } : {};
   const writtenAt = toInstant(clock.now());
   if (!data.signedIn) {
     // Signed out, nothing of the account stays in the App Group: the widgets say to sign in.
-    return { v: WIDGET_SNAPSHOT_VERSION, writtenAt, syncedAt: null, zone: clock.zone(), signedIn: false, days: [], blocks: [], events: [], inbox: null, fromWidget: [] };
+    return { v: WIDGET_SNAPSHOT_VERSION, writtenAt, syncedAt: null, zone: clock.zone(), signedIn: false, days: [], blocks: [], events: [], inbox: null, fromWidget: [], ...colors };
   }
   const blocks = [...data.blocks]
     .sort((a, b) => instantMs(a.start) - instantMs(b.start))
@@ -321,6 +327,7 @@ export function buildWidgetSnapshot(data: WidgetData, options: { clock: Clock; f
     },
     // Only while Undo is still offered, and only for a block still started as the widget started it.
     fromWidget: (options.fromWidget ?? []).filter((r) => started.get(r.blockId) === r.at && instantMs(r.at) + WIDGET_UNDO_MS > clock.now()),
+    ...colors,
   };
   // Titles at their longest, in a script that takes four bytes a character, could pass the cap: the latest go first.
   while (widgetSnapshotBytes(snapshot) > WIDGET_SNAPSHOT_MAX_BYTES && (snapshot.events.length || snapshot.blocks.length)) {

@@ -620,7 +620,7 @@ test("the page reads each process's CPU and idle wakeups and the power source, f
 });
 
 
-test('Appearance in Settings sets the native theme and the window background, and the next launch keeps it', async () => {
+test('Appearance in Settings sets the native theme, the window background and quick capture, and the next launch keeps it', async () => {
   let { app: running, page } = await launch();
   const native = (electronApp: ElectronApplication) =>
     electronApp.evaluate(({ BrowserWindow, nativeTheme }) => ({
@@ -635,16 +635,27 @@ test('Appearance in Settings sets the native theme and the window background, an
   expect((await native(running)).source).toBe('system');
 
   await appearance.getByRole('button', { name: 'Dark' }).click();
-  await expect.poll(() => native(running)).toEqual({ source: 'dark', background: '#0d0e10' });
+  await expect.poll(() => native(running)).toEqual({ source: 'dark', background: '#16130f' });
   await appearance.getByRole('button', { name: 'Light' }).click();
-  await expect.poll(() => native(running)).toEqual({ source: 'light', background: '#efefea' });
+  await expect.poll(() => native(running)).toEqual({ source: 'light', background: '#efece8' });
   await appearance.getByRole('button', { name: 'Dark' }).click();
-  await expect.poll(() => native(running)).toEqual({ source: 'dark', background: '#0d0e10' });
+  await expect.poll(() => native(running)).toEqual({ source: 'dark', background: '#16130f' });
+  // Read while it's hidden, as it is until its shortcut: what it says when a save fails is all that Blue changes there.
+  // Playwright has each page in light unless told to leave it to the app.
+  const failing = async (electronApp: ElectronApplication) => {
+    const capture = electronApp.windows().find((w) => w.url().endsWith('capture.html'));
+    await capture?.emulateMedia({ colorScheme: null });
+    return capture?.locator('[data-problem]').evaluate((e) => getComputedStyle(e).color);
+  };
+  await expect.poll(() => failing(running)).toBe('rgb(248, 149, 157)');
+  await page.getByRole('group', { name: 'Colors' }).getByRole('button', { name: 'Blue' }).click();
+  await expect.poll(() => failing(running)).toBe('rgb(249, 150, 144)');
   await running.close();
 
   ({ app: running, page } = await launch());
-  await expect.poll(() => native(running)).toEqual({ source: 'dark', background: '#0d0e10' });
-  expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe('dark');
+  await expect.poll(() => native(running)).toEqual({ source: 'dark', background: '#16130f' });
+  expect(await page.evaluate(() => ({ ...document.documentElement.dataset }))).toMatchObject({ theme: 'dark', colors: 'blue' });
+  await expect.poll(() => failing(running)).toBe('rgb(249, 150, 144)');
 });
 
 test("Export diagnostic log in Settings saves the file where it's put, as a download Electron asks about", async () => {

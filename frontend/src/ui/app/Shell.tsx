@@ -467,7 +467,8 @@ function DesktopNav() {
         Multiscale
       </button>
       <div className="stack8">
-        <Button className="capture" icon="plus" type="button" aria-keyshortcuts="Shift+Meta+Space" onClick={(e) => openCapture(nav, e)}>
+        {/* Filled, but in planning, where the step has the one filled button. */}
+        <Button className="capture" variant={nav.flow ? 'secondary' : 'primary'} icon="plus" type="button" aria-keyshortcuts="Shift+Meta+Space" onClick={(e) => openCapture(nav, e)}>
           <span>Capture</span>
           <span className="key">{shortcutLabel(shortcut?.accelerator ?? DEFAULT_SHORTCUT)}</span>
         </Button>

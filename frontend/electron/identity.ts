@@ -36,7 +36,7 @@ export function builderConfig(env: AppEnv, identity: AppIdentity, downloadsUrl?:
     protocols: [{ name: identity.name, schemes: [identity.scheme] }],
     // No target: electron-build.mjs picks the disk image, or only the app folder with --dir.
     mac: {
-      icon: 'electron/assets/icon.png',
+      icon: 'electron/assets/icon.icns',
       category: 'public.app-category.productivity',
       // shortcut: ad-hoc signed, which Apple Silicon requires to launch at all; use a Developer ID once there is one.
       identity: '-',

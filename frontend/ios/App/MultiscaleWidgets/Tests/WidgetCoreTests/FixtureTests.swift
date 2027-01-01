@@ -20,6 +20,23 @@ final class FixtureTests: XCTestCase {
         XCTAssertEqual(now.days.map(\.weekPlanned), [true, true])
     }
 
+    /// The colours picked in Settings: none said is Brown, as from an app before them, and so is a set from a later app.
+    /// A widget redraws once they change.
+    func testTheColorsTheAppWritesDecode() throws {
+        XCTAssertEqual(Fixtures.loaded("blue").colors, .blue)
+        XCTAssertEqual(Fixtures.loaded("now").colors, .brown)
+        XCTAssertEqual(LoadedSnapshot.missing.colors, .brown)
+        let later = String(decoding: Fixtures.data("snapshots/blue.json"), as: UTF8.self).replacingOccurrences(of: "\"blue\"", with: "\"teal\"")
+        XCTAssertEqual(LoadedSnapshot.decode(Data(later.utf8)).colors, .brown)
+        XCTAssertNotNil(LoadedSnapshot.decode(Data(later.utf8)).snapshot)
+
+        let files = WidgetFiles(root: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString))
+        defer { try? FileManager.default.removeItem(at: files.root) }
+        XCTAssertEqual(try files.writeSnapshot(Fixtures.data("snapshots/now.json")), .drawn)
+        XCTAssertEqual(try files.writeSnapshot(Fixtures.data("snapshots/now.json")), .nothing)
+        XCTAssertEqual(try files.writeSnapshot(Fixtures.data("snapshots/blue.json")), .drawn)
+    }
+
     /// A title the app wrote from text with half of a pair in it decodes, with the replacement character in its place.
     func testATitleWithHalfAPairDecodes() {
         XCTAssertEqual(Fixtures.snapshot("titles").block("dentist")?.title, "Call the dentist \u{FFFD}")

@@ -9,7 +9,7 @@ import type { BaseWindow, IpcMainEvent, IpcMainInvokeEvent, MenuItemConstructorO
 import Database from 'better-sqlite3';
 import type { Reminder } from '../src/core/types';
 import type { DownloadedRelease, SignedRelease } from '../src/core/updates';
-import type { NativeMenuItem, ReminderResponse, UndoItem } from '../src/platform/types';
+import type { Colors, NativeMenuItem, ReminderResponse, UndoItem } from '../src/platform/types';
 import { afterMove, appUpdates, MOVED_FILE, readOnlyPlace, setsLoginItem } from './appUpdates';
 import type { Updater } from './appUpdates';
 import { processEnergy } from './energy';
@@ -160,11 +160,11 @@ function lockDown(window: BrowserWindow) {
 }
 
 /**
- * --ground in each theme, so a resize or a reload never shows white around a dark page. A copy, since this process can't
- * read the stylesheet: tokens.test.ts keeps it the same as tokens.css. Settings › Appearance reaches it through
- * nativeTheme.themeSource, which shouldUseDarkColors follows.
+ * --ground in each theme, the same in every set of colours, so a resize or a reload never shows white around a dark
+ * page. A copy, since this process can't read the stylesheet: tokens.test.ts keeps it the same as tokens.css. Settings
+ * › Appearance reaches it through nativeTheme.themeSource, which shouldUseDarkColors follows.
  */
-const pageBackground = () => (nativeTheme.shouldUseDarkColors ? '#0d0e10' : '#efefea');
+const pageBackground = () => (nativeTheme.shouldUseDarkColors ? '#16130f' : '#efece8');
 
 function createMainWindow(rollbackOpenTransaction: () => void, startHidden: boolean) {
   mainWindow = new BrowserWindow({
@@ -240,6 +240,10 @@ function createMainWindow(rollbackOpenTransaction: () => void, startHidden: bool
   loadPage();
 }
 
+/** Settings › Appearance › Colors, as the page last said it. */
+let colors: Colors = 'brown';
+const colorCapture = () => captureWindow?.webContents.send('capture:colors', colors);
+
 /**
  * Made hidden once the page is up, so the shortcut only has to show it: making it on the first press took about 80ms
  * before anything appeared.
@@ -284,6 +288,7 @@ function createCaptureWindow() {
   captureWindow.on('closed', () => {
     captureWindow = undefined;
   });
+  captureWindow.webContents.on('did-finish-load', colorCapture);
   void captureWindow.loadURL(`${APP_SCHEME}://capture/capture.html`);
 }
 
@@ -556,11 +561,14 @@ function start() {
   handleFrom(main, 'notifications:clear', () => timers.removeAll());
   handleFrom(main, 'notifications:scheduled', () => timers.scheduled());
 
-  // The page's Settings > Appearance. The theme source also sets the menus, the capture window and the page's
+  // The page's Settings > Appearance, and its Colors, which a page from before them leaves out. The theme source also sets the menus, the capture window and the page's
   // prefers-color-scheme; 'updated' fires on that and on the system changing.
-  handleFrom(main, 'appearance:set', (appearance: unknown) => {
+  handleFrom(main, 'appearance:set', (appearance: unknown, chosen: unknown = 'brown') => {
     if (appearance !== 'system' && appearance !== 'light' && appearance !== 'dark') throw new Error('Bad appearance');
+    if (chosen !== 'brown' && chosen !== 'orange' && chosen !== 'blue') throw new Error('Bad colors');
     nativeTheme.themeSource = appearance;
+    colors = chosen;
+    colorCapture();
   });
   nativeTheme.on('updated', () => mainWindow.setBackgroundColor(pageBackground()));
 

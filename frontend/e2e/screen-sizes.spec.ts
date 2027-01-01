@@ -1016,7 +1016,8 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
 }
 
 // Settings' rows: every switch, button and choice ends where its card's rows do, inside the row, each choice whole, and an
-// unavailable time's seven days fit, on the phone at the largest text too.
+// unavailable time's seven days fit, on the phone at the largest text too, and at a computer's Large and Larger. Each of
+// Colors' choices has its swatch whole, beside its name on one line.
 for (const [width, height] of [...PHONES, ...WIDER]) {
   test(`Settings' rows at ${width} by ${height}`, async ({ page }, info) => {
     const phone = info.project.name === 'phone';
@@ -1032,9 +1033,32 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
     await openSettings(page);
     await settled(page);
     const settings = pane(page, 'Settings');
-    for (const text of phone ? [17, 53] : [17]) {
-      if (text > 17) await textSize(page, text);
+    // Narrower than the Mac app's window, a browser's takes the phone's layout for the larger words (text-size.spec.ts).
+    for (const text of phone ? [17, 53] : width < 900 ? [15] : [15, 19, 23]) {
+      if (phone && text > 17) await textSize(page, text);
+      if (text === 19 || text === 23) await settings.getByRole('group', { name: 'Text size' }).getByRole('button', { name: text === 19 ? 'Large' : 'Larger', exact: true }).click();
       await expect(settings.getByRole('switch').first()).toBeVisible();
+      const picks = await settings.getByRole('group', { name: 'Colors' }).evaluate((group, wide) =>
+        [...group.querySelectorAll('button')].map((b) => {
+          const words = document.createRange();
+          words.selectNodeContents([...b.querySelector('.colorsname')!.childNodes].at(-1)!);
+          const [r, swatch, name] = [b.getBoundingClientRect(), b.querySelector('.colorsswatch')!.getBoundingClientRect(), words.getBoundingClientRect()];
+          const em = parseFloat(getComputedStyle(b).fontSize);
+          return {
+            left: r.left, right: r.right, top: r.top, bottom: r.bottom,
+            whole: Math.abs(swatch.width - wide * em) <= 1 && Math.abs(swatch.height - em) <= 1 && swatch.left >= r.left && name.right <= r.right + 1,
+            beside: words.getClientRects().length === 1 && name.left >= swatch.right && Math.abs((name.top + name.bottom - swatch.top - swatch.bottom) / 2) <= 0.15 * em,
+          };
+        }),
+        phone && text === 53 ? 1.4 : 2,
+      );
+      expect(picks.map(({ whole, beside }) => ({ whole, beside })), `Colors at ${text}pt`).toEqual(Array.from({ length: 3 }, () => ({ whole: true, beside: true })));
+      // In rows as wide as each other, none over the next: all three in one, or on the narrowest phones the last under.
+      const rows = [...new Set(picks.map((p) => p.top))].map((top) => picks.filter((p) => p.top === top));
+      const ends = (row: typeof picks) => ({ left: Math.round(row[0]!.left), right: Math.round(row.at(-1)!.right) });
+      expect(rows.map(ends), `Colors' rows at ${text}pt`).toEqual(rows.map(() => ends(rows[0]!)));
+      expect(rows.flatMap((row, k) => [...row.slice(1).map((p, n) => p.left - row[n]!.right), ...(k ? [row[0]!.top - rows[k - 1]![0]!.bottom] : [])]).filter((gap) => gap < 0), `Colors overlap at ${text}pt`).toEqual([]);
+      if (!phone) expect(rows).toHaveLength(1);
       const off = await settings.evaluate((p) =>
         [...p.querySelectorAll<HTMLElement>('.settingtrail, .switchtrack')].flatMap((e) => {
           const [end, row] = [e.getBoundingClientRect(), e.closest('.setting')!.getBoundingClientRect()];

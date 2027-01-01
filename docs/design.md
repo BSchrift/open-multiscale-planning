@@ -10,10 +10,11 @@ Tokens and components change here first, in the same pull request as the code.
 1. **Now, then next, then the rest.** The strongest contrast on a screen goes to what's happening now and the one
    thing to do next. The past recedes, and detail waits behind a tap.
 2. **One loud thing per view.** A surface has at most one filled button. Secondary actions are outlined at 3:1 so they
-   still read as buttons; tertiary actions are text. Two filled buttons never compete in one card or sheet.
-3. **Colour says what kind; shape, icon and word say what state.** Hue is kept for the kind of work: blue projects,
-   teal practices, purple one offs, and orange for the block being placed; and for tags, inside their pills. Done,
-   Partly, Not done, gone by and in progress are carried by fill, outline, strike, icon and a word, so they survive
+   still read as buttons; tertiary actions are text, underlined, or beside an icon in the mark's colour. Two filled buttons never
+   compete in one card or sheet. On a computer the sidebar's Capture is filled as well, but while planning, whose step has
+   the one filled button; and on phone, Continue is outlined while Schedule has a block to place.
+3. **Colour says what kind; shape, icon and word say what state.** Hue is kept for the kind of work: a hue each
+   for projects, practices and one offs, and ink for the block being placed; and for tags, inside their pills. Done, Partly, Not done, gone by and in progress are carried by fill, outline, strike, icon and a word, so they survive
    colour blindness, dark mode and greyscale.
 4. **The same thing looks the same everywhere.** A component has one design, changed per layout only where the
    platform needs it: a bottom sheet on phone and a dialog on desktop, 44pt targets on phone, hover on desktop.
@@ -22,32 +23,58 @@ Tokens and components change here first, in the same pull request as the code.
 
 ## Colour
 
-Twenty-seven roles, with the same names in light and dark. A role is a job, not a shade: pick by what the thing is,
-never by how it looks, and never add a colour for one screen.
+Twenty-nine roles, with the same names in light and dark. A role is a job, not a shade: pick by what the thing is,
+never by how it looks, and never add a colour for one screen. They come in three **sets**, picked in Settings ›
+Appearance and kept on the device: Brown, the default, whose values are below, Orange and Blue.
 
 | Role | Light | Dark | For |
 | --- | --- | --- | --- |
-| `--ground` | `#efefea` | `#0d0e10` | The page. Page titles and section labels sit on it. |
-| `--card` | `#fff` | `#1d1f22` | Section cards and list groups. |
-| `--raised` | `#fff` | `#2a2c30` | Dialogs, sheets, popovers and the tab bar. In dark, a step above the card. |
-| `--ink` | `#1e2126` | `#e4e5e1` | Main text, and the toast's surface. |
-| `--ink-2` | `#3d424a` | `#c3c6c9` | Secondary text and icons. |
-| `--ink-3` | `#5e646e` | `#9ea3aa` | Meta text, hour labels and chevrons. |
-| `--line` | `#85877f` | `#787d84` | Control boundaries at 3:1: fields, checkboxes, check circles, outlined buttons, the slider's track. |
-| `--accent` | `#1f5f8b` | `#72b3e3` | The one filled button. |
-| `--on-accent` | `#fff` | `#1d1f22` | Text and icons on the accent. |
-| `--accent-text` | `#1f5f8b` | `#72b3e3` | Links, quiet buttons and selected labels. |
-| `--accent-tint` | `#e8f0f6` | `#1b2d3c` | A value picked, and nothing else (States, below). |
-| `--focus` | `#1f5f8b` | `#72b3e3` | The focus ring. |
-| `--project`, `--practice`, `--oneoff` | | | A kind's edge, dot and solid fill. |
-| `--project-tint`, `--practice-tint`, `--oneoff-tint` | | | A kind's block fill. |
-| `--project-ink`, `--practice-ink`, `--oneoff-ink` | | | Text on a kind's tint. |
-| `--on-kind` | `#fff` | `#1d1f22` | Text on a solid kind fill. |
-| `--placing` | `#c2410c` | `#f5944d` | The block being placed, whatever its kind. |
-| `--danger` | `#b3261e` | `#f08a80` | Overdue, Past end date, Delete. |
-| `--warn` | `#8a5300` | `#e0a040` | Behind, No tasks. Never Not done. |
-| `--ok` | `#1e6b3e` | `#6fcf97` | On track; the tick of the clear check. |
-| `--ink-action` | `#bfe0f5` | `#1f5f8b` | Undo, and the focus ring, on the toast. |
+| `--ground` | `#efece8` | `#16130f` | The page. Page titles and section labels sit on it. |
+| `--card` | `#fffdf9` | `#252320` | Section cards and list groups. |
+| `--raised` | `#fffdf9` | `#35322d` | Dialogs, sheets, popovers and the tab bar. In dark, a step above the card. |
+| `--ink` | `#262220` | `#f1e9dc` | Main text, and the toast's surface. |
+| `--ink-2` | `#48433d` | `#cec6bc` | Secondary text and icons. |
+| `--ink-3` | `#665c50` | `#b7ac9f` | Meta text, hour labels and chevrons. |
+| `--line` | `#837362` | `#86796a` | Control boundaries at 3:1: fields, checkboxes, check circles, outlined buttons, the slider's track. |
+| `--accent` | `#b05f25` | `#c26f37` | The one filled button, and what else is filled: a day picked, a count. |
+| `--on-accent` | `#fffdf9` | `#16130f` | Text and icons on the accent. |
+| `--accent-text` | `#954d18` | `#efa46c` | Selected labels, and words that lead somewhere from a line of others. |
+| `--accent-mark` | `#c26f37` | `#c26f37` | The accent where nothing is written on it, the orange of the app's icon: switches, sliders, ticked boxes, rings, progress, the line at now, a quiet button's icon and the line under a link. |
+| `--link` | `#262220` | `#f1e9dc` | A link's and a quiet button's words. |
+| `--accent-tint` | `#fbe7d8` | `#51321e` | A value picked, and nothing else (States, below). |
+| `--focus` | `#954d18` | `#efa46c` | The focus ring, and the edge of the row the keys or the pointer lit in a menu or a list. |
+| `--project`, `--practice`, `--oneoff` | `#314c6b` `#5f8871` `#756179` | `#7898bd` `#9dcab1` `#b29cb6` | A kind's edge, dot and solid fill. |
+| `--project-tint`, `--practice-tint`, `--oneoff-tint` | `#e0e8f1` `#ddeade` `#efe3ec` | `#2d3c4d` `#293f33` `#433546` | A kind's block fill. |
+| `--project-ink`, `--practice-ink`, `--oneoff-ink` | `#1d3f63` `#0b492f` `#4e2f55` | `#c4dcf7` `#c1e3cf` `#e7d0ec` | Text on a kind's tint. |
+| `--placing` | `#262220` | `#f1e9dc` | The block being placed, whatever its kind. |
+| `--on-placing` | `#fffdf9` | `#16130f` | Text on it. Nothing is written on a kind's own colour. |
+| `--danger` | `#ac0c2d` | `#f8959d` | Overdue, Past end date, Delete. |
+| `--warn` | `#5a500f` | `#d5c66f` | Behind, No tasks. Never Not done. |
+| `--ok` | `#2e663c` | `#82c795` | On track; the tick of the clear check. |
+| `--ink-action` | `#f6be8e` | `#974b21` | Undo, and the focus ring, on the toast. |
+
+**Orange and Blue** share Brown's surfaces, text, lines and tags. Orange has clearer hues for the kinds of work. Blue has
+blue for the accent, the mark and links too, orange for practices, and a red and a yellow that stay apart from it. In
+light, then dark:
+
+| | Orange | Blue |
+| --- | --- | --- |
+| `--accent` | as Brown | `#2a597f` `#679bc6` |
+| `--accent-text` | as Brown | `#2a597f` `#8dbbe2` |
+| `--accent-mark` | as Brown | `#2a597f` `#679bc6` |
+| `--link` | as Brown | `#2a597f` `#8dbbe2` |
+| `--focus` | as Brown | `#2a597f` `#8dbbe2` |
+| `--project` | `#1a4e75` `#6498c3` | `#2a597f` `#679bc6` |
+| `--practice` | `#607b4a` `#95b37e` | `#c26f37` `#c26f37` |
+| `--oneoff` | `#79547b` `#b78fb8` | `#90607e` `#b688a4` |
+| `--danger` | as Brown | `#b51e23` `#f99690` |
+| `--warn` | as Brown | `#775801` `#d7bc66` |
+
+`tokens.css` holds what differs under `[data-colors]`, tints and inks too, so a set never has a role of its own, and
+`tokens.test.ts` holds each to every rule here. What's drawn outside the stylesheet follows the choice too, in copies the
+tests keep the same: the Mac's quick capture and the iPhone's duration wheel are told it with Light or Dark, at launch
+and on each change, and the iPhone's widgets find it in the snapshot the app writes them. The Mac's window, the iPhone's
+launch screen and the bars of a phone's browser take the ground, which all three share. The site is Brown.
 
 **Tag colours** are eight more pairs of roles, an ink and the fill under it, for TagPill and nothing else: a tag's
 colour is only ever inside its pill, so it never stands in for a kind or a state. A tag takes one from its name
@@ -57,14 +84,14 @@ its fill, and the focus ring 3:1.
 
 | Colour | `--tag-<colour>` light | `-fill` light | Dark | `-fill` dark |
 | --- | --- | --- | --- | --- |
-| Red | `#862726` | `#feddda` | `#ffc8c3` | `#572f2c` |
-| Orange | `#803100` | `#ffded0` | `#fecab3` | `#563120` |
-| Yellow | `#614900` | `#f3e5c5` | `#efd596` | `#493a11` |
-| Green | `#005d28` | `#d2efd7` | `#b0e8ba` | `#23452b` |
-| Teal | `#005959` | `#c5f0ef` | `#91eae9` | `#014545` |
-| Blue | `#004f8b` | `#d4e9ff` | `#badbff` | `#223e5a` |
-| Purple | `#593888` | `#eae1fe` | `#deceff` | `#413457` |
-| Pink | `#7e2757` | `#ffdbea` | `#ffc4de` | `#532e40` |
+| Red | `#652b2b` | `#f9d7d1` | `#fcccc9` | `#553231` |
+| Orange | `#62310d` | `#f6d9c6` | `#f8d0b8` | `#523524` |
+| Yellow | `#4f3d01` | `#ebdfc1` | `#e7d8b0` | `#473c1c` |
+| Green | `#1e4b21` | `#d4e6cd` | `#c3e3c3` | `#2c442d` |
+| Teal | `#004a4a` | `#c7e8e3` | `#afe5e4` | `#164545` |
+| Blue | `#16426b` | `#d0e2f3` | `#beddfd` | `#283f57` |
+| Purple | `#463466` | `#e4dbf1` | `#ddd2fa` | `#403754` |
+| Pink | `#602b46` | `#f5d6df` | `#f7cbde` | `#513241` |
 
 **Derived colours** are made from the roles and never chosen on their own; `tokens.test.ts` checks each against its
 recipe. Most are a colour at a strength, written as eight hex digits, so they read the same on any surface.
@@ -359,6 +386,12 @@ One offs sit among projects, as in planning's Planned and Review's Aims, theirs 
 goal's card, and on Analytics, a practice's is the round arrow, the `practice` icon in `--practice`, so its shape alone
 tells it from a project.
 
+**The app's icon** is a tick over three patches, in Brown's near-white, ink, orange and `--line`, whichever set is
+picked. `site/logo.svg` is it, with its corners. It has two simpler drawings, with a heavier tick and smaller patches,
+for 29 to 40pt and for 16 and 20pt, so the iPhone's catalog and the Mac's `icon.icns` hold every size rather than one to
+scale down. The iPhone has dark and tinted ones too. The Mac's menu bar has it in one colour, without the smallest
+patch.
+
 ## Components
 
 The shared components live in `frontend/src/ui/components/ds`. Use them rather than building the same thing again.
@@ -393,7 +426,7 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
 - **An empty page** says so in one line where its list would start, at the title's left edge, as Inbox clear, No notes yet
   and No one offs yet do. Nothing is centred in the room left over, and no empty card is drawn.
 - **Ticks**: there are two, and which one says what it does. **`CheckCircle`** (`components/TaskRow.tsx`) marks work done or
-  not done, and nothing else does: a 28px circle in `--line`, inside a 44pt target, filled with the accent under a tick
+  not done, and nothing else does: a 28px circle in `--line`, inside a 44pt target, filled with the mark's colour under a tick
   once done. **`Checkbox`** chooses: a row in Select, an option in a form, a setting. It's a box in `--line` on
   `--radius-block`, 20px and growing with the text to the circle's 28px, filled the same way, with its label or its row as the target:
   `<Checkbox checked={on} onChange={...} />`. The system's own square is neither, and never shows, except with forced
@@ -472,7 +505,7 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   No estimate, whatever it reads, so the track keeps its length and place; on phone the label takes its words' room
   first, on one line at the usual sizes. In Capture the label is over the track, as every field's there is, with the value
   at the end of its line. Every `<input type="range">` takes one look from `shell.css`: a 6px `--line`
-  track, filled with `--accent` up to a 24px handle. The browsers' own tracks fall under 3:1. The hour slider in
+  track, filled with `--accent-mark` up to a 24px handle. The browsers' own tracks fall under 3:1. The hour slider in
   Settings draws its own two handles.
 - **`Card`**: a section card named by its heading, with the section's actions beside it.
 - **`ListRow`**: a row's title and meta line, then its trailing icons in one fixed column, so a pencil and a chevron

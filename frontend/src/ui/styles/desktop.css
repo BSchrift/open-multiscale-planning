@@ -5,14 +5,15 @@
 /* Skip to content: .sr until Tab reaches it (Shell.tsx), then a card over the nav's corner. */
 :where([data-layout='desktop']) .skiplink.tabbed{position:fixed;left:var(--space-2);top:var(--space-2);width:auto;height:auto;overflow:visible;clip-path:none;z-index:var(--z-toast);padding:var(--space-2) var(--space-3);border-radius:var(--radius-control);background:var(--card);color:var(--ink);font-weight:var(--fw-strong);box-shadow:var(--shadow-2);outline:2px solid var(--focus);outline-offset:2px}
 /* Trimmed to the digits' cap height, so they sit in the middle of the circle whatever the font's line spacing. */
-:where([data-layout='desktop']) .navcount{align-self:center;min-width:calc(20px * var(--text));height:calc(20px * var(--text));padding:calc((calc(var(--space-4) + var(--space-1)) * var(--text) - 1cap) / 2) var(--space-1);border-radius:var(--radius-pill);background:var(--project);color:var(--on-accent);font-size:var(--fs-caption);font-weight:var(--fw-strong);line-height:1;text-align:center;text-box:trim-both cap alphabetic}
+:where([data-layout='desktop']) .navcount{align-self:center;min-width:calc(20px * var(--text));height:calc(20px * var(--text));padding:calc((calc(var(--space-4) + var(--space-1)) * var(--text) - 1cap) / 2) var(--space-1);border-radius:var(--radius-pill);background:var(--accent);color:var(--on-accent);font-size:var(--fs-caption);font-weight:var(--fw-strong);line-height:1;text-align:center;text-box:trim-both cap alphabetic}
 :where([data-layout='desktop']) .nav{display:flex;flex-direction:column;gap:var(--space-1)}
 :where([data-layout='desktop']) .nav button{display:flex;justify-content:space-between;width:100%;min-height:40px;padding:var(--space-2);border:0;border-radius:var(--radius-block);background:transparent;text-align:left;color:var(--ink-2)}
 :where([data-layout='desktop']) .nav button:hover{color:var(--ink)}
 :where([data-layout='desktop']) .nav button.on{background:var(--wash);color:var(--ink);font-weight:var(--fw-strong)}
 :where([data-layout='desktop']) .capture{width:100%;justify-content:flex-start;padding-inline:var(--space-3);text-align:left}
 :where([data-layout='desktop']) .capture svg{flex:none;width:var(--icon-sm);height:var(--icon-sm)}
-:where([data-layout='desktop']) .capture span.key{margin-left:auto;color:var(--ink-3);font-size:var(--fs-caption);font-weight:var(--fw-regular);white-space:nowrap}
+:where([data-layout='desktop']) .capture span.key{margin-left:auto;font-size:var(--fs-caption);font-weight:var(--fw-regular);white-space:nowrap}
+:where([data-layout='desktop']) .capture:not(.pri) span.key{color:var(--ink-3)}
 /* With larger text in a small window there's no room for its key beside the word. */
 :root[data-textsize] [data-layout='desktop'] .side .capture{container-type:inline-size}
 @container (max-width:12em){:root[data-textsize] [data-layout='desktop'] .side .capture>.key{display:none}}
@@ -95,7 +96,7 @@
 :where([data-layout='desktop']) .capstatus:empty{position:absolute}
 :where([data-layout='desktop']) .capact{display:inline-flex;align-items:center;gap:var(--space-2);min-height:36px;padding:var(--space-1) var(--space-2);border:0;border-radius:var(--radius-block);background:transparent;color:var(--ink-3);font-size:var(--fs-meta)}
 :where([data-layout='desktop']) .capact:hover{background:var(--wash)}
-:where([data-layout='desktop']) .capact.ready{color:var(--project);font-weight:var(--fw-strong)}
+:where([data-layout='desktop']) .capact.ready{color:var(--link);font-weight:var(--fw-strong)}
 :where([data-layout='desktop']) kbd.keycap{flex:none;min-width:22px;padding:0 var(--space-1);border:1px solid var(--line);border-bottom-width:2px;border-radius:var(--radius-block);font-family:inherit;font-size:var(--fs-caption);line-height:var(--lh-meta);color:var(--ink-2);text-align:center}
 :where([data-layout='desktop']) .wrap{max-width:calc(760px * var(--text))}
 :where([data-layout='desktop']) .wide{max-width:calc(1120px * var(--text))}
@@ -111,9 +112,9 @@
 :where([data-layout='desktop']) .stack32{display:flex;flex-direction:column;gap:var(--space-8)}
 :where([data-layout='desktop']) .between{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2) var(--space-4)}
 :where([data-layout='desktop']) .small{font-size:var(--fs-meta)}
-:where([data-layout='desktop']) .link{min-height:36px;padding:var(--space-1) var(--space-2);border:0;background:transparent;color:var(--accent-text);text-decoration:underline;text-underline-offset:2px}
+:where([data-layout='desktop']) .link{min-height:36px;padding:var(--space-1) var(--space-2);border:0;background:transparent;color:var(--link);text-decoration:underline var(--accent-mark) 1.5px;text-underline-offset:4px}
 /* The back link above a screen opened from another: a text link like .link, set flush with the title and clear of it. */
-:where([data-layout='desktop']) .backbtn{display:flex;align-items:center;gap:var(--space-1);margin-bottom:var(--space-4);padding:var(--space-1) 0;border:0;background:transparent;color:var(--accent-text)}
+:where([data-layout='desktop']) .backbtn{display:flex;align-items:center;gap:var(--space-1);margin-bottom:var(--space-4);padding:var(--space-1) 0;border:0;background:transparent;color:var(--link)}
 :where([data-layout='desktop']) .backbtn:hover{text-decoration:underline;text-underline-offset:2px}
 :where([data-layout='desktop']) .card{border-radius:var(--radius-card)}
 :where([data-layout='desktop']) .now{border:1px solid var(--hairline);border-radius:var(--radius-card);padding:var(--space-4);background:var(--card)}
@@ -213,7 +214,7 @@
 :where([data-layout='desktop']) .evx:focus-visible{outline-offset:-2px;box-shadow:inset 0 0 0 3px var(--card)}
 /* With a pointer that hovers, × and the bar wait for it on the block, where they're wanted, so a full week isn't a field of marks. The grip stays, showing that editing is on. */
 @media (hover:hover){:where([data-layout='desktop']) .evdrag:not(:hover):not(:focus-within) :is(.evx,.evbar){opacity:0}}
-:where([data-layout='desktop']) .evdraft{z-index:calc(var(--z-raised) + 2);background:var(--placing);color:var(--on-kind);font-weight:var(--fw-strong);border:2px solid var(--placing);box-shadow:inset 0 0 0 1px var(--card),var(--shadow-2)}
+:where([data-layout='desktop']) .evdraft{z-index:calc(var(--z-raised) + 2);background:var(--placing);color:var(--on-placing);font-weight:var(--fw-strong);border:2px solid var(--placing);box-shadow:inset 0 0 0 1px var(--card),var(--shadow-2)}
 :where([data-layout='desktop']) .evdraft .evh{background:var(--card)}
 :where([data-layout='desktop']) .stepsnav{display:flex;align-items:center;gap:var(--space-2)}
 /* The first arrow's icon starts where the title over it does. */
@@ -223,7 +224,7 @@
 :where([data-layout='desktop']) .steptab.on{background:var(--wash);color:var(--ink);font-weight:var(--fw-strong)}
 :where([data-layout='desktop']) .mrow{display:flex;align-items:center;gap:var(--space-2);flex:1 1 100%;padding-left:calc(var(--space-8) + var(--space-2));font-size:var(--fs-caption);color:var(--ink-2);font-variant-numeric:tabular-nums}
 :where([data-layout='desktop']) .checkcircle{flex:none;appearance:none;-webkit-appearance:none;width:28px;height:28px;margin:var(--space-2);padding:0;border:1.5px solid var(--line);border-radius:var(--radius-circle);background:var(--card) center/16px no-repeat;cursor:pointer}
-:where([data-layout='desktop']) .checkcircle:hover{border-color:var(--accent)}
+:where([data-layout='desktop']) .checkcircle:hover{border-color:var(--accent-mark)}
 :where([data-layout='desktop']) .capnum{font-size:var(--fs-title);font-weight:var(--fw-strong)}
 :where([data-layout='desktop']) .pill{display:inline-block;justify-self:start;flex:none;padding:var(--space-1) var(--space-2);border-radius:var(--radius-pill);font-size:var(--fs-caption);line-height:var(--lh-caption);font-weight:var(--fw-strong);white-space:nowrap}
 :where([data-layout='desktop']) .short{font-weight:var(--fw-strong)}

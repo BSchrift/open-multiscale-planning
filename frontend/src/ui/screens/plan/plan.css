@@ -545,7 +545,7 @@
   border-color: var(--project-ink);
 }
 
-/* A goal's backlog: goal work, so blue, with a thin solid edge where a project has its thick stripe. */
+/* A goal's backlog: goal work, so in projects' colour, with a thin solid edge where a project has its thick stripe. */
 [data-layout] .planflow .projblock.ev-backlog,
 [data-layout] .planflow .projblock.c-backlog {
   border: 1px solid var(--project);
@@ -574,7 +574,7 @@
   gap: var(--space-1) var(--space-2);
 }
 
-/* One offs' Later tasks after the goals: one off work, so in its purple, with the backlog's thin solid edge. */
+/* One offs' Later tasks after the goals: one off work, so in its colour, with the backlog's thin solid edge. */
 [data-layout] .planflow .projblock.ev-later {
   border: 1px solid var(--oneoff);
   background: var(--oneoff-tint);

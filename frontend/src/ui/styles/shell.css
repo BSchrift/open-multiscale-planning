@@ -886,7 +886,7 @@ p {
   font-weight: var(--fw-strong);
 }
 
-/* The ring sits on the toast, where the usual blue is too faint. */
+/* The ring sits on the toast, where the usual one is too faint. */
 .toastact:focus-visible,
 .pktoast button:focus-visible {
   outline-color: var(--ink-action);
@@ -1014,8 +1014,8 @@ input[type='range']:not(.hourtrack input)::-webkit-slider-thumb {
   width: 24px;
   height: 24px;
   border-radius: var(--radius-circle);
-  background: radial-gradient(circle, var(--card) 0 9px, var(--accent) 9.5px);
-  border-image: linear-gradient(90deg, var(--accent) 50%, var(--line) 0) 0 1 / 9px 100vw / 0 100vw;
+  background: radial-gradient(circle, var(--card) 0 9px, var(--accent-mark) 9.5px);
+  border-image: linear-gradient(90deg, var(--accent-mark) 50%, var(--line) 0) 0 1 / 9px 100vw / 0 100vw;
   -webkit-appearance: none;
   appearance: none;
 }
@@ -1024,12 +1024,12 @@ input[type='range']:not(.hourtrack input)::-moz-range-thumb {
   height: 24px;
   border: none;
   border-radius: var(--radius-circle);
-  background: radial-gradient(circle, var(--card) 0 9px, var(--accent) 9.5px);
+  background: radial-gradient(circle, var(--card) 0 9px, var(--accent-mark) 9.5px);
 }
 input[type='range']:not(.hourtrack input)::-moz-range-progress {
   height: 6px;
   border-radius: var(--radius-block);
-  background: var(--accent);
+  background: var(--accent-mark);
 }
 input[type='range']:not(.hourtrack input)::-moz-range-track {
   height: 6px;

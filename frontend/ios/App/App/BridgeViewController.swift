@@ -19,6 +19,10 @@ class BridgeViewController: CAPBridgeViewController {
     #endif
 
     override func capacitorDidLoad() {
+        // The page's own ground until it paints, as the launch screen has (Ground in Assets), rather than Capacitor's
+        // white or black between the two. It follows Light or Dark, the phone's and then Settings'.
+        webView?.backgroundColor = PickerToken.color("ground")
+        webView?.scrollView.backgroundColor = PickerToken.color("ground")
         // In front of Capacitor's delegate before the page loads, so no link the page makes reaches iOS unchecked.
         if let webView, let capacitor = webView.navigationDelegate as? WebViewDelegationHandler {
             let links = LinkGuard(capacitor, appScheme: bridge?.config.localURL.scheme)
@@ -683,7 +687,8 @@ class ChecksPlugin: CAPPlugin, CAPBridgedPlugin {
 #endif
 
 /// Settings > Appearance. Light or Dark overrides the phone's setting for the whole window, so the status bar, the
-/// keyboard and the web view's background match the page; System goes back to following the phone.
+/// keyboard and the web view's background match the page; System goes back to following the phone. Colors is for the
+/// duration wheel, the one thing here drawn in the accent.
 @objc(MultiscaleAppearancePlugin)
 class AppearancePlugin: CAPPlugin, CAPBridgedPlugin {
     let identifier = "MultiscaleAppearancePlugin"
@@ -695,7 +700,9 @@ class AppearancePlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func set(_ call: CAPPluginCall) {
         let styles: [String: UIUserInterfaceStyle] = ["light": .light, "dark": .dark]
         let style = styles[call.getString("appearance") ?? ""] ?? .unspecified
+        let colors = call.getString("colors") ?? "brown"
         DispatchQueue.main.async {
+            PickerToken.colors = colors
             let controller = self.bridge?.viewController
             controller?.view.window?.overrideUserInterfaceStyle = style
             controller?.setNeedsStatusBarAppearanceUpdate()

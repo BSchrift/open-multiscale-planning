@@ -23,6 +23,17 @@ public struct Snapshot: Codable, Equatable, Sendable {
     public var fromWidget: [Recent]
     /// What This week draws. Added after the first widgets, so a snapshot from an older app has none.
     public var week: Week?
+    /// Settings › Appearance › Colors. Left out for Brown, and by an app from before them.
+    public var colors: Colors?
+
+    public enum Colors: String, Codable, Equatable, CaseIterable, Sendable {
+        case brown, orange, blue
+
+        /// A set from a later app draws as Brown, the default.
+        public init(from decoder: Decoder) throws {
+            self = Colors(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .brown
+        }
+    }
 
     public struct Day: Codable, Equatable, Sendable {
         public var date: String
@@ -184,6 +195,9 @@ public enum LoadedSnapshot: Equatable, Sendable {
         if case let .ok(snapshot) = self { return snapshot }
         return nil
     }
+
+    /// What to draw in, Brown until the app has said.
+    public var colors: Snapshot.Colors { snapshot?.colors ?? .brown }
 
     public static func decode(_ data: Data?) -> LoadedSnapshot {
         guard let data else { return .missing }

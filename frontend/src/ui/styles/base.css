@@ -11,10 +11,10 @@
 .ctband{position:absolute;top:0;bottom:0;background:var(--wash);border-left:1px solid var(--line);border-right:1px solid var(--line)}
 .cttoday{position:absolute;top:0;bottom:0;width:1px;background:var(--ink-3);pointer-events:none}
 .pband{position:absolute;top:0;bottom:0;background:var(--wash);border-left:1px solid var(--line);border-right:1px solid var(--line)}
-.mfill.calm{background:var(--accent)}
+.mfill.calm{background:var(--accent-mark)}
 .paceline{padding:var(--space-1) 0;border-top:2px dashed var(--warn);color:var(--warn);font-size:var(--fs-meta)}
 .pxbar{flex:1 1 auto;height:4px;border-radius:var(--radius-block);background:var(--wash)}
-.pxbar span{display:block;height:100%;border-radius:var(--radius-block);background:var(--project)}
+.pxbar span{display:block;height:100%;border-radius:var(--radius-block);background:var(--accent-mark)}
 .fielderr{color:var(--danger);font-size:var(--fs-meta)}
 /* .subhead draws a heading of another level as an h3. */
 h3,.subhead{font-size:var(--fs-caption);font-weight:var(--fw-strong);color:var(--ink-3)}
@@ -68,10 +68,10 @@ h3,.subhead{font-size:var(--fs-caption);font-weight:var(--fw-strong);color:var(-
 .mfill{position:absolute;left:0;top:0;bottom:0;border-radius:var(--radius-block);background:var(--warn)}
 .mfill.met{background:var(--ok)}
 .mfill.off{background:var(--line)}
-.mtick{position:absolute;top:-2px;bottom:-2px;width:2px;margin-left:-1px;background:var(--ink)}
-.checkcircle:checked{border-color:var(--accent);background-color:var(--accent);background-image:var(--check)}
+.mtick{position:absolute;top:-2px;bottom:-2px;width:2px;margin-left:-1px;background:var(--ink);box-shadow:0 0 0 1px var(--card)}
+.checkcircle:checked{border-color:var(--accent-mark);background-color:var(--accent-mark);background-image:var(--check)}
 .checkcircle:disabled{opacity:.35;cursor:default}
-input[type='radio']{accent-color:var(--accent)}
+input[type='radio']{accent-color:var(--accent-mark)}
 /* With forced colours the fill a drawn tick shows on goes, so the system draws both ticks. */
 @media (forced-colors:active){input.checkcircle,input.checkbox{appearance:auto;-webkit-appearance:auto}}
 .capbar{display:flex;gap:var(--space-1);height:16px;border-radius:var(--radius-block);background:var(--wash);overflow:hidden}
@@ -83,7 +83,7 @@ input[type='radio']{accent-color:var(--accent)}
 .p-g{background:var(--ok-tint);color:var(--ok)}
 .p-n{background:var(--wash);color:var(--ink-2)}
 .pillrow{display:flex;align-items:flex-start;gap:var(--space-2);margin-top:var(--space-1)}
-.prog span{display:block;height:100%;border-radius:var(--radius-block);background:var(--accent)}
+.prog span{display:block;height:100%;border-radius:var(--radius-block);background:var(--accent-mark)}
 .prog i{position:absolute;top:-3px;width:2px;height:14px;background:var(--ink)}
 .day{position:relative;border-left:1px solid var(--hairline)}
 .cev.compact{padding:0 var(--space-2);font-size:var(--fs-caption);line-height:1.1}
@@ -95,8 +95,8 @@ input[type='radio']{accent-color:var(--accent)}
 /* The current time. Calendars draw it before their blocks and give it no z-index, so it passes behind them and never
    strikes through the block under way; only its dot comes in front. */
 .pasttime{position:absolute;inset:0 0 auto;background:color-mix(in srgb,var(--ground) 45%,transparent);pointer-events:none}
-.nowline{position:absolute;left:-6px;right:0;height:2px;background:var(--ink);pointer-events:none}
-.nowline i{position:absolute;left:0;top:-3px;z-index:var(--z-raised);width:8px;height:8px;border-radius:var(--radius-circle);background:var(--ink)}
+.nowline{position:absolute;left:-6px;right:0;height:2px;background:var(--accent-mark);pointer-events:none}
+.nowline i{position:absolute;left:0;top:-3px;z-index:var(--z-raised);width:8px;height:8px;border-radius:var(--radius-circle);background:var(--accent-mark);box-shadow:0 0 0 1px var(--card)}
 .p-r{background:var(--danger-tint);color:var(--danger)}
 .pillbtn:hover .p-r{background:var(--danger-tint)}
 .gdia{position:absolute;top:4px;z-index:var(--z-raised);width:10px;height:10px;margin-left:calc(-1 * var(--space-1));transform:rotate(45deg);border:2px solid var(--accent);background:var(--card)}
@@ -113,3 +113,5 @@ input[type='radio']{accent-color:var(--accent)}
 .gdia.late.on,.msdia.late.on,:where([data-layout='desktop']) .pdot.late.on{background:var(--danger)}
 /* Project end's ring is an outline: as a shadow, WebKit left it out on phone. */
 .gdia.done,.msdia.done,:where([data-layout='desktop']) .pdot.done{box-shadow:0 0 0 2px var(--card);outline:1px solid var(--accent);outline-offset:2px}
+/* The app's icon over Welcome and Signed out, with the corners a home screen gives it. */
+.setupicon{width:64px;height:64px;border-radius:var(--radius-card)}

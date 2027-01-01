@@ -98,7 +98,7 @@
 [data-layout] .attachprogress span {
   display: block;
   height: 100%;
-  background: var(--accent);
+  background: var(--accent-mark);
 }
 
 [data-layout] .attachremove {

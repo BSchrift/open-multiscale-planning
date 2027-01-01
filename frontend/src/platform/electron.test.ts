@@ -121,9 +121,9 @@ describe('the Electron platform', () => {
     expect(seen).toEqual(['fg', 'bg']);
   });
 
-  it('passes the chosen appearance to the main process, for the window and its menus', async () => {
-    await platform.setAppearance!('light');
-    expect(fake.bridge.setAppearance).toHaveBeenCalledWith('light');
+  it('passes the chosen appearance and colours to the main process, for the window, its menus and quick capture', async () => {
+    await platform.setAppearance!('light', 'blue');
+    expect(fake.bridge.setAppearance).toHaveBeenCalledWith('light', 'blue');
   });
 
   it('clears notifications in the main process, or with an empty list in a Mac app from before clear', async () => {

@@ -12,6 +12,8 @@ export type PlatformKind = 'electron' | 'ios' | 'web' | 'test';
 
 /** Settings > Appearance on this device. System follows the OS. */
 export type Appearance = 'system' | 'light' | 'dark';
+/** Settings > Appearance > Colors on this device. Brown is the default. */
+export type Colors = 'brown' | 'orange' | 'blue';
 
 /** A choice in a menu the platform draws, or a line between groups of them. A choice holds one level of submenu at most. */
 /** A choice for macOS to draw, with the key it shows (as in aria-keyshortcuts: "Alt+D" or "D"), never registered. */
@@ -152,8 +154,11 @@ export interface Platform {
     /** Calls listener on the global capture shortcut. Returns an unsubscribe function. */
     onCapture(listener: () => void): () => void;
   };
-  /** Only where native parts draw around the page: the window and menus on desktop, the status bar on iPhone. */
-  setAppearance?(appearance: Appearance): Promise<void>;
+  /**
+   * Only where native parts draw around the page: the window, menus and quick capture on desktop, the status bar and the
+   * duration wheel on iPhone.
+   */
+  setAppearance?(appearance: Appearance, colors: Colors): Promise<void>;
   /**
    * One light tap, as a held block lifts: the iPhone's Taptic Engine, or the browser's vibrate where a phone's browser
    * has one. Absent on the Mac, which can't. Never fails.

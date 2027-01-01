@@ -88,7 +88,7 @@
 /* The card following the pointer while it's dragged, with the time it would land at. A long block's stays short. */
 .cardghost { position: fixed; z-index: var(--z-toast); margin: 0; pointer-events: none; opacity: .95; box-shadow: var(--shadow-1); cursor: grabbing; transform: scale(1.04); }
 .cardghost.tlblock { max-height: calc(var(--tap) * 2); overflow: hidden; }
-.cardghost .ghostwhen { color: var(--project); }
+.cardghost .ghostwhen { color: var(--ink); }
 .cardghost .ghostwhen:empty { display: none; }
 @media (prefers-reduced-motion: reduce) {
   .cardghost { transform: none; }

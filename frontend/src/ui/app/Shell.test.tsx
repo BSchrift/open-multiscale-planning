@@ -5,6 +5,7 @@ import { answerBlock } from '../../core/blocks';
 import { listRecords, outcomeId, updateSettings, weekPlanId } from '../../core/records';
 import type { Writer } from '../../core/records';
 import { setAppearance } from './appearance';
+import { setColors } from './colors';
 import { AREAS, DESKTOP_TABS, PHONE_TABS, tabForArea } from './registry';
 import type { AreaId } from './registry';
 import { fakeUpdater, renderApp, renderScreen } from './testing';
@@ -214,13 +215,12 @@ describe('shell on desktop', () => {
     await waitFor(() => expect(document.querySelector('.flowpane')).not.toBeNull());
   });
 
-  // One filled button per view: Capture is always there, so it's outlined and the page's own primary stands out.
-  it('draws Capture in the sidebar as an outlined button', async () => {
+  // Planning's step has the one filled button there, so Capture is outlined until it's left.
+  it('fills Capture in the sidebar, and not Search', async () => {
     await renderApp();
     await showsPane('Today');
-    const button = screen.getByRole('button', { name: /Capture/ });
-    expect(button).toHaveClass('btn');
-    expect(button).not.toHaveClass('pri');
+    expect(screen.getByRole('button', { name: /Capture/ })).toHaveClass('btn', 'pri');
+    expect(screen.getByRole('button', { name: /Search/ })).not.toHaveClass('pri');
   });
 
   it("the Mac's capture shortcut opens what Capture's button does, and is left to its own window over a dialog", async () => {
@@ -530,6 +530,16 @@ describe('appearance', () => {
     await waitFor(() => expect(t.platform.appearances).toEqual(['dark', 'light']));
     act(() => setAppearance('system'));
     await waitFor(() => expect(t.platform.appearances).toEqual(['dark', 'light', 'system']));
+  });
+
+  it('tells them the colours too, at launch and on each change', async () => {
+    localStorage.setItem('multiscale.colors', 'blue');
+    const t = await renderApp({ firstRun: true });
+    await waitFor(() => expect(t.platform.nativeColors).toEqual(['blue']));
+    act(() => setColors('orange'));
+    await waitFor(() => expect(t.platform.nativeColors).toEqual(['blue', 'orange']));
+    act(() => setColors('brown'));
+    await waitFor(() => expect(t.platform.nativeColors).toEqual(['blue', 'orange', 'brown']));
   });
 });
 

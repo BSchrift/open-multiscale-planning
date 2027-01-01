@@ -135,6 +135,7 @@ export default function Screen(props: ScreenProps) {
       {!out && <p className="small quiet">{`Step ${index + 1} of ${steps.length}`}</p>}
       {step === 'welcome' && (
         <>
+          <img className="setupicon" src="/apple-touch-icon.png" alt="" />
           <h1 ref={heading} tabIndex={-1}>
             {out ? 'Signed out' : 'Welcome'}
           </h1>

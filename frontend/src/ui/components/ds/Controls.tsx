@@ -49,7 +49,7 @@ export function Switch(props: {
  */
 export function Segmented<T extends string>(props: {
   label: string;
-  options: readonly (readonly [NoInfer<T>, string])[];
+  options: readonly (readonly [NoInfer<T>, ReactNode])[];
   value: T;
   onChange(value: T): void;
   wide?: boolean;

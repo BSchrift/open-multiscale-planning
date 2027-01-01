@@ -1,6 +1,6 @@
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fixedClock } from '../../../core/clock';
@@ -109,7 +109,7 @@ describe('Button', () => {
     expect(screen.getByRole('button', { name: 'Cancel' }).className).toBe('btn');
     // No type unless given, as with a plain <button>, so one in a form still submits it.
     expect(screen.getByRole('button', { name: 'Cancel' }).hasAttribute('type')).toBe(false);
-    expect(screen.getByRole('button', { name: 'Not now' }).className).toBe('btn plain');
+    expect(screen.getByRole('button', { name: 'Not now' }).className).toBe('btn plain words');
     expect(screen.getByRole('button', { name: 'Delete' }).className).toBe('btn danger');
     expect(screen.getByRole('button', { name: 'Yes, delete' }).className).toBe('btn pri danger');
     const small = screen.getByRole('button', { name: 'Small' });
@@ -117,6 +117,23 @@ describe('Button', () => {
     expect((small as HTMLButtonElement).disabled).toBe(true);
     // A link is text in a line, never a btn: compact means nothing to it.
     expect(screen.getByRole('button', { name: 'Show all' }).className).toBe('link');
+  });
+
+  it('underlines a quiet button of words alone, and none with an icon, which every one of them gives as icon', () => {
+    render(
+      <>
+        <Button variant="quiet">Exit</Button>
+        <Button variant="quiet" icon="plus">Add day</Button>
+        <Button variant="quiet" iconEnd="chevron-down">Show all</Button>
+      </>,
+    );
+    expect(screen.getAllByRole('button').map((b) => b.classList.contains('words'))).toEqual([true, false, false]);
+    // An icon among its children would be underlined with the words.
+    const ui = join(import.meta.dirname, '../..');
+    const own = readdirSync(ui, { recursive: true, encoding: 'utf8' })
+      .filter((file) => file.endsWith('.tsx') && !file.endsWith('.test.tsx'))
+      .flatMap((file) => [...readFileSync(join(ui, file), 'utf8').matchAll(/<Button\b(?:[^>]|=>)*?variant="quiet"(?:[^>]|=>)*?>([\s\S]*?)<\/Button>/g)].filter((m) => m[1]!.includes('<Icon')).map((m) => `${file}: ${m[0].slice(0, 80)}`));
+    expect(own).toEqual([]);
   });
 
   it('puts an icon before or after its label, and names an icon-only button in full', () => {

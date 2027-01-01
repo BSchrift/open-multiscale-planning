@@ -17,8 +17,9 @@ import type { AppPlace, UpdateStatus, Updater } from '../../../core/updates';
 import type { CalendarMode, Fields, Instant, ReminderSettings } from '../../../core/types';
 import { downloadFile } from '../../../platform/download';
 import { DEFAULT_SHORTCUT, shortcutFromKeys, shortcutLabel } from '../../../platform/shortcut';
-import type { Appearance as AppearanceName, BrowserPermission } from '../../../platform/types';
+import type { Appearance as AppearanceName, BrowserPermission, Colors } from '../../../platform/types';
 import { setAppearance, useAppearance } from '../../app/appearance';
+import { setColors, useColors } from '../../app/colors';
 import { useCaptureShortcut } from '../../app/captureShortcut';
 import { useDiagnostics } from '../../app/diagnostics';
 import { useDrawn } from '../../app/drawn';
@@ -457,6 +458,21 @@ const APPEARANCES: readonly (readonly [AppearanceName, string])[] = [
   ['dark', 'Dark'],
 ];
 
+/** One of the three sets of colours: its name, by a swatch drawn in its own. */
+const swatch = (colors: Colors, name: string): readonly [Colors, ReactNode] => [
+  colors,
+  <span key={colors} className="colorsname">
+    <span className="colorsswatch" data-colors={colors} aria-hidden="true">
+      <i />
+      <i />
+      <i />
+      <i />
+    </span>
+    {name}
+  </span>,
+];
+const COLORS = [swatch('brown', 'Brown'), swatch('orange', 'Orange'), swatch('blue', 'Blue')];
+
 const TEXT_SIZES: readonly (readonly [TextSize, string])[] = [
   ['default', 'Default'],
   ['large', 'Large'],
@@ -465,6 +481,7 @@ const TEXT_SIZES: readonly (readonly [TextSize, string])[] = [
 
 function Appearance(props: { layout: Layout }) {
   const appearance = useAppearance();
+  const colors = useColors();
   const size = useTextSize();
   return (
     <Section title="Appearance">
@@ -472,6 +489,7 @@ function Appearance(props: { layout: Layout }) {
         name="System follows this device."
         trailing={<Segmented<AppearanceName> label="Appearance" options={APPEARANCES} value={appearance} onChange={setAppearance} />}
       />
+      <SettingRow name="Colors" trailing={<Segmented<Colors> label="Colors" options={COLORS} value={colors} onChange={setColors} />} />
       {/* An iPhone follows its own setting. A browser's window made narrow keeps the choice, and so the way back from it. */}
       {(props.layout === 'desktop' || size !== 'default') && (
         <SettingRow name="Text size" trailing={<Segmented<TextSize> label="Text size" options={TEXT_SIZES} value={size} onChange={setTextSize} />} />

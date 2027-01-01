@@ -600,11 +600,14 @@ describe('share import', () => {
 });
 
 describe('appearance', () => {
-  it('passes the chosen appearance to the app, for the status bar and keyboard', async () => {
+  it('passes the chosen appearance and colours to the app, for the status bar, keyboard and duration wheel', async () => {
     const platform = await createCapacitorPlatform();
-    await platform.setAppearance!('dark');
-    await platform.setAppearance!('system');
-    expect(native.appearances).toEqual([{ appearance: 'dark' }, { appearance: 'system' }]);
+    await platform.setAppearance!('dark', 'brown');
+    await platform.setAppearance!('system', 'blue');
+    expect(native.appearances).toEqual([
+      { appearance: 'dark', colors: 'brown' },
+      { appearance: 'system', colors: 'blue' },
+    ]);
   });
 });
 

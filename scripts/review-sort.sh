@@ -1,0 +1,181 @@
+#!/usr/bin/env bash
+# Who reviews a change before it merges, as "A second pair of eyes" in AGENTS.md asks. Usage:
+#   scripts/review-sort.sh <base> <head>
+# Prints one line: the answer, then the rule that decided it and the first file it fits. The answers are:
+#   none   no review
+#   quick  the quick reviewer
+#   ask    the review sorter reads the change and answers quick or both
+#   both   the quick reviewer, then the second one
+# Goes by what <head> changes since it left <base>, and by the first rule below that fits. A file whose whole-line
+# comments alone change is left out (app-changes.sh). Fails, and answers nothing, when it can't see the change.
+# infrastructure/test/review-sort.test.ts holds the lists to files this repo has.
+set -euo pipefail
+
+source "$(dirname "${BASH_SOURCE[0]}")/app-changes.sh"
+usage="usage: scripts/review-sort.sh <base> <head>"
+base="${1:?$usage}"
+head="${2:?$usage}"
+max_lines=200
+
+# 1. Words, pictures and tests.
+plain() {
+  if is_test "$1"; then return 0; fi
+  case "$1" in
+    *.md | docs/* | frontend/src/whatsNew/*) return 0 ;;
+    *.png | *.svg | *.icns) return 0 ;;
+    LICENSE | */LICENSE | frontend/licenses/* | backend/licenses.json) return 0 ;;
+  esac
+  return 1
+}
+
+# 3. What's stored: saving, syncing, undo, deleting, retention, photos and files.
+stored() {
+  case "$1" in
+    frontend/src/platform/shortcut.ts | frontend/src/platform/web-notifications.ts | frontend/src/platform/*-checks.ts) return 1 ;;
+    frontend/src/platform/*) return 0 ;;
+    frontend/src/core/db.ts | frontend/src/core/sync.ts | frontend/src/core/syncRunner.ts) return 0 ;;
+    frontend/src/core/records.ts | frontend/src/core/undo.ts) return 0 ;;
+    frontend/src/core/retention.ts | frontend/src/core/expiry.ts) return 0 ;;
+    frontend/src/core/attachments.ts | frontend/src/core/files.ts) return 0 ;;
+    frontend/electron/sqlite-driver.ts | frontend/electron/node-sqlite-swap.ts | frontend/electron/quitAfterSave.ts) return 0 ;;
+    backend/internal/sync/* | backend/internal/files/*) return 0 ;;
+  esac
+  return 1
+}
+
+# 4. Sign-in and privacy.
+private() {
+  case "$1" in
+    frontend/src/core/auth.ts | frontend/src/core/account.ts | frontend/src/core/tokenClaims.ts) return 0 ;;
+    frontend/src/core/signOut.ts | frontend/src/core/telemetry.ts) return 0 ;;
+    frontend/src/core/diagnosticLog.ts | frontend/src/core/metrickit.ts) return 0 ;;
+    frontend/electron/tokens.ts | frontend/electron/security.ts | frontend/electron/identity.ts) return 0 ;;
+    frontend/src/ui/app/SwitchAccount.tsx | frontend/src/ui/app/SwitchSheet.tsx | frontend/src/ui/app/diagnostics.ts) return 0 ;;
+    backend/internal/account/* | backend/cmd/account/*) return 0 ;;
+  esac
+  return 1
+}
+
+# 5. How the apps and the server are updated and released, and the scripts that decide what CI runs or blocks.
+shipping() {
+  case "$1" in
+    frontend/src/core/updates.ts | frontend/electron/updates.ts | frontend/electron/appUpdates.ts) return 0 ;;
+    scripts/pipeline.sh | scripts/deploy.sh | scripts/accounts.sh | scripts/files-key.sh) return 0 ;;
+    scripts/mac-app.sh | scripts/mac-sign.sh | scripts/testflight.sh) return 0 ;;
+    frontend/scripts/sign-release.* | frontend/scripts/release-files.ts | frontend/scripts/latest-mac.*) return 0 ;;
+    frontend/scripts/mac-inbox.ts | frontend/scripts/mac-signing.ts | frontend/scripts/code-signature.ts) return 0 ;;
+    frontend/scripts/entitlements.mac.plist | frontend/scripts/testflight.ts) return 0 ;;
+    .github/workflows/mac-release.yml | .github/workflows/testflight.yml) return 0 ;;
+    scripts/ci-changes.sh | scripts/commit-tests.sh | scripts/fails-first.sh) return 0 ;;
+    scripts/app-changes.sh | scripts/review-sort.sh) return 0 ;;
+  esac
+  return 1
+}
+
+# 6. The rest of the server.
+server() {
+  case "$1" in
+    backend/* | infrastructure/lib/* | infrastructure/bin/* | config/*) return 0 ;;
+  esac
+  return 1
+}
+
+# 7. The Mac's and the iPhone's native code.
+native() {
+  case "$1" in
+    frontend/electron/* | frontend/ios/* | frontend/capacitor.config.json) return 0 ;;
+  esac
+  return 1
+}
+
+# 8. How the app opens.
+opening() {
+  case "$1" in
+    frontend/index.html | frontend/public/appearance.js | frontend/src/main.tsx) return 0 ;;
+    frontend/src/ui/app/Shell.tsx | frontend/src/ui/app/screenLoad.tsx | frontend/src/ui/app/store.tsx) return 0 ;;
+  esac
+  return 1
+}
+
+# 9. When things happen.
+timing() {
+  case "$1" in
+    frontend/src/core/schedule.ts | frontend/src/core/calendarRule.ts | frontend/src/core/blocks.ts) return 0 ;;
+    frontend/src/core/setTimes.ts | frontend/src/core/shiftDays.ts | frontend/src/core/slots.ts) return 0 ;;
+    frontend/src/core/reminders.ts | frontend/src/core/widgetActions.ts | frontend/src/core/plan.ts) return 0 ;;
+  esac
+  return 1
+}
+
+# 10. Packages, and what builds and tests.
+building() {
+  case "$1" in
+    frontend/package.json | frontend/package-lock.json | infrastructure/package.json | infrastructure/package-lock.json) return 0 ;;
+    scripts/* | frontend/scripts/* | .github/* | Makefile | compose.yaml) return 0 ;;
+    frontend/*.config.ts | frontend/tsconfig.json | infrastructure/tsconfig.json | infrastructure/cdk.json) return 0 ;;
+  esac
+  return 1
+}
+
+# 11. Anything else.
+other() { ! plain "$1"; }
+
+# first <rule>: prints the first changed file that fits a rule, and that changes in more than its comments.
+first() {
+  local path
+  while IFS= read -r path; do
+    if [ -n "$path" ] && ! plain "$path" && "$1" "$path" && ! comments_alone "$from" "$head" "$path"; then
+      echo "$path"
+      return
+    fi
+  done <<<"$paths"
+}
+
+# Each of a file's lines that changes, added and removed together, without its whole-line comments. A file that isn't
+# there on one side has no lines there.
+code_at() { { git show "$1:$2" 2>/dev/null || true; } | code; }
+changed_lines() { diff <(code_at "$from" "$1") <(code_at "$head" "$2") | grep -c '^[<>]' || true; }
+
+# Whether more lines of app or server code change than a quick look takes in. Stops counting there.
+long() {
+  local status old new total=0
+  while IFS=$'\t' read -r status old new; do
+    new="${new:-$old}" # A file that moved has both names.
+    if ! is_app "$new" && ! is_app "$old" || [[ "$new" == *.css ]]; then continue; fi
+    total=$((total + $(changed_lines "$old" "$new")))
+    if [ "$total" -gt "$max_lines" ]; then return 0; fi
+  done <<<"$moves"
+  return 1
+}
+
+answer() {
+  echo "$1"
+  exit
+}
+# try <answer> <number> <what it's about> <rule>
+try() {
+  local file
+  file="$(first "$4")"
+  if [ -n "$file" ]; then answer "$1: rule $2, $3: $file"; fi
+}
+
+# Into variables first, so that a git command that fails stops the script.
+from="$(git merge-base "$base" "$head")"
+paths="$(git -c core.quotePath=off diff --name-only --no-renames "$from" "$head")"
+moves="$(git -c core.quotePath=off diff --name-status -M "$from" "$head")"
+if [ -z "$paths" ]; then
+  echo "$head has no committed change since it left $base, so there's nothing to sort." >&2
+  exit 1
+fi
+
+if [ -z "$(first other)" ]; then answer "none: rule 1, only words, pictures, tests or comments change"; fi
+if long; then answer "both: rule 2, more than $max_lines lines of app or server code change"; fi
+try both 3 "what's stored" stored
+try both 4 "sign-in and privacy" private
+try both 5 "how we ship" shipping
+try ask 6 "the server" server
+try ask 7 "the Mac's and the iPhone's native code" native
+try ask 8 "how the app opens" opening
+try ask 9 "when things happen" timing
+try ask 10 "packages, and what builds and tests" building
+answer "quick: rule 11, anything else: $(first other)"

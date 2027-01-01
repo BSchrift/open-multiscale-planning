@@ -161,24 +161,23 @@ What an agent reads stays with it, and is paid for again at every step after.
 
 ## A second pair of eyes
 
-Agents who haven't seen the work read a change before it merges. A script sorts each change into one of three kinds;
-until that script is here, whoever builds the change sorts it:
+Agents who haven't seen the work read a change before it merges. `scripts/review-sort.sh origin/main HEAD` says which, by
+the files the change touches and how much code it changes, and names the rule that decided it:
 
-| The change is | Read by |
+| It says | Read by |
 | --- | --- |
-| Words, looks or tests only | No one |
-| Ordinary | `quick-reviewer` |
-| Risky | `quick-reviewer`, then `reviewer` once the first one's findings are fixed |
+| `none` | No one: only words, pictures, tests or comments change |
+| `quick` | `quick-reviewer` |
+| `ask` | `review-sorter` first, which gets the diff and nothing else, and answers `quick` or `both` |
+| `both` | `quick-reviewer`, then `reviewer` once the first one's findings are fixed |
 
-A change is risky when it:
-
-- stores, syncs, moves or deletes what people have, or changes sign-in, security or privacy;
-- sits under everything: how the app draws, starts, updates itself or is released;
-- is a new feature, or changes more than about 300 lines of code.
+- **A change can only move up.** Whoever builds or reads it may ask for more review than it was given, never for less. Run
+  the script again when the change has grown.
+- **Each round has a fresh reviewer,** never one kept alive.
 
 They read the code before its description, prove what they doubt, and report the most serious first, with file and line.
-The builder fixes. Each round has a fresh reviewer, never one kept alive. The quick reviewer may ask for the second one,
-and may never call it off. The builder's role and both reviewers' are written down in [.claude/agents](.claude/agents).
+The builder fixes. The builder's role, the sorter's and both reviewers' are written down in
+[.claude/agents](.claude/agents).
 
 ## Opening a pull request
 

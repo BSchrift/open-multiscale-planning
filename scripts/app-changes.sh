@@ -1,5 +1,6 @@
-# What counts as a change to the app or the server, and as a test, for the checks that tests came first. Sourced by
-# commit-tests.sh and fails-first.sh beside it. Not run on its own.
+# What counts as a change to the app or the server, as a test and as a comment: for the checks that tests came first,
+# and for sorting who reviews a change. Sourced by commit-tests.sh, fails-first.sh and review-sort.sh beside it. Not run
+# on its own.
 # shellcheck shell=bash
 
 # is_test <path>

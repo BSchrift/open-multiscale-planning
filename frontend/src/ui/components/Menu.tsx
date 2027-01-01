@@ -96,7 +96,8 @@ export function Menu(props: { label: string; entries: readonly MenuEntry[]; at: 
 
   /** The item to take focus back to once its submenu closes. */
   const from = useRef<string | null>(null);
-  useEffect(() => focusIn(main.current), []);
+  // Before it's drawn, so a key pressed as it shows is never left to what's under it.
+  useLayoutEffect(() => focusIn(main.current), []);
   // An item that goes while it has focus, as its opener reads what it's for, gives it to the first.
   useEffect(() => {
     if (document.activeElement === document.body) focusIn(main.current);

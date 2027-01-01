@@ -72,7 +72,7 @@ const moved = (her: All, by: number): All => ({ ...her, x: her.x + by, nearFront
 /** A block from her week, with its grip. */
 const Block = ({ x, y, w = 40, h = 13, turn = 0 }: { x: number; y: number; w?: number; h?: number; turn?: number }) => (
   <g transform={`translate(${x} ${y}) rotate(${turn})`}>
-    <rect x={-w / 2} y={-h} width={w} height={h} rx="3" fill="var(--accent)" />
+    <rect x={-w / 2} y={-h} width={w} height={h} rx="3" fill="var(--project)" />
     {[0, 1].flatMap((c) => [0, 1, 2].map((r) => <circle key={`${c}${r}`} cx={-w / 2 + 5 + c * 2.6} cy={-h / 2 - 2.8 + r * 2.8} r="0.85" fill="#fff" />))}
     <rect x={-w / 2 + 12} y={-h / 2 - 1.3} width={w - 19} height="2.6" rx="1.3" fill="#fff" />
   </g>

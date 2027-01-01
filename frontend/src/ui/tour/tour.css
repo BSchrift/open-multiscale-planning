@@ -53,7 +53,7 @@ body:has(.tour) :is(.toast, .toastgone, .pktoast) {
   position: absolute;
   box-shadow:
     0 0 0 2px var(--raised),
-    0 0 0 4px var(--accent),
+    0 0 0 4px var(--tour-edge),
     0 0 0 9999px var(--scrim);
 }
 
@@ -221,7 +221,7 @@ body:has(.tour) :is(.toast, .toastgone, .pktoast) {
   width: 10px;
   height: 12px;
   box-sizing: border-box;
-  border: solid var(--ink-2);
+  border: solid var(--ink);
   border-width: 1.5px 0 1.5px 2.5px;
 }
 

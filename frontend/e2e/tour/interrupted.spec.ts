@@ -212,7 +212,7 @@ test.describe('on a slow device', () => {
   test.skip(({ isMobile }) => onMac || !!isMobile, 'Where the database is in a worker, which can be slowed');
 
   /** Each thing asked of the database takes so much longer, once it's said to. */
-  async function slowed(page: Page, by: number) {
+  async function slowed(page: Page, by: number, more: Seed[] = ONE_OFF) {
     await page.addInitScript(() => {
       const post = Worker.prototype.postMessage;
       Worker.prototype.postMessage = function (this: Worker, ...args: [unknown]) {
@@ -221,7 +221,7 @@ test.describe('on a slow device', () => {
         else post.apply(this, args);
       } as typeof post;
     });
-    await used(page, false, ONE_OFF);
+    await used(page, false, more);
     await page.evaluate((slow) => Object.assign(window, { slow }), by);
   }
 
@@ -230,6 +230,17 @@ test.describe('on a slow device', () => {
     await slowed(page, 400);
     await show(page, 'around');
     expect(await through(page)).toEqual(AROUND);
+  });
+
+  test('planning’s first card waits for the Inbox under it, and Process is pointed out after it', async ({ page }) => {
+    test.setTimeout(150_000);
+    await slowed(page, 400, [{ type: 'task', id: 'color', fields: { kind: 'inbox', title: 'Choose a paint color' } }]);
+    await show(page, 'first-week');
+    for (const on of ['Continue', 'Start planning']) {
+      await through(page);
+      await press(page, on);
+    }
+    expect(await through(page)).toEqual(['week-steps', 'inbox-process']);
   });
 
   for (const way of ['Escape', 'Skip tutorial'])

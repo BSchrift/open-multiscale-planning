@@ -132,6 +132,7 @@ function Flow(props: { week: LocalDate; current: LocalDate; tour: boolean; plans
   // The step opens once the Inbox is counted and the practices are read: Look back with nothing to change passes to the
   // Inbox, and an empty Inbox to Pick tasks, unless the step was asked for.
   const [opened, setOpened] = useState(false);
+  const [inboxDrawn, setInboxDrawn] = useState(false);
   const ready = inbox !== undefined && !!look;
   useEffect(() => {
     if (opened || !ready) return;
@@ -256,7 +257,7 @@ function Flow(props: { week: LocalDate; current: LocalDate; tour: boolean; plans
         <LookStep look={look} phone={layout === 'phone'} next={lookNext} onNext={() => onNext(LOOK_BACK)} />
       ) : (
         [
-          <InboxStep key="inbox" week={week} layout={layout} onNext={() => go(1)} onEmptied={emptied} />,
+          <InboxStep key="inbox" week={week} layout={layout} onNext={() => go(1)} onEmptied={emptied} onDrawn={() => setInboxDrawn(true)} />,
           <PickStep
             key="pick"
             {...shared}
@@ -309,8 +310,9 @@ function Flow(props: { week: LocalDate; current: LocalDate; tour: boolean; plans
   // The Inbox counts its items and Schedule what's left to place; at 0 the tab is muted, with no number, so 0 never
   // reads as a score.
   const tabs = (labels: readonly string[], className: string) => (
-    // The tutorial's first week begins at the Inbox, so it waits while Look back shows.
-    <nav className={className} aria-label="Planning steps" data-tour={step === LOOK_BACK ? undefined : 'week-steps'}>
+    // The tutorial's first week begins at the Inbox, so it waits while Look back shows, and till the Inbox has drawn, when
+    // it can tell what else there is to point at.
+    <nav className={className} aria-label="Planning steps" data-tour={step === LOOK_BACK || (step === 0 && !inboxDrawn) ? undefined : 'week-steps'}>
       {(first === LOOK_BACK ? ['Look back', ...labels] : labels).map((name, at) => {
         const i = at + first;
         const label = className === 'steps' ? `${at + 1}. ${name}` : name;

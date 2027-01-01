@@ -62,11 +62,15 @@ final class ScrollUITests: ShellTestCase {
     }
 
     func testAProjectMarkedDoneWithItsTasksScrolls() {
-        let app = launchApp(seed: "Seed long project", toastsStay: true)
+        let app = launchApp(seed: "Seed long project")
         openProject(project, in: app)
+        // The pen's popup has a Mark done of its own, over the page's.
+        let asked = app.labeled(startingWith: "All 7 tasks")
         app.tap(app.labeled("Edit \(project)"), until: app.labeled("Rename \(project)"))
-        app.tapLast("Mark done")
-        app.tap(app.labeled(startingWith: "All 7 tasks"), until: app.labeled("Search places"))
+        let done = app.page.buttons.matching(NSPredicate(format: "label == %@", "Mark done")).allElementsBoundByIndex.first(where: \.isHittable)
+        try? XCTUnwrap(done).tap()
+        exists(asked)
+        app.tap(asked, until: app.labeled("Search places"))
         let option = app.page.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Mark done"))
         exists(option.firstMatch)
         option.element(boundBy: option.count - 1).tap()
@@ -112,12 +116,12 @@ final class ScrollUITests: ShellTestCase {
         checks.launchLoaded()
         exists(checks.webText("ready"), timeout: launchPatience)
         checks.webButton("Scroll boxes").tap()
-        exists(checks.webButton("B7"))
+        exists(checks.webButton("B8"))
         var found: [String] = []
-        for i in 0..<8 {
+        for i in 0..<9 {
             checks.webButton("B\(i)").tap()
             let said = checks.page.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'box '")).firstMatch
-            let grown = checks.page.staticTexts.matching(NSPredicate(format: "label ENDSWITH 'grown'")).firstMatch
+            let grown = checks.page.staticTexts.matching(NSPredicate(format: "label CONTAINS ' 0 of '")).firstMatch
             _ = grown.waitForExistence(timeout: 10)
             let middle = checks.page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
             middle.press(forDuration: 0.05, thenDragTo: middle.withOffset(CGVector(dx: 0, dy: -250)), withVelocity: .slow, thenHoldForDuration: 0.3)

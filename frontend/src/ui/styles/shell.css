@@ -238,6 +238,18 @@ p {
   scroll-padding-bottom: calc(60px + var(--barfoot) + 76px);
 }
 
+/* A page that fits as it opens can outgrow the screen where it is, as when Update end date opens on a project's. iOS 26 then
+   gave it nothing to scroll: it looks for that only as a page is first too long. So a page is a pixel too long from the
+   start. */
+[data-layout='phone'] .pane::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 0;
+  width: 1px;
+  height: 1px;
+}
+
 /* A page back leaves goes back with a swipe from the left edge (app/swipeBack.ts), so the browser leaves sideways drags
    on it be. A row that scrolls sideways still does. */
 [data-layout='phone'] .pane:has(> .backbtn) {

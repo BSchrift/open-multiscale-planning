@@ -517,51 +517,66 @@ button('Seed long goal', () =>
 // PROBE: boxes that scroll, as a page's pane is styled but for one thing each, and whether a finger moves them once what's in
 // them has grown past them. Drawn whole and short, then grown a moment later, unless it's long from the start.
 const PANE = 'position:fixed;inset:120px 0 0;background:#fff;overflow-y:auto;display:flex;flex-direction:column;gap:20px;padding:20px 16px 186px;touch-action:pan-y pinch-zoom;';
-const BOXES: Record<string, { css: string; from?: number; inner?: string }> = {
-  'as the pane': { css: PANE },
-  'long from the start': { css: PANE, from: 30 },
-  'no touch-action': { css: PANE.replace('touch-action:pan-y pinch-zoom;', '') },
-  'touch-action auto': { css: PANE.replace('pan-y pinch-zoom', 'auto') },
-  'manipulation': { css: PANE.replace('pan-y pinch-zoom', 'manipulation') },
-  'block, not flex': { css: PANE.replace('display:flex;flex-direction:column;gap:20px;', '') },
-  'overflow scroll': { css: PANE.replace('overflow-y:auto', 'overflow-y:scroll') },
-  'a pixel too long': { css: PANE, inner: 'min-height:calc(100% + 1px);flex:none' },
-};
+// 10 rows of 44px and 14 both end inside a box this tall; with the room at its end, 14 don't.
+type Box = { css?: string; from?: number; to?: number; ease?: boolean; fix?: string; inner?: string };
+const BOXES: [string, Box][] = [
+  ['into its room', {}],
+  ['into its room, eased', { ease: true }],
+  ['far, eased', { ease: true, to: 34 }],
+  ['in its room from the start', { from: 14 }],
+  ['eased, block', { ease: true, css: PANE.replace('display:flex;flex-direction:column;gap:20px;', '') }],
+  ['eased, no touch-action', { ease: true, css: PANE.replace('touch-action:pan-y pinch-zoom;', '') }],
+  ['eased, a pixel under', { ease: true, fix: 'content:"";position:absolute;top:100%;left:0;width:1px;height:1px' }],
+  ['eased, always scrolls', { ease: true, css: PANE.replace('overflow-y:auto', 'overflow-y:scroll') }],
+  ['eased, room as a child', { ease: true, css: PANE.replace('186px', '0'), fix: 'content:"";flex:none;height:166px' }],
+];
 button('Scroll boxes', async () => {
   const say = document.createElement('p');
   say.style.cssText = 'position:fixed;top:60px;left:16px;right:16px;z-index:3;background:#ffd';
+  const style = document.createElement('style');
+  document.head.append(style);
   document.body.append(say);
   let box: HTMLElement | null = null;
-  const show = (name: string) => {
+  const show = ([name, { css = PANE, from = 10, to = 14, ease = false, fix = '' }]: [string, Box]) => {
     box?.remove();
-    const { css, from = 4, inner = '' } = BOXES[name]!;
-    box = document.createElement('div');
-    box.style.cssText = css;
-    const rows = document.createElement('div');
-    rows.style.cssText = inner;
-    const add = (n: number) => {
-      for (let i = 0; i < n; i++) {
+    const el = (box = document.createElement('div'));
+    el.id = 'box';
+    el.style.cssText = css;
+    style.textContent = `#box::after{${fix}} #fold{display:grid;grid-template-rows:0fr;transition:grid-template-rows 300ms ease} #fold.on{grid-template-rows:1fr} #fold>div{min-height:0;overflow:hidden}`;
+    const rows = (n: number) => {
+      const all = document.createElement('div');
+      for (let i = 1; i <= n; i++) {
         const row = document.createElement('div');
-        row.textContent = `Row ${rows.childElementCount + 1}`;
+        row.textContent = `Row ${i}`;
         row.style.height = '44px';
-        rows.append(row);
+        all.append(row);
       }
+      return all;
     };
-    add(from);
-    box.append(rows);
-    document.body.append(box);
-    say.textContent = `box ${name}: 0`;
-    box.addEventListener('scroll', (e) => (say.textContent = `box ${name}: ${Math.round((e.target as HTMLElement).scrollTop)}`));
+    const held = document.createElement('div');
+    held.append(rows(from));
+    const fold = document.createElement('div');
+    if (ease) {
+      fold.id = 'fold';
+      fold.append(rows(to - from));
+      held.append(fold);
+    }
+    el.append(held);
+    document.body.append(el);
+    const tell = () => (say.textContent = `box ${name}: ${Math.round(el.scrollTop)} of ${el.scrollHeight - el.clientHeight}`);
+    el.addEventListener('scroll', tell);
+    say.textContent = `box ${name}: waiting`;
     setTimeout(() => {
-      add(30 - from);
-      say.textContent = `box ${name}: grown`;
+      if (ease) fold.className = 'on';
+      else if (to > from) held.append(rows(to - from));
+      setTimeout(tell, 900);
     }, 700);
   };
-  for (const [i, name] of Object.keys(BOXES).entries()) {
+  for (const [i, one] of BOXES.entries()) {
     const pick = document.createElement('button');
     pick.textContent = `B${i}`;
-    pick.style.cssText = `position:fixed;top:90px;left:${8 + i * 46}px;min-width:42px;min-height:28px;margin:0;z-index:4`;
-    pick.onclick = () => show(name);
+    pick.style.cssText = `position:fixed;top:90px;left:${4 + i * 42}px;min-width:38px;min-height:28px;margin:0;z-index:4`;
+    pick.onclick = () => show(one);
     document.body.append(pick);
   }
   return 'boxes';

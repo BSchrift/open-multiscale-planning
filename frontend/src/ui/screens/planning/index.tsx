@@ -123,6 +123,7 @@ function Flow(props: { week: LocalDate; current: LocalDate; tour: boolean; start
   const toSchedule = toPlace !== 0;
   // The step opens once the Inbox is counted: an empty one passes to Pick tasks, unless the step was asked for.
   const [opened, setOpened] = useState(false);
+  const [inboxDrawn, setInboxDrawn] = useState(false);
   useEffect(() => {
     if (opened || inbox === undefined) return;
     if (props.start !== undefined) setStep(props.start);
@@ -240,7 +241,7 @@ function Flow(props: { week: LocalDate; current: LocalDate; tour: boolean; start
     <FitContext.Provider value={fitHooks}>
       {
         [
-          <InboxStep key="inbox" week={week} layout={layout} onNext={() => go(1)} onEmptied={emptied} />,
+          <InboxStep key="inbox" week={week} layout={layout} onNext={() => go(1)} onEmptied={emptied} onDrawn={() => setInboxDrawn(true)} />,
           <PickStep
             key="pick"
             {...shared}
@@ -293,7 +294,9 @@ function Flow(props: { week: LocalDate; current: LocalDate; tour: boolean; start
   // The Inbox counts its items and Schedule what's left to place; at 0 the tab is muted, with no number, so 0 never
   // reads as a score.
   const tabs = (labels: readonly string[], className: string) => (
-    <nav className={className} aria-label="Planning steps" data-tour="week-steps">
+    // The tutorial's first week begins at the Inbox, so it waits till the Inbox has drawn, when it can tell what else there
+    // is to point at.
+    <nav className={className} aria-label="Planning steps" data-tour={step === 0 && !inboxDrawn ? undefined : 'week-steps'}>
       {labels.map((label, i) => {
         const n = counts[i];
         const left = i === 0 ? `${n} ${n === 1 ? 'item' : 'items'}` : `${n} to place`;

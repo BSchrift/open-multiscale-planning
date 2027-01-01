@@ -2,19 +2,19 @@
 // bundle, downloads this one as a newer build and runs it, and from it takes the next. Each is the real app: its page
 // checks the feed and downloads, its main process checks the signature and every file, and a launch picks the newest.
 
-import { generateKeyPairSync } from 'node:crypto';
-import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { _electron as electron, expect, test } from '@playwright/test';
 import type { ElectronApplication } from '@playwright/test';
 import { pastSetup } from '../../e2e/setup';
-import { packRelease, publicKeyOf } from '../../scripts/sign-release.mjs';
+import { packRelease } from '../../scripts/sign-release.mjs';
+import { testKey, withFeed } from '../../scripts/test-feed';
 
 const ROOT = join(import.meta.dirname, '../..');
 const KEYCHAIN = process.platform === 'linux' ? ['-r', join(import.meta.dirname, 'linux-keychain.cjs')] : [];
 const FEED = 'https://release.example.test';
-const KEY = generateKeyPairSync('ed25519').privateKey.export({ type: 'pkcs8', format: 'pem' }).toString();
+const KEY = testKey();
 
 let scratch: string;
 let app: ElectronApplication | undefined;
@@ -29,22 +29,8 @@ test.afterEach(async () => {
 });
 
 const scripts = (dist: string) => readdirSync(join(dist, 'assets')).filter((file) => file.endsWith('.js')).map((file) => join(dist, 'assets', file));
-
-/** This build again as the build numbered, with the feed and the key only a deployed environment's builds have. */
-function bundle(build: number, to = join(scratch, `bundle-${build}`)): string {
-  cpSync(join(ROOT, 'dist'), to, { recursive: true });
-  const file = join(to, 'version.json');
-  const info = JSON.parse(readFileSync(file, 'utf8')) as { build: number };
-  writeFileSync(file, JSON.stringify({ ...info, build, releaseKey: publicKeyOf(KEY) }));
-  let changed = 0;
-  for (const script of scripts(to)) {
-    const code = readFileSync(script, 'utf8');
-    const next = code.replaceAll('authClientId:`local-client`,', () => (changed++, `authClientId:\`local-client\`,releaseUrl:\`${FEED}\`,`)).replaceAll(`build:${info.build}`, `build:${build}`);
-    if (next !== code) writeFileSync(script, next);
-  }
-  expect(changed, "the page's config, which Vite writes into it").toBeGreaterThan(0);
-  return to;
-}
+/** This build again as the build numbered, with a feed. */
+const bundle = (build: number, to = join(scratch, `bundle-${build}`)) => withFeed(join(ROOT, 'dist'), { build, version: `0.1.0-${build}`, feed: FEED, key: KEY }, to);
 
 /** The app with the bundle inside it, as it's installed. */
 function install(build: number): string {

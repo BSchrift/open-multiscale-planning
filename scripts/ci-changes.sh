@@ -8,11 +8,12 @@
 #   - its native code: the native project, frontend/ios/, with its extensions, widgets, UI tests and the test page.
 #   - its app shell: what the iPhone's shell hash is made of (frontend/scripts/shell-hash.ts), frontend/ios/,
 #     capacitor.config.json and the packages, which hold Capacitor's plugins; and the web app's side of it, which only
-#     the iPhone runs: Capacitor's adapter, the native checks make test-ios bundles into the app, and the content
-#     security policy the build writes into the iPhone app's page as a meta tag (frontend/electron/security.ts).
-#   - what builds it and runs its tests: cap sync (ios-sync.mjs, build-lock.sh), test-target.mjs, make test-ios (the
-#     Makefile and scripts/test-ios.sh, with the local stack it starts where Docker runs, and the widgets' renders,
-#     scripts/test-widget-renders.sh, which run beside it), and .github/workflows/ci.yml and
+#     the iPhone runs: Capacitor's adapter, the native checks make test-ios bundles into the app, the content security
+#     policy the build writes into the iPhone app's page as a meta tag (frontend/electron/security.ts), and the apps'
+#     updater, which brings every phone its fixes (frontend/src/platform/appUpdates.ts, frontend/src/core/updates.ts).
+#   - what builds it and runs its tests: cap sync (ios-sync.mjs, build-lock.sh), test-target.mjs, test-feed.ts, make
+#     test-ios (the Makefile and scripts/test-ios.sh, with the local stack it starts where Docker runs, and the widgets'
+#     renders, scripts/test-widget-renders.sh, which run beside it), and .github/workflows/ci.yml and
 #     .github/actions/ios-simulator, which set up the job.
 # The rest of the web app, its build and its config run in the iPhone's WebKit as in the browser e2e's phone project,
 # which every pull request runs, so they don't run the iPhone tests, even where they branch on the iPhone or feed its
@@ -39,8 +40,9 @@ ios_input() {
     # The web app's side of the shell, which only the iPhone runs.
     frontend/src/platform/capacitor.ts | frontend/src/platform/capacitor-checks.ts) return 0 ;;
     frontend/electron/security.ts) return 0 ;;
+    frontend/src/platform/appUpdates.ts | frontend/src/core/updates.ts) return 0 ;;
     # What builds the app and runs its tests.
-    frontend/scripts/ios-sync.mjs | frontend/scripts/build-lock.sh | frontend/scripts/test-target.mjs) return 0 ;;
+    frontend/scripts/ios-sync.mjs | frontend/scripts/build-lock.sh | frontend/scripts/test-target.mjs | frontend/scripts/test-feed.ts) return 0 ;;
     scripts/test-ios.sh | scripts/test-widget-renders.sh | scripts/local-stack.sh | Makefile) return 0 ;;
     .github/workflows/ci.yml | .github/actions/ios-simulator/*) return 0 ;;
     *) return 1 ;;

@@ -142,16 +142,32 @@ describe('the apps’ updater whose code doesn’t come', () => {
     expect(load).toHaveBeenCalledTimes(4);
   });
 
-  it('says so once as a failed check, which telemetry reports, and in the diagnostic log each time', async () => {
+  // A failed check is what telemetry reports, and enough devices reporting one pages someone.
+  it('is a failed check once three more tries have failed, 41 seconds in, and is in the diagnostic log from the first', async () => {
     mac({});
     const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const updates = startAppUpdates(CONFIG, opening, fails)!;
     const seen: UpdateStatus[] = [];
     updates.subscribe(() => seen.push(updates.status()));
-    await vi.advanceTimersByTimeAsync(5 * MINUTE);
+    await vi.advanceTimersByTimeAsync(40_999);
+    expect([updates.status(), seen]).toEqual([{ state: 'idle' }, []]);
+    expect(logged.mock.calls).toEqual(Array.from({ length: 3 }, () => ["The updater didn't load", expect.any(TypeError)]));
+    await vi.advanceTimersByTimeAsync(1);
     expect(seen).toEqual([{ state: 'failed', failure: 'load' }]);
-    expect(logged.mock.calls.length).toBeGreaterThan(3);
-    expect(logged.mock.calls[0]).toEqual(["The updater didn't load", expect.any(TypeError)]);
+    await vi.advanceTimersByTimeAsync(60 * MINUTE);
+    expect(seen).toHaveLength(1);
+    expect(logged.mock.calls.length).toBeGreaterThan(6);
+  });
+
+  it('is no failed check if it loads before then', async () => {
+    mac({});
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const load = vi.fn(async (): Promise<typeof code> => (load.mock.calls.length < 4 ? fails() : code));
+    const updates = startAppUpdates(CONFIG, opening, load)!;
+    const seen: UpdateStatus[] = [];
+    updates.subscribe(() => seen.push(updates.status()));
+    await vi.advanceTimersByTimeAsync(50_999);
+    expect(seen.filter(({ state }) => state !== 'idle')).toEqual([]);
   });
 
   // Telemetry asks these before it reports anything, so they may not wait for code that isn't coming.
@@ -171,7 +187,9 @@ describe('the apps’ updater whose code doesn’t come', () => {
     const load = vi.fn(async () => (there ? code : fails()));
     const updates = startAppUpdates(CONFIG, opening, load)!;
     await vi.advanceTimersByTimeAsync(0);
-    expect(await updates.check()).toEqual({ state: 'failed', failure: 'load' });
+    // Settings says Checking… while it's still being tried.
+    expect(await updates.check()).toEqual({ state: 'checking' });
+    expect(updates.status()).toEqual({ state: 'checking' });
     there = true;
     expect(await updates.check()).toEqual({ state: 'failed', failure: 'fetch' });
     expect(feed).toHaveBeenCalledOnce();

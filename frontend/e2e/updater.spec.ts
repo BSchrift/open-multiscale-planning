@@ -38,6 +38,8 @@ async function openApp(page: Page) {
   await page.goto('/');
 }
 const installed = (page: Page) => page.evaluate(() => (window as unknown as { installed: unknown[] }).installed);
+/** Ten seconds after its code came, which may be after the page is up. */
+const takes = (page: Page) => expect.poll(async () => (await page.clock.runFor(10_000), installed(page))).toEqual([MANIFEST]);
 
 test('the website never asks for the updater, whichever screen it opens', async ({ page }) => {
   const asked: string[] = [];
@@ -53,8 +55,7 @@ test("an app whose data doesn't open still takes an update", async ({ page }) =>
   await openApp(page);
   await expect(page.getByText("Couldn't open your data. Restart the app to try again.")).toBeVisible();
   expect(await installed(page)).toEqual([]);
-  await page.clock.runFor(10_000);
-  await expect.poll(() => installed(page)).toEqual([MANIFEST]);
+  await takes(page);
 });
 
 test("an app whose page doesn't start at all still takes an update", async ({ page }) => {
@@ -66,8 +67,7 @@ test("an app whose page doesn't start at all still takes an update", async ({ pa
   page.on('pageerror', (error) => errors.push(error.message));
   await openApp(page);
   await expect.poll(() => errors.length).toBeGreaterThan(0);
-  await page.clock.runFor(10_000);
-  await expect.poll(() => installed(page)).toEqual([MANIFEST]);
+  await takes(page);
 });
 
 // Safari's engine, which the phone's run is in, never asks again for a file that failed in the same page.
@@ -82,6 +82,5 @@ test("an app whose updater doesn't load asks for its other copy, says so in the 
   // Saved a second after it's said.
   await expect.poll(async () => (await page.clock.runFor(1_000), page.evaluate(() => localStorage.getItem('multiscale.diagnostic-log')))).toContain("The updater didn't load");
   await expect.poll(() => asked).toEqual(['', '?again']);
-  await page.clock.runFor(10_000);
-  await expect.poll(() => installed(page)).toEqual([MANIFEST]);
+  await takes(page);
 });

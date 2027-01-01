@@ -221,6 +221,24 @@ final class NativeUITests: XCTestCase {
         run("Share long", expect: "shared-long:21000:19999:cut")
     }
 
+    /// How every phone gets every fix: the app finds an update in its feed by itself, checks and installs it, runs it from
+    /// the next launch, and from there takes the next. scripts/test-ios.sh runs it alone and last, on an app given a feed
+    /// on the Mac, since only an app built for a deployment has one, and since the app runs what it leaves installed.
+    func testTheAppTakesAnUpdateFromItsFeedRunsItFromTheNextLaunchAndTakesTheNext() throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["MULTISCALE_FEED"] == "YES", "needs an app with a feed, which scripts/test-ios.sh makes for a run of its own")
+        let app = launchApp(seed: "Seed today")
+        for version in ["0.1.0-inside", "0.2.0-first"] {
+            app.open("Settings")
+            exists(app.labeled("Version \(version)"))
+            // Ten seconds after the launch, with nothing tapped, and the time its files take.
+            exists(app.labeled("An update is ready. It starts the next time Multiscale opens."), timeout: launchPatience)
+            app.terminate()
+            app.launchToToday()
+        }
+        app.open("Settings")
+        exists(app.labeled("Version 0.3.0-second"))
+    }
+
     /// The Control Center button's intent, run in the app's process as iOS runs it when the button is tapped, opens
     /// Capture. The script checks the button's extension is in the app.
     // shortcut: Control Center itself isn't driven. On CI's Simulator a tapped control now and then never opened the app,

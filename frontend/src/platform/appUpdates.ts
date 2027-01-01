@@ -17,7 +17,7 @@ export const NativeUpdates = registerPlugin<UpdatesPlugin>('MultiscaleUpdates');
  */
 const loadCode = (second: boolean): Promise<typeof import('../core/updates')> => (second ? import('../core/updates?again') : import('../core/updates'));
 
-/** How long after each failure to ask again: the last for each one after. */
+/** How long after each failure to ask again: the last for each one after, when it also counts as a failed check. */
 const AGAIN_MS = [1_000, 10_000, 30_000, 10 * 60_000];
 
 /**
@@ -30,12 +30,17 @@ export function startAppUpdates({ releaseUrl, downloadsUrl, version, build, shel
   if (!platform || !releaseUrl || !version || !build || !shell) return;
 
   let real: Updater | undefined;
-  let failed: UpdateStatus | undefined;
+  // What it says until then.
+  let waiting: UpdateStatus = { state: 'idle' };
   let tries = 0;
   let coming: Promise<void> | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const listeners = new Set<() => void>();
   const changed = () => listeners.forEach((listener) => listener());
+  const say = (status: UpdateStatus) => {
+    waiting = status;
+    changed();
+  };
   const download = mac && downloadsUrl ? { download: `${downloadsUrl}/Multiscale.dmg` } : {};
 
   const start = async () => {
@@ -57,12 +62,11 @@ export function startAppUpdates({ releaseUrl, downloadsUrl, version, build, shel
         ...download,
       });
     } catch (error) {
-      // To the diagnostic log (watchErrors), and as a failed check to telemetry, once.
+      // To the diagnostic log (watchErrors). Telemetry reports a failed check, and enough devices that say one page
+      // someone, so a file that comes on a later try isn't one.
       console.error("The updater didn't load", error);
-      timer = setTimeout(() => void begin(), AGAIN_MS[Math.min(tries, AGAIN_MS.length) - 1]);
-      if (failed) return;
-      failed = { state: 'failed', failure: 'load' };
-      changed();
+      timer = setTimeout(() => void begin(), AGAIN_MS[tries - 1] ?? AGAIN_MS.at(-1));
+      if (tries >= AGAIN_MS.length && waiting.state !== 'failed') say({ state: 'failed', failure: 'load' });
       return;
     }
     real = made;
@@ -75,14 +79,17 @@ export function startAppUpdates({ releaseUrl, downloadsUrl, version, build, shel
   return {
     version,
     ...download,
-    status: () => real?.status() ?? failed ?? { state: 'idle' },
+    status: () => real?.status() ?? waiting,
     subscribe(listener) {
       listeners.add(listener);
       return () => void listeners.delete(listener);
     },
     async check() {
-      if (!real) await begin();
-      return real ? real.check() : failed!;
+      if (!real) {
+        say({ state: 'checking' });
+        await begin();
+      }
+      return real ? real.check() : waiting;
     },
     apply: async () => real?.apply(),
     // Each answers once for a page, so what no code is here to hear is left for the next. Telemetry waits for the first.

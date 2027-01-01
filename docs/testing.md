@@ -163,9 +163,6 @@ Each feature area has its own page, so changes to different areas don't touch th
   link held until the page is ready ([testing/mac-app.md](testing/mac-app.md)). Each needs a way into the main process
   the e2e build doesn't have yet, or a signed build.
 - **Phone in the stack layer.** Two-device sync, photos and Google Calendar run at desktop size only; the phone's screens for them are the same components.
-- **Over-the-air updates on the iPhone** only happen in builds with a release feed, which the local layer doesn't have.
-  `src/platform/appUpdates.test.ts` and `src/core/updates.test.ts` cover the page's side, and nothing the app's. The Mac
-  app's are tested end to end on a copy of the build given a feed (`electron/e2e/updates.spec.ts`).
 - **Away dates' effect** (reminders muted, pace and reliability leaving them out) has component tests (`settings.test.tsx`, `today.prompts.test.tsx`) but no end-to-end test.
 - **Connecting Google Calendar in first run** is tested with stand-ins for Google and the server. The real consent needs a
   sign-in, so it's for the stack layer.
@@ -195,15 +192,16 @@ runs. `scripts/ci-changes.sh` decides, in CI's changes job, and the run's summar
 - **The app shell:** what the iPhone's shell hash is made of (`frontend/scripts/shell-hash.ts`): `frontend/ios/`,
   `capacitor.config.json` and the packages, which hold Capacitor's plugins. And the web app's side of it, which only the
   iPhone runs: Capacitor's adapter, `frontend/src/platform/capacitor.ts`, the native checks `make test-ios` bundles
-  into the app, `capacitor-checks.ts`, and the content security policy the build writes into the iPhone app's page as a
-  meta tag, `frontend/electron/security.ts`.
+  into the app, `capacitor-checks.ts`, the content security policy the build writes into the iPhone app's page as a
+  meta tag, `frontend/electron/security.ts`, and the apps' updater, which brings every phone its fixes,
+  `frontend/src/platform/appUpdates.ts` and `frontend/src/core/updates.ts`.
 - **What runs the tests:** `cap sync`'s scripts, `make test-ios`'s scripts, the Makefile, `ci.yml` and the job's steps,
   `.github/actions/ios-simulator`.
 
 Everything else skips them: the web app's code in `frontend/src`, its styles, its entry, its build (`vite.config.ts`,
 `index.html`) and `config/`. That includes code that branches on the iPhone (the shell, the keyboard, the safe area,
 the phone's text size) and code whose work native code takes in (the database and queries the plugin's SQLite runs,
-reminders, the widgets' snapshot and actions, the share queue, app links and over-the-air updates). Main runs the
+reminders, the widgets' snapshot and actions, the share queue and app links). Main runs the
 iPhone tests on every push, after the merge.
 
 **A change the iPhone would see.** Give a pull request the `ios` label when it changes a flow an iPhone test walks

@@ -93,7 +93,17 @@ npx esbuild src/platform/capacitor-checks.ts --bundle --format=esm --target=es20
 # Something to share that needs no network.
 echo '<!doctype html><title>Share me</title><p>Share me</p>' > "$work/index.html"
 port="$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')"
-python3 -m http.server "$port" --bind 127.0.0.1 --directory "$work" >/dev/null 2>&1 &
+# Python's own server, but any page may read what it serves, as the app's page does its feed.
+python3 - "$port" "$work" >/dev/null 2>&1 <<'EOF' &
+import functools, http.server, sys
+
+class Handler(http.server.SimpleHTTPRequestHandler):
+    def end_headers(self):
+        self.send_header("Access-Control-Allow-Origin", "*")
+        super().end_headers()
+
+http.server.ThreadingHTTPServer(("127.0.0.1", int(sys.argv[1])), functools.partial(Handler, directory=sys.argv[2])).serve_forever()
+EOF
 server=$!
 
 # What the Simulator, then the Mac, said of starting processes in the last minutes given, for a page that never came. The
@@ -226,6 +236,27 @@ for extensions in $runs; do
   [ -n "$bundle" ] || ! grep -q 'never loaded its page' "$work/test.log" || held 10
   [ -z "$bundle" ] || report "$bundle" "$extensions"
   [ "$status" = 0 ] || exit "$status"
+
+  # Last, since what it leaves installed is what the app then runs: the app takes two updates, from a feed on this Mac.
+  # Only an app built for a deployment has a feed and the key its releases are signed with, so the built app is given both,
+  # and signed again over the change.
+  if [ "$ENV" = local ] && [ "$extensions" = YES ] && [[ -z "${MULTISCALE_ONLY:-}" || "$MULTISCALE_ONLY" == NativeUITests* ]]; then
+    echo "== Updates =="
+    cp -R "$app" "$work/App.app"
+    node scripts/test-feed.ts "$app/public" "$work" "http://127.0.0.1:$port"
+    codesign --force --sign - --preserve-metadata=identifier,entitlements,flags "$app"
+    xcrun simctl install "$device" "$app"
+    results=()
+    [ -z "$bundle" ] || { bundle="$IOS_RESULTS/updates.xcresult"; rm -rf "$bundle"; results=(-resultBundlePath "$bundle"); }
+    status=0
+    TEST_RUNNER_MULTISCALE_EXTENSIONS="$extensions" TEST_RUNNER_MULTISCALE_FEED=YES xcodebuild test-without-building "${build_settings[@]}" -destination "id=$device" \
+      -only-testing:MultiscaleUITests/NativeUITests/testTheAppTakesAnUpdateFromItsFeedRunsItFromTheNextLaunchAndTakesTheNext ${results[@]+"${results[@]}"} 2>&1 || status=$?
+    # The next build copies only what has changed since this one, so the app goes back to how this one left it.
+    rm -rf "$app"
+    mv "$work/App.app" "$app"
+    [ -z "$bundle" ] || report "$bundle" "$extensions, updates"
+    [ "$status" = 0 ] || exit "$status"
+  fi
 
   xcrun simctl delete "$device"
   device=""

@@ -1,0 +1,1 @@
+After you rename a tag, a screen filtered by it stays filtered.

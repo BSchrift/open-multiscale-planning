@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { getRecord, getSettings, SETTINGS_ID, updateSettings } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import { tagColour } from '../../../core/tags';
-import { renderScreen, sayDelete } from '../../app/testing';
+import { renderApp, renderScreen, sayDelete } from '../../app/testing';
 import type { Harness } from '../../app/testing';
 
 afterEach(() => {
@@ -209,6 +209,69 @@ describe.each(['desktop', 'phone'] as const)('Settings › Tags, on %s', (layout
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await screen.findByRole('button', { name: 'Rename tag town' });
     expect(JSON.parse(localStorage.getItem('multiscale.tagFilter')!).tags).toEqual(['town', 'calls']);
+  });
+});
+
+describe('a screen filtered by a tag that is renamed in Settings', () => {
+  const tab = (name: string) => within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: new RegExp(`^${name}`) });
+  const filter = () => JSON.parse(localStorage.getItem('multiscale.tagFilter') ?? 'null')?.tags as string[] | undefined;
+  /** The app on the Inbox, showing only these tags, then in Settings. The Inbox stays open behind it, as every tab does. */
+  const openSettings = async (...tags: string[]) => {
+    localStorage.setItem('multiscale.tagFilter', JSON.stringify({ tags, match: 'any', day: '2026-11-02' }));
+    await renderApp({ now: NOW, seed, initial: { area: 'inbox', params: {} } });
+    await screen.findByRole('button', { name: `Filter by tag, showing only #${tags[0]}` });
+    await userEvent.click(tab('Settings'));
+  };
+  const rename = async (from: string, to: string) => {
+    await userEvent.click(await screen.findByRole('button', { name: `Rename tag ${from}` }));
+    const field = screen.getByRole('textbox', { name: `Rename tag ${from}` });
+    await userEvent.clear(field);
+    await userEvent.type(field, `${to}{Enter}`);
+  };
+
+  it('stays filtered by its new name, and by the old one after Undo', async () => {
+    await openSettings('town');
+    await rename('town', 'city');
+    await screen.findByText('Renamed #town to #city.');
+    await screen.findByRole('button', { name: 'Rename tag city' });
+    expect(filter()).toEqual(['city']);
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await screen.findByRole('button', { name: 'Rename tag town' });
+    expect(filter()).toEqual(['town']);
+    await userEvent.click(tab('Inbox'));
+    expect(await screen.findByRole('button', { name: 'Filter by tag, showing only #town' })).toBeVisible();
+  });
+
+  it('is filtered by the one they became after a merge', async () => {
+    await openSettings('errand');
+    await rename('errand', 'errands');
+    await userEvent.click(await screen.findByRole('button', { name: 'Merge into #errands' }));
+    await screen.findByText('Merged #errand into #errands.');
+    await userEvent.click(tab('Inbox'));
+    expect(await screen.findByRole('button', { name: 'Filter by tag, showing only #errands' })).toBeVisible();
+  });
+
+  it('stops at a tag deleted after a merge into it was undone, rather than going on to the other', async () => {
+    await openSettings('errands');
+    await rename('errand', 'errands');
+    await userEvent.click(await screen.findByRole('button', { name: 'Merge into #errands' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete tag errands' }));
+    await sayDelete('#errands');
+    await screen.findByText('Deleted #errands from 2 tasks and 1 note.');
+    await userEvent.click(tab('Inbox'));
+    await screen.findByRole('button', { name: 'Filter by tag, showing all' });
+    expect(filter()).toBeUndefined();
+  });
+
+  it('still stops filtering by a tag that was deleted, and says so', async () => {
+    await openSettings('calls');
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete tag calls' }));
+    await sayDelete('#calls');
+    await screen.findByText('Deleted #calls from 1 task.');
+    await userEvent.click(tab('Inbox'));
+    expect((await screen.findAllByText('No item has #calls any more, so every item shows again.'))[0]).toBeVisible();
+    expect(filter()).toBeUndefined();
   });
 });
 

@@ -220,6 +220,7 @@ DoneUITests and AnalyticsUITests are both in ReviewUITests.swift.
 | --- | --- | --- |
 | `testDiagnosticsMeasureMemoryAndReportARunThatWasKilled` | none | MetricKit's memory diagnostics, and a run that iOS killed reported once on the next launch. |
 | `testEnergyReportsWaitForThePageThroughARestartAndGoOnce` | none | MetricKit's energy report is held through a relaunch until the page takes it, and sent once. |
+| `testTheAppGoesOnOnceItsEnergyPluginIsFreed` | none | The plugin that listens to MetricKit can be freed, as closing the app frees it, without crashing the app. |
 | `testNotificationPermissionThenCancelThenActionReachesTheApp` | none | The iOS permission dialog, scheduling and cancelling a pending notification, and its Done action reaching the page from the Home Screen. |
 | `testReplacingTheRemindersNeverLeavesOneThatStaysUnscheduled` | none | Replacing the scheduled notification list on iOS never drops a reminder, even when scheduling fails. |
 | `testTokensRoundTripThroughTheKeychain` | none | Sign-in tokens are written to and read back from the iOS keychain. |

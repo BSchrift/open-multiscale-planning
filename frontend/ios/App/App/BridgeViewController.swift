@@ -642,6 +642,7 @@ class ChecksPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "openCapture", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "share", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "deliverEnergy", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "closeEnergy", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "batteryMarks", returnType: CAPPluginReturnPromise),
     ]
 
@@ -676,6 +677,14 @@ class ChecksPlugin: CAPPlugin, CAPBridgedPlugin {
                 daily: [["day": "2026-11-15", "cpuSeconds": 100.5, "backgroundSeconds": 40.0, "cellularBytes": 2_000_000.0]],
                 exceptions: [["kind": "cpu", "cpuSeconds": 90.0, "callStackTree": ["callStacks": [["threadAttributed": true, "callStackRootFrames": [frame]]]]]]
             )
+            call.resolve()
+        }
+    }
+
+    /// The energy plugin loaded and then freed, as iOS frees every plugin while the app closes.
+    @objc func closeEnergy(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            autoreleasepool { EnergyPlugin().load() }
             call.resolve()
         }
     }

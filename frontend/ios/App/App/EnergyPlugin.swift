@@ -2,12 +2,33 @@ import Capacitor
 import MetricKit
 import UIKit
 
+/// MetricKit's one subscriber, there as long as the process and never taken out, which hands on what comes. MetricKit takes
+/// a subscriber out later, on a queue of its own, so one that took itself out as it was freed had gone by then, and the app
+/// crashed each time it was closed.
+private final class EnergySubscriber: NSObject, MXMetricManagerSubscriber {
+    static let shared: EnergySubscriber = {
+        let subscriber = EnergySubscriber()
+        MXMetricManager.shared.add(subscriber)
+        return subscriber
+    }()
+
+    func didReceive(_ payloads: [MXMetricPayload]) {
+        let days = payloads.map(EnergyPlugin.day)
+        DispatchQueue.main.async { EnergyPlugin.store(daily: days) }
+    }
+
+    func didReceive(_ payloads: [MXDiagnosticPayload]) {
+        let exceptions = payloads.flatMap(EnergyPlugin.exceptions)
+        DispatchQueue.main.async { EnergyPlugin.store(exceptions: exceptions) }
+    }
+}
+
 /// What drains the battery, for telemetry (docs/performance.md, Battery): the battery's state each minute, and MetricKit's
 /// reports, which iOS delivers about once a day after the day they cover. Each report becomes plain seconds and bytes
 /// here, from MetricKit's typed measurements, so the numbers don't depend on the phone's region. Reports are kept until
 /// the page takes them, since one can arrive before the page loads, or in a run that ends before telemetry sends it.
 @objc(MultiscaleEnergyPlugin)
-class EnergyPlugin: CAPPlugin, CAPBridgedPlugin, MXMetricManagerSubscriber {
+class EnergyPlugin: CAPPlugin, CAPBridgedPlugin {
     let identifier = "MultiscaleEnergyPlugin"
     let jsName = "MultiscaleEnergy"
     let pluginMethods: [CAPPluginMethod] = [
@@ -19,11 +40,7 @@ class EnergyPlugin: CAPPlugin, CAPBridgedPlugin, MXMetricManagerSubscriber {
     private static let kept = 31
 
     override func load() {
-        MXMetricManager.shared.add(self)
-    }
-
-    deinit {
-        MXMetricManager.shared.remove(self)
+        _ = EnergySubscriber.shared
     }
 
     /// Plugged in or not, Low Power Mode, and how hot the phone runs. Battery monitoring is on only while it's read.
@@ -55,16 +72,6 @@ class EnergyPlugin: CAPPlugin, CAPBridgedPlugin, MXMetricManagerSubscriber {
             UserDefaults.standard.removeObject(forKey: Self.key)
             call.resolve(held)
         }
-    }
-
-    func didReceive(_ payloads: [MXMetricPayload]) {
-        let days = payloads.map(Self.day)
-        DispatchQueue.main.async { Self.store(daily: days) }
-    }
-
-    func didReceive(_ payloads: [MXDiagnosticPayload]) {
-        let exceptions = payloads.flatMap(Self.exceptions)
-        DispatchQueue.main.async { Self.store(exceptions: exceptions) }
     }
 
     /// Adds reports to those kept, on the main thread, where reports() takes them.

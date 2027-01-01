@@ -29,6 +29,7 @@ const Checks = registerPlugin<{
   openCapture(): Promise<void>;
   share(options: { text: string }): Promise<void>;
   deliverEnergy(): Promise<void>;
+  closeEnergy(): Promise<void>;
   batteryMarks(): Promise<{ marks: unknown[] }>;
 }>('MultiscaleChecks');
 /** The widgets plugin's debug-only hooks (WidgetsPlugin.swift): what the snapshot holds, a widget button's tap, a refresh. */
@@ -393,6 +394,11 @@ button('Deliver energy', async () => {
   await platform.energy!.reports!();
   await Checks.deliverEnergy();
   return 'energy:delivered';
+});
+// The energy plugin freed, as it is when the app closes. What crashed came just after, so the UI test goes on to another.
+button('Close energy', async () => {
+  await Checks.closeEnergy();
+  return 'energy:closed';
 });
 // The reports kept, as telemetry sends them, each handed over once, and the battery's state.
 button('Energy', async () => {

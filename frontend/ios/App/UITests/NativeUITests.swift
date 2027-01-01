@@ -46,6 +46,13 @@ final class NativeUITests: XCTestCase {
         run("Energy", expect: "energy:ok")
     }
 
+    /// Closing the app frees its plugins, and the energy one crashed it then, which TestFlight told the person about.
+    func testTheAppGoesOnOnceItsEnergyPluginIsFreed() {
+        run("Close energy", expect: "energy:closed")
+        run("Deliver energy", expect: "energy:delivered")
+        run("Energy", expect: "energy:ok")
+    }
+
     func testNotificationPermissionThenCancelThenActionReachesTheApp() {
         // The script gives each run a new Simulator, so the dialog shows, unless a test that ran first already allowed it.
         allowNotifications(on: app)

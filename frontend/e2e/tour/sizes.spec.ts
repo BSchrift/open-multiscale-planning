@@ -33,6 +33,8 @@ async function covered(page: Page) {
   if (!(await her.locator('path').count())) return { drawn: 0, over: {} };
   // Whatever is moving is held where it is, so the two pictures differ only by her. What starts as the rest is held is
   // held too, so it's again and again till nothing has changed.
+  // Not before the card has come in, which on a slow machine has yet to begin: held there, none of it would be seen.
+  await page.waitForFunction(() => document.querySelector('.tour')!.getAnimations({ subtree: true }).every((a) => a.playState !== 'running' || a.effect!.getComputedTiming().endTime === Infinity));
   const held = (on: boolean) => page.evaluate((stop) => document.getAnimations().forEach((a) => (stop ? a.pause() : a.playState === 'paused' && a.play())), on);
   const shown = (on: boolean) => her.evaluate((e, to) => void (e.style.display = to ? '' : 'none'), on); // Not by its visibility, which would fade.
   await held(true);
@@ -269,19 +271,18 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
         { type: 'week_pick', id: `pick:${WEEK}:left`, fields: { week_start: WEEK, task_id: 'left', minutes: 45 } },
       ];
       await opened(page, [SET_UP, ...left], { 'multiscale.tour.first-week': { here: true, pages: ['hours', 'mind', 'inbox', 'process', 'kinds', 'soon'] }, [`multiscale.planning.step.${WEEK}`]: '1' }, true);
-      await steps('pick-list');
       // Something's in the week already, so what fits is said straight after.
-      await steps('week-room');
+      await steps('pick-list', 'week-room');
       await press(page.getByRole('button', { name: 'Continue to scheduling' }));
       await steps('schedule-block', 'schedule-other', 'schedule-remove', 'schedule-place');
       await press(page.getByRole('button', info.project.name === 'phone' ? { name: 'Continue to review' } : { name: 'Next step', exact: true }).last());
       await steps('review-unscheduled', 'review-week');
-      // Back at Pick with more than there are hours for, that's said instead of what fits.
-      await page.evaluate(() => localStorage.setItem('multiscale.tour.first-week', JSON.stringify({ here: true, pages: ['hours', 'mind', 'inbox', 'process', 'kinds', 'soon', 'pick'] })));
+      // As there's more in the week than there are hours for, that's said instead of what fits, wherever they are in planning.
+      await page.evaluate(() => localStorage.setItem('multiscale.tour.first-week', JSON.stringify({ here: true, pages: ['hours', 'mind', 'inbox', 'process', 'kinds', 'soon', 'pick', 'schedule', 'review'] })));
       await seed(page, [{ type: 'task', id: 'much', fields: { kind: 'one_off', title: 'Clear the garage', estimate_min: 7200 } }, { type: 'week_pick', id: `pick:${WEEK}:much`, fields: { week_start: WEEK, task_id: 'much', minutes: 7200 } }]);
-      await press(page.getByRole('navigation', { name: 'Planning steps' }).getByRole('button', { name: /Pick/ }));
       await steps('week-fit');
       // And not both.
+      await press(page.getByRole('navigation', { name: 'Planning steps' }).getByRole('button', { name: /Pick/ }));
       await page.waitForTimeout(700);
       await gone(page);
       done();
@@ -371,8 +372,7 @@ const rests = (page: Page) =>
 test('does each move once and rests, with nothing left running, and is gone with the tour', async ({ page }) => {
   await around(page);
   const was = await drawing(page);
-  await page.waitForTimeout(200);
-  expect(await drawing(page)).not.toBe(was);
+  await expect.poll(() => drawing(page), { intervals: [50] }).not.toBe(was);
   await rests(page);
   expect(await page.evaluate(() => document.getAnimations().filter((a) => (a.effect as KeyframeEffect).target?.closest('.tour')).map((a) => {
     const { target, pseudoElement } = a.effect as KeyframeEffect;

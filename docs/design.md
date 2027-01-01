@@ -764,10 +764,12 @@ has only what says whether there is (`needed.ts`, `load.tsx`), and none of the n
   starts, setup's two pages, Today or planning a stretch, and begins at once. One shown again is kept in memory only: left
   part way, nothing of it comes back another day. Started over, they come in turn on that device, as for somebody new.
 - **Looking round changes nothing.** Planning opened by a tutorial starts at its first step, and keeps no step, no time and no
-  automatic pick until the person changes something in it themselves. A step with nothing to point at is passed over.
+  automatic pick until the person changes something in it themselves. A step with nothing to point at is passed over, once its page
+  says it has drawn (`app/drawn.ts`): a slow page is waited for as long as it takes, with Skip in reach.
 - **What comes in the middle changes nothing** (`e2e/tour/interrupted.spec.ts`). A key too many after a card presses no button:
   focus goes to a field or a heading. A card goes when its page does, or when something is opened over it from outside, and
-  what was opened then has the cursor. Around the app goes to each tab's first page, and puts back what was open.
+  what was opened then has the cursor. Around the app puts each tab's first page over what was open
+  there, and takes it off again at the end.
 - **It's never shown to somebody who was here before it**, unless they ask: not on a second device, nor to somebody who
   signs in part way through setup.
 - **Its colours are the app's** (`styles/tokens.css`), so it goes with whichever are chosen. Mosa's coat is her own

@@ -4,7 +4,7 @@
 import { expect, onMac, test } from '../platform';
 import type { Page } from '@playwright/test';
 import { HISTORY } from '../../src/core/history-testing';
-import { account, readRecord } from '../seed';
+import { account, addTo, openGoal, planStretch, readRecord } from '../seed';
 import type { Seed } from '../seed';
 import { backend, openSignedIn } from '../sign-out';
 import { AROUND, at, firstStretch, gone, kept, nav, next, press, rows, settings, show, skip, startOver, through, tip, used } from './tutorials';
@@ -94,6 +94,8 @@ test('a link that closes the page under a card closes the card too, and leaves n
     await at(page, { 'first-week': 'hours-free', 'first-stretch': 'stretch-dates', around: 'capture' }[id]);
     await follow(page, id === 'around' ? { screen: 'plan' } : { screen: 'today' });
     await gone(page);
+    // The page that came has the focus, so a screen reader and the keys go on from there.
+    await expect(page.locator(':focus')).toHaveCount(1);
     if (id === 'around') await press(page, 'Save and exit');
     await nav(page).getByRole('button', { name: /^Today/ }).click();
     await page.waitForTimeout(1200);
@@ -119,36 +121,135 @@ test('Capture, opened from outside over a card, takes what is typed', async ({ p
   await expect(nav(page).getByRole('button', { name: /^Inbox,? 1/ })).toBeVisible();
 });
 
-test('goes round the app from each page’s start, and leaves what was open where it was', async ({ page }, info) => {
+test("goes round the app from each page's start, and leaves what was open as it was, what's typed in it too", async ({ page }, info) => {
   const phone = info.project.name === 'phone';
+  test.setTimeout(60_000);
   await used(page, phone, ONE_OFF);
-  await nav(page).getByRole('button', { name: 'Plan', exact: true }).click();
-  const pane = page.locator('.pane[aria-hidden="false"]');
-  await pane.getByRole('button', { name: /^Current plan/ }).click();
-  const open = pane.getByRole('heading', { level: 1, name: 'Current plan' });
-  await expect(open).toBeVisible();
+  await openGoal(page, 'A home we like');
+  // On phone the form is a sheet over the tab bar, so there's no leaving it open.
+  const field = page.getByRole('form', { name: 'Add project' }).getByLabel('Name');
+  if (!phone) {
+    await addTo(page, 'A home we like', 'Add project');
+    await field.fill('Lay the patio');
+  }
   await settings(page, phone);
   await show(page, 'around');
-  expect(await through(page)).toEqual(AROUND);
+  await at(page, 'capture');
+  await next(page);
+  await at(page, 'inbox-list');
+  await next(page);
+  await at(page, 'plan-cards');
+  if (!onMac) {
+    // The browser's Back is the tutorial's still, over pages of its own.
+    await page.goBack();
+    await at(page, 'skip');
+    await page.goBack();
+    await at(page, 'plan-cards');
+  }
+  expect(await through(page)).toEqual(AROUND.slice(2));
   await nav(page).getByRole('button', { name: 'Plan', exact: true }).click();
-  await expect(open).toBeVisible();
+  await expect(page.locator('.pane[aria-hidden="false"]').getByRole('heading', { level: 1, name: 'A home we like' })).toBeVisible();
+  if (!phone) {
+    await expect(field).toHaveValue('Lay the patio');
+    await field.fill('');
+  }
+  if (onMac) return;
+  // And then the page's: from the goal to the cards.
+  await page.goBack();
+  await expect(page.locator('.pane[aria-hidden="false"]').getByRole('heading', { level: 1, name: 'Plan', exact: true })).toBeVisible();
 });
 
-test('on a slow device no page is left out', async ({ page }, info) => {
-  test.skip(onMac || info.project.name === 'phone', 'Where the database is in a worker, which can be slowed');
+test('the first time round, a notification that takes them elsewhere ends it, rather than bring its first card back', async ({ page }, info) => {
+  test.skip(onMac, "The Mac app's pages are its own, so the link can't be stood in for");
+  await links(page);
+  await used(page, info.project.name === 'phone');
+  await page.evaluate(() => localStorage.setItem('multiscale.tour.first-week', JSON.stringify({ pages: [], here: true, over: 'skipped' })));
+  await page.goto('/');
+  await at(page, 'capture');
+  await next(page);
+  await at(page, 'inbox-list');
+  await follow(page, { screen: 'today' });
+  await gone(page);
+  await page.waitForTimeout(1200);
+  await gone(page);
+  await expect(nav(page).getByRole('button', { name: /^Today/ })).toHaveAttribute('aria-current', 'page');
+});
+
+test("a tap on the lit Finish only goes on when it's shown again, and finishes the stretch the first time", async ({ page }, info) => {
+  const phone = info.project.name === 'phone';
   test.setTimeout(90_000);
-  await page.addInitScript(() => {
-    const post = Worker.prototype.postMessage;
-    Worker.prototype.postMessage = function (this: Worker, ...args: [unknown]) {
-      const wait = (window as unknown as { slow?: number }).slow;
-      if (wait) setTimeout(() => post.apply(this, args), wait);
-      else post.apply(this, args);
-    } as typeof post;
+  await used(page, phone);
+  const before = await kept(page);
+  const steps = page.getByRole('navigation', { name: 'Planning steps' });
+  const toFinish = async () => {
+    for (const on of ['Practices', 'Projects', 'Finish']) {
+      await through(page);
+      await steps.getByRole('button', { name: new RegExp(on) }).click();
+    }
+    await at(page, 'stretch-finish');
+    const { x, y, width, height } = (await page.locator('[data-tour="stretch-finish"]').filter({ hasText: /^Finish$/ }).boundingBox())!;
+    await page.mouse.click(x + width / 2, y + height / 2);
+    await gone(page);
+  };
+  await show(page, 'first-stretch');
+  await toFinish();
+  await page.waitForTimeout(300);
+  await expect(steps).toBeVisible();
+  await press(page, 'Save and exit');
+  expect(await kept(page)).toEqual(before);
+
+  await page.evaluate(() => {
+    for (const id of ['first-week', 'around']) localStorage.setItem(`multiscale.tour.${id}`, JSON.stringify({ pages: [], here: true, over: 'skipped' }));
   });
-  await used(page, false, ONE_OFF);
-  await page.evaluate(() => Object.assign(window, { slow: 150 }));
-  await show(page, 'around');
-  expect(await through(page)).toEqual(AROUND);
+  await page.goto('/');
+  await nav(page).getByRole('button', { name: 'Plan', exact: true }).click();
+  await planStretch(page, page.locator('.pane[aria-hidden="false"]'));
+  await toFinish();
+  await expect(page.getByText(/^Your plan for .* is set\./)).toBeVisible();
+});
+
+test.describe('on a slow device', () => {
+  test.skip(({ isMobile }) => onMac || !!isMobile, 'Where the database is in a worker, which can be slowed');
+
+  /** Each thing asked of the database takes so much longer, once it's said to. */
+  async function slowed(page: Page, by: number) {
+    await page.addInitScript(() => {
+      const post = Worker.prototype.postMessage;
+      Worker.prototype.postMessage = function (this: Worker, ...args: [unknown]) {
+        const wait = (window as unknown as { slow?: number }).slow;
+        if (wait) setTimeout(() => post.apply(this, args), wait);
+        else post.apply(this, args);
+      } as typeof post;
+    });
+    await used(page, false, ONE_OFF);
+    await page.evaluate((slow) => Object.assign(window, { slow }), by);
+  }
+
+  test('no page is left out, however long it takes', async ({ page }) => {
+    test.setTimeout(150_000);
+    await slowed(page, 400);
+    await show(page, 'around');
+    expect(await through(page)).toEqual(AROUND);
+  });
+
+  for (const way of ['Escape', 'Skip tutorial'])
+    test(`${way} ends it while a page is waited for`, async ({ page }) => {
+      test.setTimeout(90_000);
+      await slowed(page, 400);
+      await show(page, 'around');
+      await at(page, 'capture');
+      await next(page);
+      await expect(page.locator('.tour .tour-tip[data-step]')).toHaveCount(0);
+      if (way === 'Escape') await page.keyboard.press('Escape');
+      else {
+        await expect(page.getByRole('button', { name: way })).toBeVisible();
+        if (process.env.SHOTS_DIR) await page.screenshot({ path: `${process.env.SHOTS_DIR}/waiting.png` });
+        await press(page, way);
+      }
+      await gone(page);
+      await page.waitForTimeout(3000);
+      await gone(page);
+    });
 });
 
 test('goes on with no connection', async ({ page, context }, info) => {

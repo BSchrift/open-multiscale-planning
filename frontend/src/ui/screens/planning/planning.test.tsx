@@ -689,6 +689,27 @@ describe('the Review step', () => {
       expect(localStorage.getItem(STEP)).toBe('3');
     });
 
+    it('goes on looking as another device, or the app itself, changes the week', async () => {
+      const { t, close } = await look();
+      const other = await openTestDb();
+      const there = fixedClock('2026-11-02T19:00:00Z', 'America/Chicago');
+      await transact(other, there, (w) => w.create('time_block', { task_id: 't1', start: '2026-11-04T16:00:00Z', end: '2026-11-04T17:00:00Z', tz: 'America/Chicago' }, 'theirs'));
+      const server = fakeSyncServer({ now: () => Date.parse('2026-11-03T00:00:00Z') });
+      await runSync(other, server.send);
+      await act(async () => void (await runSync(t.db, server.send)));
+      await act(async () => transact(t.db, t.clock, (w) => w.automatic.create('time_block', { task_id: 't2', start: '2026-11-05T16:00:00Z', end: '2026-11-05T17:00:00Z', tz: 'America/Chicago' }, 'app')));
+      // Both are in the week, which would have picked its own tasks by now.
+      await userEvent.click(screen.getByRole('button', { name: '4. Review' }));
+      await waitFor(async () => expect((await listRecords(t.db, 'time_block')).map((b) => b.id).sort()).toEqual(['app', 'theirs']));
+      await new Promise((done) => setTimeout(done, 200));
+      await userEvent.click(screen.getByRole('button', { name: 'Save and exit' }));
+      await waitFor(() => expect(close).toHaveBeenCalled());
+      cleanup();
+      expect(await listRecords(t.db, 'week_pick')).toEqual([]);
+      expect(await listRecords(t.db, 'week_plan')).toEqual([]);
+      expect(localStorage.getItem(STEP)).toBe('3');
+    });
+
     it('is planning as ever from the first thing they change in it', async () => {
       const { t, close } = await look();
       await userEvent.click(screen.getByRole('button', { name: 'Add 2h to this week: Collect the sources' }));

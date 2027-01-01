@@ -562,7 +562,7 @@ function Frame() {
   useEffect(
     () =>
       platform.onCaptureKey?.(() => {
-        if (document.querySelector('[role="dialog"][aria-modal="true"]')) return document.documentElement.dataset.screen === 'capture';
+        if (document.querySelector('[role="dialog"][aria-modal="true"], dialog[open]')) return document.documentElement.dataset.screen === 'capture';
         perf.start('capture.open');
         nav.openOverlay('capture');
         return true;

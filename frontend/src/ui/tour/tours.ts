@@ -9,9 +9,10 @@ const firstWeek = {
   id: 'first-week',
   pages: [
     // What's spoken for already comes before anything is planned, or Does it fit? is wrong. The calendar's question isn't there when it's connected, or signed out.
-    { id: 'hours', setup: true, at: 'hours-free', steps: [{ id: 'hours-calendar' }, { id: 'hours-free' }] },
+    // A press on the hours would change one of them, with nothing said and no Undo.
+    { id: 'hours', setup: true, at: 'hours-free', steps: [{ id: 'hours-calendar' }, { id: 'hours-free', looks: true }] },
     { id: 'mind', setup: true, steps: [{ id: 'mind-add' }] },
-    { id: 'inbox', steps: [{ id: 'week-steps' }, { id: 'inbox-process' }] },
+    { id: 'inbox', steps: [{ id: 'week-steps' }, { id: 'inbox-process', opens: true }] },
     { id: 'process', steps: [{ id: 'process-time' }, { id: 'process-where', press: true }] },
     // The kinds of home are the app's one new idea, and they're read best on the rows that make them.
     { id: 'kinds', part: true, beside: true, back: 'process-where', steps: [{ id: 'process-kinds', clear: ['process-search'] }] },
@@ -19,9 +20,9 @@ const firstWeek = {
     // It's the next step the one before speaks of, for somebody whose first things each had a day, with no week to choose.
     { id: 'pick', instead: ['soon'], steps: [{ id: 'pick-list' }] },
     // As the first task goes into the week, or at once where there's one already.
-    { id: 'room', part: true, needs: 'pick', steps: [{ id: 'week-room' }] },
+    { id: 'room', part: true, needs: 'pick', steps: [{ id: 'week-room', opens: true }] },
     // Only once more is picked than there are hours for, which a first week may never be.
-    { id: 'fit', aside: true, instead: ['room'], steps: [{ id: 'week-fit' }] },
+    { id: 'fit', aside: true, instead: ['room'], steps: [{ id: 'week-fit', opens: true }] },
     {
       id: 'schedule',
       steps: [
@@ -56,7 +57,7 @@ const firstStretch = {
   pages: [
     { id: 'goals', steps: [{ id: 'stretch-dates', together: true }, { id: 'stretch-goals' }] },
     { id: 'practices', steps: [{ id: 'stretch-practices', together: true }, { id: 'stretch-fit' }] },
-    { id: 'projects', steps: [{ id: 'stretch-project' }, { id: 'stretch-milestone' }] },
+    { id: 'projects', steps: [{ id: 'stretch-project' }, { id: 'stretch-milestone', opens: true }] },
     { id: 'finish', steps: [{ id: 'stretch-finish', together: true }] },
   ],
 } as const satisfies Tour;

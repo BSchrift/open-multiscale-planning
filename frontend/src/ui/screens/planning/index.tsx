@@ -65,7 +65,7 @@ export default function PlanningScreen(props: ScreenProps) {
 
 function Flow(props: { week: LocalDate; current: LocalDate; tour: boolean; start?: number; onWeek(week: LocalDate): void; layout: Layout; close(): void }) {
   const { week, layout, close } = props;
-  const { clock } = useApp();
+  const { db, clock } = useApp();
   const nav = useNav();
   const toast = useToast();
   const [kept, keepStep] = useStickyState<number>(`planning.step.${week}`, 0);
@@ -76,10 +76,12 @@ function Flow(props: { week: LocalDate; current: LocalDate; tour: boolean; start
   const step = Math.max(0, Math.min(STEPS.length - 1, Math.trunc(Number(stored)) || 0));
   // The week every step but the Inbox reads, read once here for all of them, and what's left to decide on each step.
   const data = useQuery((sql) => loadPlanning(sql, clock, week), [week]).data;
-  // The tutorial's look round is over once something in the week is other than it was.
-  const inWeek = useMemo(() => data && JSON.stringify([data.picks.map((p) => [p.id, p.minutes]), data.blocks.map((b) => [b.id, b.start, b.end])]), [data]);
-  const found = useRef<string | null>(null);
-  if (inWeek && found.current === null) found.current = inWeek;
+  // The tutorial's look round is over once they've changed something in the week. What another device changes, or the app on
+  // its own, isn't theirs: it's only what there is to look at now.
+  const inWeek = useMemo(() => data && new Map([...data.picks.map((p) => [p.id, `${p.minutes}`] as const), ...data.blocks.map((b) => [b.id, `${b.start} ${b.end}`] as const)]), [data]);
+  const found = useRef<typeof inWeek>(undefined);
+  found.current ??= inWeek;
+  const theirs = useRef(new Set<string>());
   const watching = useRef(looking);
   const begin = () => {
     if (!watching.current) return;
@@ -87,8 +89,18 @@ function Flow(props: { week: LocalDate; current: LocalDate; tour: boolean; start
     setLooking(false);
     keepStep(step);
   };
+  useEffect(
+    () =>
+      db.subscribe((change) => {
+        if (watching.current && change.source === 'local' && !change.automatic) for (const id of change.ids ?? []) theirs.current.add(id);
+      }),
+    [db],
+  );
   useEffect(() => {
-    if (inWeek && inWeek !== found.current) begin();
+    const was = found.current;
+    if (!inWeek || !was || inWeek === was) return;
+    if ([...inWeek.keys(), ...was.keys()].some((id) => theirs.current.has(id) && inWeek.get(id) !== was.get(id))) begin();
+    else found.current = inWeek;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [inWeek]);
   // Both read the whole history, so they're worked out only when the data changes. On a five-year account each took

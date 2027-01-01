@@ -49,10 +49,11 @@ describe.each(['desktop', 'phone'] as const)('tags in Notes, on %s', (layout) =>
   it('puts the tag filter after the title, and with a tag picked the months show only its notes, without that tag on them', async () => {
     await renderScreen('notes', { seed, layout });
     await screen.findByText('Gift ideas for Mum');
-    // After the title on its line on desktop, on its own row under it on phone.
+    // After the title on its line on desktop, beside + Note under it on phone.
     const slot = (await findSlotButton()).closest('.tagslot')!;
     if (layout === 'desktop') expect(heading().parentElement!.contains(slot)).toBe(true);
-    else expect(heading().nextElementSibling).toBe(slot);
+    else expect(heading().nextElementSibling).toBe(slot.parentElement);
+    expect(slot.parentElement).toContainElement(screen.getByRole('button', { name: 'Add note' }));
 
     await userEvent.click(slotButton());
     const picker = screen.getByRole('dialog', { name: layout === 'phone' ? 'Tags' : 'Show only a tag' });
@@ -75,6 +76,23 @@ describe.each(['desktop', 'phone'] as const)('tags in Notes, on %s', (layout) =>
     await userEvent.click(screen.getByRole('button', { name: 'Show all' }));
     expect(titles()).toHaveLength(4);
     expect(status()).toHaveTextContent('Showing all 4');
+  });
+
+  it('starts a new note with the tags picked, so it shows once saved; left as it was, Esc closes it', async () => {
+    filtered({ tags: ['gifts'], match: 'any' });
+    const t = await renderScreen('notes', { seed, layout });
+    await waitFor(() => expect(titles()).toEqual(['Wine for the party', 'Gift ideas for Mum']));
+    const adding = () => screen.findByRole('dialog', { name: 'Add note' });
+    await userEvent.click(screen.getByRole('button', { name: 'Add note' }));
+    expect(pills(await adding())).toEqual(['#gifts']);
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await userEvent.click(screen.getByRole('button', { name: 'Add note' }));
+    await userEvent.type(within(await adding()).getByLabelText('Name'), 'Candles');
+    await userEvent.click(within(await adding()).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(titles()).toHaveLength(3));
+    expect(titles()).toContain('Candles');
+    expect((await t.db.all<{ tags: string }>("SELECT tags FROM memo WHERE title = 'Candles'"))[0]!.tags).toBe('["gifts"]');
   });
 
   it('says so where the list would be when no note has the tag', async () => {

@@ -150,17 +150,18 @@ export const SQL = {
     WHERE memo_id = :memo_id AND deleted_at IS NULL
     ORDER BY id`,
 
+  // Within a day, by when each was made: one saved from the Inbox has the item's id after "note:" (records.noteId).
   notes: `
     SELECT id, title, body, saved_on, home, show_on, tags, deleted_at
     FROM memo
     WHERE deleted_at IS NULL
-    ORDER BY saved_on DESC, id DESC`,
+    ORDER BY saved_on DESC, replace(id, 'note:', '') DESC`,
 
   notesForDay: `
     SELECT id, title, body, saved_on, home, show_on, tags, deleted_at
     FROM memo
     WHERE deleted_at IS NULL AND show_on = :day
-    ORDER BY saved_on DESC, id DESC`,
+    ORDER BY saved_on DESC, replace(id, 'note:', '') DESC`,
 
   // Not a save that was undone: memos.noteId names the item it came from, after "note:", back in the Inbox or wherever
   // it went next.

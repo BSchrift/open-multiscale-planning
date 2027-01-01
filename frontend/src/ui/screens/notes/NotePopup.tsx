@@ -50,15 +50,17 @@ export function NotePopup(props: { id: string; close(refocus?: boolean): void })
 }
 
 /**
- * A blank note for a home, which Save makes. Until then there's nothing to delete, to attach to or to make a task of, so
- * those aren't in it, and closed with nothing typed it leaves nothing.
+ * A blank note for a home, or on its own, which Save makes. Until then there's nothing to delete, to attach to or to make
+ * a task of, so those aren't in it, and closed with nothing typed it leaves nothing. tags: those it starts with, as a tag
+ * filter's.
  */
-export function NewNote(props: { home: HomeOption; settings: Settings; close(): void }) {
-  const [memo] = useState<Memo>({ id: '', title: '', home: props.home.home });
-  return <Popup memo={memo} settings={props.settings} close={props.close} adding={props.home} />;
+export function NewNote(props: { home?: HomeOption; tags?: readonly string[]; settings: Settings; close(): void; added?(id: string): void }) {
+  const { home = ON_ITS_OWN, tags = [] } = props;
+  const [memo] = useState<Memo>({ id: '', title: '', home: home.home, tags: [...tags] });
+  return <Popup memo={memo} settings={props.settings} close={props.close} adding={home} added={props.added} />;
 }
 
-function Popup(props: { memo: Memo; settings: Settings; close(refocus?: boolean): void; adding?: HomeOption }) {
+function Popup(props: { memo: Memo; settings: Settings; close(refocus?: boolean): void; adding?: HomeOption; added?: ((id: string) => void) | undefined }) {
   const { memo, close, adding } = props;
   const { layout, clock } = useApp();
   const toast = useToast();
@@ -87,9 +89,9 @@ function Popup(props: { memo: Memo; settings: Settings; close(refocus?: boolean)
     const edited = Object.keys(fields).length ? await editNote(w, memo.id, fields) : { writes: [] };
     return recorded(w.sql, { writes: [...edited.writes, ...tagged] });
   });
-  const add = useMutation(async (w, change: TagChange | null) => {
+  const add = useMutation(async (w) => {
     const made = await addNote(w, { title: name, body: bodyValue, home: current.home, show_on: showOn || null }, clock);
-    await retag(w, change, made.id);
+    await retag(w, tags.length ? { add: tags, remove: [] } : null, made.id);
     return { id: made.id, undo: await recorded(w.sql, made.reverse) };
   });
   // The tags as edited go with it, since toTask carries the note's.
@@ -140,8 +142,9 @@ function Popup(props: { memo: Memo; settings: Settings; close(refocus?: boolean)
       return;
     }
     if (adding) {
-      const made = await add.run(tagChange);
+      const made = await add.run();
       if (!made) return;
+      props.added?.(made.id);
       close();
       toast.show(`Added ${name}.`, { step: { name: 'Add note', words: `Added note ${name}.`, subject: { type: 'memo', id: made.id }, ...made.undo } });
       return;

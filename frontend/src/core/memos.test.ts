@@ -85,6 +85,13 @@ describe('a note', () => {
     expect(await notesList(db)).toEqual([]);
   });
 
+  it('is listed above the notes saved from the Inbox the same day, as the newest', async () => {
+    const item = await transact(db, clock, (w) => w.create('task', { kind: 'inbox', title: 'Paint for the hall' }));
+    await transact(db, clock, (w) => saveAsNote(w, item, clock));
+    const made = await transact(db, clock, (w) => addNote(w, { title: 'Gate code' }, clock));
+    expect((await notesList(db)).map((n) => n.id)).toEqual([made.id, noteId(item)]);
+  });
+
   it("takes the item's blocks off the calendar in the same change, past and future, and its one Undo puts them back", async () => {
     await transact(db, clock, async (w) => {
       // Held for later today, held for earlier today and never started, and one worked on, which stays as time worked.

@@ -1,6 +1,6 @@
 import { expect, test } from './platform';
 import type { Page } from '@playwright/test';
-import { expectTapTarget, openGoal, openSeeded, projectRow, readRecord, sayDelete } from './seed';
+import { expectOnTop, expectTapTarget, openGoal, openSeeded, pane, projectRow, readRecord, sayDelete, screenStill, textSize } from './seed';
 import type { Seed } from './seed';
 
 // Notes: an Inbox item saved as a note from Process in one tap, found again by search on the Notes screen, opened in its
@@ -98,6 +98,68 @@ test('an Inbox item saved as a note is found by search, opened, deleted, restore
   await expect(page.locator('.toast')).toContainText('Moved Émile’s gate code to your Inbox.');
   await nav(page).getByRole('button', { name: phone ? 'Inbox, 2 to sort' : /^Inbox/ }).click();
   await expect(page.locator(".pane[aria-label='Inbox']:visible").getByText('Émile’s gate code')).toBeVisible();
+});
+
+const some: Seed[] = Array.from({ length: 12 }, (_, n) => ({ type: 'memo', id: `note:0${n}`, fields: { title: `Shelf ${n + 1}`, body: 'Oak, from the yard by the station.', saved_on: '2026-10-20' } }));
+const addNote = (page: Page) => pane(page, 'Notes').getByRole('button', { name: 'Add note' });
+const blank = (page: Page) => page.getByRole('dialog', { name: 'Add note' });
+
+test('+ Note, level with the heading on a computer and under it on phone, writes a note that tops the list, offline too', async ({ page, context }, info) => {
+  const phone = info.project.name === 'phone';
+  await page.clock.install({ time: NOW });
+  await openSeeded(page, some);
+  const notes = await openNotes(page, phone);
+  const [add, heading, list] = [(await addNote(page).boundingBox())!, (await notes.getByRole('heading', { level: 1, name: 'Notes' }).boundingBox())!, (await notes.locator('.nlist').first().boundingBox())!];
+  if (phone) {
+    expect(add.y).toBeGreaterThanOrEqual(heading.y + heading.height);
+    expect(add.x).toBeCloseTo(list.x, 0);
+    await expectTapTarget(addNote(page));
+  } else {
+    expect(add.x + add.width).toBeCloseTo(list.x + list.width, 0);
+    expect(Math.abs(add.y + add.height / 2 - heading.y - heading.height / 2)).toBeLessThanOrEqual(2);
+  }
+  await context.setOffline(true);
+  await addNote(page).click();
+  await expect(blank(page).getByLabel('Name')).toBeFocused();
+  await page.keyboard.type('Gate code for the allotment');
+  await screenStill(page);
+  await page.screenshot({ path: info.outputPath('new-note.png'), animations: 'disabled' });
+  await blank(page).getByRole('button', { name: 'Save' }).click();
+  await expect(page.locator('.toast')).toContainText('Added Gate code for the allotment.');
+  await expect(addNote(page)).toBeFocused();
+  const first = notes.locator('.nrow').first();
+  await expect(first).toHaveAccessibleName('Gate code for the allotment Saved Nov 2');
+  await expect(first).toBeInViewport({ ratio: 1 });
+  await page.screenshot({ path: info.outputPath('added.png'), animations: 'disabled' });
+  await page.locator('.toast').getByRole('button', { name: /^Undo/ }).click();
+  await expect(first).toHaveAccessibleName(/^Shelf/);
+});
+
+test('+ Note at the largest text on phone: whole, and a note added is scrolled to, clear of the message and the tab bar', async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone', 'the largest text is the phone’s');
+  await page.clock.install({ time: NOW });
+  await openSeeded(page, [...some, { type: 'task', id: 't1', fields: { kind: 'inbox', title: 'Find the key', tags: ['allotment'] } }]);
+  await textSize(page, 53);
+  await expect(page.locator('[data-layout]')).toHaveAttribute('data-text', 'large', { timeout: 20_000 });
+  await openNotes(page, true);
+  await screenStill(page);
+  await expectTapTarget(addNote(page));
+  await expectOnTop(addNote(page));
+  await page.screenshot({ path: info.outputPath('largest.png'), animations: 'disabled' });
+  await addNote(page).click();
+  await blank(page).getByLabel('Name').fill('Gate code');
+  await blank(page).getByRole('button', { name: 'Save' }).click();
+  await expect(page.locator('.toast')).toContainText('Added Gate code.');
+  const row = pane(page, 'Notes').locator('.nrow').first();
+  await expect(row).toHaveAccessibleName('Gate code Saved Nov 2');
+  await screenStill(page);
+  await page.screenshot({ path: info.outputPath('largest-added.png'), animations: 'disabled' });
+  // Where it is now, not once something has scrolled to it.
+  const over = await row.locator('.ntitle').evaluate((e) => {
+    const r = e.getBoundingClientRect();
+    return e.contains(document.elementFromPoint(r.x + 20, r.y + r.height / 2));
+  });
+  expect(over, 'its title is in sight with nothing over it').toBe(true);
 });
 
 test("a note attached to a project shows on its goal's card and its page, and one chosen for today shows on Today", async ({ page }, info) => {

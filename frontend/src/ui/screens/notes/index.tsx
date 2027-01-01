@@ -1,8 +1,9 @@
 // Notes: the things saved from the Inbox to look up or remember, never to do. Led by a search over titles, descriptions
 // and tags that ignores case and accents, reads #word as a tag and underlines what matched; then every note by month,
 // newest first, 100 at a time; then Recently deleted, closed, where a deleted note waits 30 days. The tag filter's slot
-// after the title shows only the notes with the chosen tags, and the search looks among those. A note opens in its popup.
-// Nothing here is counted, badged or due, and notes arrive only through Process and a project's Add note.
+// after the title, or on phone beside + Note, shows only the notes with the chosen tags, and the search looks among those.
+// A note opens in its popup, and + Note opens a blank one. Nothing here is counted, badged or due. Notes come from + Note,
+// a project's Add note, and Process, which saves an Inbox item as one.
 
 import { useEffect, useId, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
@@ -18,10 +19,11 @@ import { useDrawn } from '../../app/drawn';
 import type { ScreenProps } from '../../app/registry';
 import { useApp, useMutation, useQuery } from '../../app/store';
 import { useToast } from '../../components/Toast';
+import { useFocusLanding } from '../../components/useFocusLanding';
 import { Button, Fold, Icon, nothingTagged, TagFills, TagFilter, useFilterTags, useTagFilter } from '../../components/ds';
 import { useHomeNames } from './HomePicker';
 import { NoteRowButton } from './NoteList';
-import { NotePopup } from './NotePopup';
+import { NewNote, NotePopup } from './NotePopup';
 import './notes.css';
 
 const PAGE = 100;
@@ -57,6 +59,10 @@ export default function Screen(props: ScreenProps) {
   const [shown, setShown] = useState(PAGE);
   const [binOpen, setBinOpen] = useState(false);
   const [open, setOpen] = useState<{ id: string; opener: HTMLElement | null } | null>(null);
+  const [adding, setAdding] = useState(false);
+  const addRef = useRef<HTMLButtonElement>(null);
+  const land = useFocusLanding();
+  const added = useRef<string | null>(null);
   const firstNew = useRef<string | null>(null);
   const rows = useRef(new Map<string, HTMLButtonElement>());
   const bring = useMutation(async (w, id: string) => recorded(w.sql, await restore(w, id)));
@@ -88,6 +94,16 @@ export default function Screen(props: ScreenProps) {
     setShown(PAGE);
     if (!text.trim()) setSaid('');
   };
+  // A note just added is brought into sight, after focus is back on + Note. A search it isn't in would hide it, so it ends.
+  useEffect(() => {
+    const id = added.current;
+    if (!id || adding || !notes?.some((n) => n.id === id)) return;
+    if (term && !hits.some((n) => n.id === id)) return search('');
+    added.current = null;
+    const row = rows.current.get(id);
+    // Low on the screen it's under the toast, and on phone the tab bar.
+    if (row && row.getBoundingClientRect().bottom > window.innerHeight * 0.7) row.scrollIntoView({ block: 'center' });
+  });
   const onSearchKey = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key !== 'Escape' || !query) return;
     // Clears the search rather than leaving the page.
@@ -136,6 +152,11 @@ export default function Screen(props: ScreenProps) {
   const text = phone ? 'small' : undefined;
   const slotted = known.length > 0 || !!filter;
   const title = <h1 aria-describedby={slotted ? ids.status : undefined}>Notes</h1>;
+  const add = (
+    <Button ref={addRef} icon="plus" label="Add note" type="button" onClick={() => setAdding(true)}>
+      Note
+    </Button>
+  );
   const slot = (
     <TagFilter
       filter={filter}
@@ -156,12 +177,16 @@ export default function Screen(props: ScreenProps) {
       {phone ? (
         <>
           {title}
-          {slot}
+          <div className="row addhead">
+            {add}
+            {slot}
+          </div>
         </>
       ) : (
         <div className="notestitle">
           {title}
           {slot}
+          {add}
         </div>
       )}
       <div className="notesearchwrap" role="search">
@@ -259,6 +284,17 @@ export default function Screen(props: ScreenProps) {
             </ul>
           </Fold>
         </div>
+      )}
+      {adding && data && (
+        <NewNote
+          tags={filter?.tags ?? []}
+          settings={data.settings}
+          added={(id) => (added.current = id)}
+          close={() => {
+            land(() => addRef.current);
+            setAdding(false);
+          }}
+        />
       )}
       {open && (
         <NotePopup

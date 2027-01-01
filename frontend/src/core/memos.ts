@@ -1,7 +1,7 @@
 // Notes: things to look up or remember, never to do. `memo` in code, since a task's notes field is its description. A
-// note comes from an Inbox item, saved as one in Process, or from Add note on a project's page, and goes back to the
-// Inbox to become a task. Each action here is one change that returns its exact reverse, for Undo, and cuts what it
-// writes to what the server takes.
+// note comes from an Inbox item, saved as one in Process, or from Add note, on a project's page or in Notes, and goes
+// back to the Inbox to become a task. Each action here is one change that returns its exact reverse, for Undo, and cuts
+// what it writes to what the server takes.
 //
 // An Inbox item saved as a note is deleted, not finished: released apps name what an item became from a fixed list, and
 // list a finished one as work done. They store the note and its attachments and show neither.
@@ -76,7 +76,7 @@ export async function saveAsNote(w: Writer, taskId: string, clock: Clock, home: 
   return { writes: [made, ...freed.writes, ...closed.writes, ...moved.writes] };
 }
 
-/** Writes a new note, as Add note on a project's page does. Returns its id and the exact reverse. */
+/** Writes a new note, as Add note does, on a project's page and in Notes. Returns its id and the exact reverse. */
 export async function addNote(w: Writer, fields: NoteEdit & { title: string }, clock: Clock): Promise<{ id: string; reverse: PlanChange }> {
   const id = await w.create('memo', { ...clamped(fields), saved_on: today(clock) });
   return { id, reverse: { writes: [{ type: 'memo', id, fields: { deleted_at: nowInstant(clock) } }] } };

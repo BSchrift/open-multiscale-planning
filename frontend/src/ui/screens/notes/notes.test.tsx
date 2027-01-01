@@ -10,7 +10,7 @@ import { renderApp, renderScreen, sayDelete } from '../../app/testing';
 
 afterEach(cleanup);
 
-// The harness clock is Monday Nov 2, 2pm in Chicago. Notes come only through Process, so the seed saves Inbox items.
+// The harness clock is Monday Nov 2, 2pm in Chicago. The seed's notes come through Process, saved from Inbox items.
 async function note(w: Writer, id: string, title: string, body?: string, on = '2026-11-02T20:00:00Z') {
   await w.create('task', { kind: 'inbox', title, ...(body ? { notes: body } : {}) }, id);
   await saveAsNote(w, id, fixedClock(on, 'America/Chicago'));
@@ -54,6 +54,70 @@ describe('Notes', () => {
     expect(row(/^Bike tyres/)).toHaveAccessibleName('Bike tyres 700x28c, 85 psi Saved Dec 1');
     // No checkbox and no count: nothing here is ticked or due.
     expect(screen.queryByRole('checkbox')).toBeNull();
+  });
+
+  describe.each(['desktop', 'phone'] as const)('+ Note, on %s', (layout) => {
+    const adding = () => screen.findByRole('dialog', { name: 'Add note' });
+    const add = () => screen.findByRole('button', { name: 'Add note' });
+    const titles = () => [...document.querySelectorAll('.nrow .ntitle')].map((n) => n.textContent);
+
+    it('adds one on its own, in this month, with Undo, and focus goes back to the button', async () => {
+      const t = await open(layout);
+      await screen.findByText('Bike tyres');
+      expect(await add()).toHaveTextContent(/^Note$/);
+      await userEvent.click(await add());
+      const name = within(await adding()).getByLabelText('Name');
+      expect(name).toHaveFocus();
+      expect(within(await adding()).getByRole('button', { name: /^Belongs to/ })).toHaveAccessibleName(/^Belongs to Notes/);
+      await userEvent.type(name, 'Gate code');
+      await userEvent.click(within(await adding()).getByRole('button', { name: 'Save' }));
+      expect(await screen.findByText('Added Gate code.')).toBeVisible();
+      await waitFor(() => expect(titles()).toHaveLength(4));
+      // Where it is among the day's is core's (memos.test.ts): the seed's ids are words, not in the order they were made.
+      expect(titles().slice(0, 2)).toContain('Gate code');
+      const made = await t.db.all<{ id: string }>("SELECT id FROM memo WHERE title = 'Gate code'");
+      expect(await getRecord(t.db, 'memo', made[0]!.id)).toMatchObject({ saved_on: '2026-11-02', home: null });
+      await waitFor(async () => expect(await add()).toHaveFocus());
+      await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+      await waitFor(() => expect(titles()).not.toContain('Gate code'));
+    });
+
+    it('is there with no notes yet; Esc closes a blank one, and says what was typed isn’t saved', async () => {
+      const t = await renderScreen('notes', { layout });
+      expect(await screen.findByText('No notes yet.')).toBeVisible();
+      await userEvent.click(await add());
+      await adding();
+      await userEvent.keyboard('{Escape}');
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      await waitFor(async () => expect(await add()).toHaveFocus());
+      await userEvent.click(await add());
+      await userEvent.type(within(await adding()).getByLabelText('Name'), 'Gate');
+      await userEvent.keyboard('{Escape}');
+      expect(within(await adding()).getByText(/^Your changes aren't saved/)).toBeVisible();
+      await userEvent.click(within(await adding()).getByRole('button', { name: 'Cancel' }));
+      await waitFor(async () => expect(await add()).toHaveFocus());
+      expect(await t.db.all('SELECT id FROM memo')).toEqual([]);
+    });
+
+    it('clears a search the new note isn’t in, and keeps one it is', async () => {
+      await open(layout);
+      const search = await screen.findByRole('searchbox', { name: 'Search notes' });
+      await screen.findByText('Bike tyres');
+      const make = async (title: string) => {
+        await userEvent.click(await add());
+        await userEvent.type(within(await adding()).getByLabelText('Name'), title);
+        await userEvent.click(within(await adding()).getByRole('button', { name: 'Save' }));
+        await screen.findByText(`Added ${title}.`);
+      };
+      await userEvent.type(search, 'bike');
+      await make('Bike lock code');
+      await waitFor(() => expect(titles()).toEqual(['Bike lock code', 'Bike tyres']));
+      expect(search).toHaveValue('bike');
+      await make('Gate code');
+      await waitFor(() => expect(titles()).toHaveLength(5));
+      expect(titles()).toContain('Gate code');
+      expect(search).toHaveValue('');
+    });
   });
 
   it('finds words in titles and descriptions ignoring case and accents, underlines them, says how many, and Escape shows all again', async () => {

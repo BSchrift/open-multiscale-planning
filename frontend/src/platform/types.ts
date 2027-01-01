@@ -205,7 +205,7 @@ export interface Platform {
   /** Only where native code can read the battery, and on the Mac each process's CPU (docs/performance.md, Battery). */
   readonly energy?: Energy;
   /** Only in the apps, whose native code checks and installs a downloaded web bundle. */
-  readonly updates?: NativeUpdates;
+  readonly updates?: Pick<NativeUpdates, 'ready'>;
   /** Only on desktop: the global shortcut that opens capture, as an Electron accelerator. */
   readonly captureShortcut?: CaptureShortcut;
   /** Only on an iPhone whose build has the App Group the widgets read. */

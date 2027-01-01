@@ -8,8 +8,8 @@ import { applyRemote, getRecord, transact } from './core/records';
 import { configureRetention } from './core/retention';
 import type { Fields, RecordChange, RecordType } from './core/types';
 import { startAppSync } from './core/syncRunner';
-import { createUpdater } from './core/updates';
 import { createPlatform } from './platform';
+import { startAppUpdates } from './platform/appUpdates';
 import { AREAS } from './ui/app/registry';
 import { diagnosticsKept } from './ui/app/diagnostics';
 import { forgetScreenState } from './ui/app/screenState';
@@ -23,11 +23,15 @@ declare const __APP_CONFIG__: AppConfig;
 watchErrors(diagnosticLog, window, console);
 diagnosticLog.add('info', 'app', `Started version ${__APP_CONFIG__.version ?? 'unknown'}`);
 
+const opening = createPlatform(__APP_CONFIG__.env);
+// Over-the-air updates, in the apps of an environment that publishes them. Before anything else here can fail.
+const updates = startAppUpdates(__APP_CONFIG__, opening);
+
 const root = createRoot(document.getElementById('root')!);
 // Before anything writes: every write works out the record's expiry from it.
 configureRetention(__APP_CONFIG__.retention ?? null);
 
-createPlatform(__APP_CONFIG__.env).then(
+opening.then(
   (platform) => {
     // An app doesn't zoom: WebKit would zoom in on a focused field, and a pinch could leave the screen zoomed in.
     // The iPhone app's text follows the phone's text-size setting (tokens.css).
@@ -59,22 +63,7 @@ createPlatform(__APP_CONFIG__.env).then(
         },
       });
     }
-    // Over-the-air updates, in the apps of an environment that publishes them. The disk image is for the Mac only.
-    const { releaseUrl, downloadsUrl, version, build, shell } = __APP_CONFIG__;
-    const kind = platform.kind === 'electron' || platform.kind === 'ios' ? platform.kind : null;
-    const updates =
-      platform.updates && kind && releaseUrl && version && build && shell
-        ? createUpdater({
-            url: releaseUrl,
-            version,
-            build,
-            shell: shell[kind],
-            platform: kind,
-            native: platform.updates,
-            onForeground: platform.lifecycle.onForeground,
-            ...(kind === 'electron' && downloadsUrl ? { download: `${downloadsUrl}/Multiscale.dmg` } : {}),
-          })
-        : undefined;
+    const { version, build } = __APP_CONFIG__;
     // What the exported diagnostic log says about this build and device.
     diagnosticLog.describe({
       app: { version, build, env: __APP_CONFIG__.env },

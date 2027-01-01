@@ -163,7 +163,9 @@ Each feature area has its own page, so changes to different areas don't touch th
   link held until the page is ready ([testing/mac-app.md](testing/mac-app.md)). Each needs a way into the main process
   the e2e build doesn't have yet, or a signed build.
 - **Phone in the stack layer.** Two-device sync, photos and Google Calendar run at desktop size only; the phone's screens for them are the same components.
-- **Over-the-air updates and the Updates prompt** only appear in builds with a release feed, which the local layer doesn't have. `electron/updates.test.ts` and `src/core/updates.test.ts` cover the logic.
+- **Over-the-air updates on the iPhone** only happen in builds with a release feed, which the local layer doesn't have.
+  `src/platform/appUpdates.test.ts` and `src/core/updates.test.ts` cover the page's side, and nothing the app's. The Mac
+  app's are tested end to end on a copy of the build given a feed (`electron/e2e/updates.spec.ts`).
 - **Away dates' effect** (reminders muted, pace and reliability leaving them out) has component tests (`settings.test.tsx`, `today.prompts.test.tsx`) but no end-to-end test.
 - **Connecting Google Calendar in first run** is tested with stand-ins for Google and the server. The real consent needs a
   sign-in, so it's for the stack layer.

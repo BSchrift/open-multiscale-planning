@@ -14,9 +14,9 @@ const NOTE_BYTES = 5 * 1024;
 
 /**
  * Code the app loads once it has drawn, ahead of a tap that opens it, rather than with the page: 32 KB of the first load
- * when it moved out, on 25 November 2026.
+ * when it moved out, on 25 November 2026. And the apps' updater, which the website never loads.
  */
-export const LOADED_LATER = ['src/ui/screens/capture/index.tsx', 'src/ui/screens/task/index.tsx', 'src/ui/app/MorePage.tsx'];
+export const LOADED_LATER = ['src/ui/screens/capture/index.tsx', 'src/ui/screens/task/index.tsx', 'src/ui/app/MorePage.tsx', 'src/core/updates.ts'];
 
 /** The page's own scripts, module preloads and stylesheets, as gzipped bytes. */
 export function linkedBytes(dist: string): { files: string[]; bytes: number } {
@@ -48,7 +48,7 @@ export function check(dist: string, options: { budgetKb: number; base?: string }
   const ok = bytes <= options.budgetKb * 1024 && back.length === 0;
   const lines = [`web.initial: ${kb(bytes)} KB gzipped in the ${files.length} scripts and styles the page links, against ${options.budgetKb} KB.`];
   if (bytes > options.budgetKb * 1024) lines.push(`That's over the budget in config/perf.ts. Make the first load smaller, or change the budget there and in docs/performance.md with the reason.`);
-  if (back.length) lines.push(`${list(back)} load with the page, though the app loads them once it has drawn. Import them with import() again, or take them off LOADED_LATER in scripts/bundle-budget.ts with the reason.`);
+  if (back.length) lines.push(`${list(back)} load with the page, though the app loads them later, or only in the apps. Import them with import() again, or take them off LOADED_LATER in scripts/bundle-budget.ts with the reason.`);
   if (options.base) {
     const grew = bytes - linkedBytes(options.base).bytes;
     if (grew > NOTE_BYTES) lines.push(`This build adds ${kb(grew)} KB to the page's scripts and styles, more than 5 KB.`);

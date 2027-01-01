@@ -87,6 +87,15 @@ export interface NativeUpdates {
   app?: NativeAppUpdates;
 }
 
+/** The iPhone app's side, as its bridge carries it: JSON, so bytes cross as base64. */
+export interface UpdatesPlugin {
+  install(options: { manifest: string; signature: string; files: Record<string, string> }): Promise<void>;
+  staged(): Promise<{ build: number | null }>;
+  apply(): Promise<void>;
+  ready(): Promise<void>;
+  rolledBack(): Promise<{ build: number | null }>;
+}
+
 export type UpdateStatus =
   | { state: 'idle' | 'checking' | 'current' }
   /** Downloaded: it runs from the next launch, or now on apply. */
@@ -98,7 +107,7 @@ export type UpdateStatus =
   /** That app is staged: it installs when Multiscale quits or the Mac restarts, or now on restart. */
   | { state: 'app-ready'; version: string; build: number; dmg?: string }
   /**
-   * failure is fetch when release.json couldn't be read, download when one of its files couldn't, and otherwise why
+   * failure is load when the updater's own code didn't (platform/appUpdates.ts), fetch when release.json couldn't be read, download when one of its files couldn't, and otherwise why
    * native code refused the release, such as signature or rolled-back. Native code puts that code in brackets in its
    * error. For a new Mac app: app-download (failures says how many in a row), app-space, app-signature or app-mismatch
    * (it didn't check out, and isn't downloaded again), app-install (a staged app didn't install), or why the app can't
@@ -146,6 +155,25 @@ const FEEDS = { electron: 'desktop', ios: 'iphone' } as const;
 const FIRST_CHECK_MS = 10_000;
 const CHECK_EVERY_MS = 6 * 60 * 60_000;
 const RECHECK_AFTER_MS = 60 * 60_000;
+
+/** In slices, since one call can only take so many arguments. Here, so this file needs no other to load. */
+function base64(bytes: Uint8Array): string {
+  let text = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(text);
+}
+
+/** The iPhone app's native code, as the updater asks it. */
+export function overBridge(plugin: UpdatesPlugin): NativeUpdates {
+  return {
+    install: ({ manifest, signature, files }) =>
+      plugin.install({ manifest, signature, files: Object.fromEntries(Object.entries(files).map(([path, bytes]) => [path, base64(bytes)])) }),
+    staged: async () => (await plugin.staged()).build,
+    apply: () => plugin.apply(),
+    ready: () => void plugin.ready(),
+    rolledBack: async () => (await plugin.rolledBack()).build,
+  };
+}
 
 export function createUpdater(deps: {
   url: string;

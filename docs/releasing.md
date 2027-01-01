@@ -680,6 +680,7 @@ on macOS's dialogs and the menu bar menu, once.
 | Layer | Where | What it shows |
 | --- | --- | --- |
 | Unit | `src/core/updates.test.ts`, the Settings and sidebar tests | The page: which feed it reads, when a release needs the app, every state and failure it shows |
+| Unit | `src/platform/appUpdates.test.ts` | The page's start of it, in the apps alone: whatever else fails, and again until its code comes |
 | Unit | `electron/appUpdates.test.ts` | The main process, with electron-updater stood in for: the signature, the record, where the app runs, and each refusal's code |
 | Unit | `scripts/latest-mac.test.ts`, `scripts/sign-release.test.ts` | `latest-mac.yml` and the signed feed as the pipeline writes them, and electron-updater's own parser reading the yml back as the signed record |
 | Unit | `scripts/mac-inbox.test.ts`, `electron/identity.test.ts` | The pipeline's check of each Mac app, `app-update.yml` included |

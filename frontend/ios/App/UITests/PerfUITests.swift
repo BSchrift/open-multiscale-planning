@@ -97,14 +97,13 @@ final class PerfUITests: XCTestCase {
         for _ in 0..<launches {
             control.launchLoaded()
             exists(control.captureField, timeout: launchPatience)
-            control.tapWeb("Cancel")
+            cancel(control)
             control.terminate()
         }
         control.launchLoaded()
         exists(control.captureField, timeout: launchPatience)
         for _ in 0..<slower {
-            control.tapWeb("Cancel")
-            XCTAssertTrue(control.captureField.waitForNonExistence(timeout: patience), "Capture is still open")
+            cancel(control)
             control.leaveForHome()
             timed("capture.control") { control.activate() }
             exists(control.captureField)
@@ -118,6 +117,14 @@ final class PerfUITests: XCTestCase {
         numbers["measures"] = all
         let json = try JSONSerialization.data(withJSONObject: numbers, options: [.sortedKeys])
         print("PERF iphone \(String(decoding: json, as: UTF8.self))")
+    }
+
+    /// Cancels Capture, and waits for it to have gone. Cancel once brought nothing for a minute, with no word of whether the
+    /// tap reached the page, which this one logs.
+    private func cancel(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        let button = app.webButton("Cancel")
+        exists(button, file: file, line: line)
+        XCTAssertTrue(app.tapWitnessed(button, until: { !app.captureField.exists }), "Capture is still open", file: file, line: line)
     }
 
     /// Does `action`, then waits for the measure it ends in, by the app's word alone (BridgeViewController.swift).

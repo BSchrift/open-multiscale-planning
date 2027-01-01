@@ -2,6 +2,8 @@ import XCTest
 
 /// Back to the app after it has been in the background, which iOS may have used to end what the page depends on.
 final class BackgroundUITests: ShellTestCase {
+    override class var withTheExtensions: Bool { false }
+
     func testATutorialShownAgainAfterTheBackgroundHasItsFirstCard() throws {
         showAgain { Thread.sleep(forTimeInterval: 30) }
     }

@@ -18,7 +18,13 @@ warn() {
 }
 
 # The pull request's new or changed files among the patterns given.
-changed() { git diff --name-only --no-renames --diff-filter=d "$base" "$head" -- "$@"; }
+changed() { git -c core.quotePath=off diff --name-only --no-renames --diff-filter=d "$base" "$head" -- "$@"; }
+
+# Puts the changed tests, and the package files that node_modules was installed from, over the old code.
+bring_tests() {
+  { echo "$tests"; git ls-tree -r --name-only "$head" -- {frontend,infrastructure}/package{,-lock}.json; } |
+    git checkout -q "$head" --pathspec-from-file=-
+}
 
 # try <folder>: runs the changed tests of one folder, from inside it. Returns 0 when they pass, 1 when one fails, and 2
 # when they couldn't run: no runner, no packages, or a runner that stopped before any test.
@@ -33,7 +39,8 @@ try() (
       xargs node --test <<<"$tests" || code=$?
       ;;
     frontend)
-      out="$(xargs npx --no vitest run --bail=1 --passWithNoTests <<<"$tests" 2>&1 | tee >(cat >&2))" || code=$?
+      # The default reporter alone, since on GitHub Vitest adds one that marks the failure wanted here as an error.
+      out="$(xargs npx --no vitest run --bail=1 --passWithNoTests --reporter=default <<<"$tests" 2>&1 | tee >(cat >&2))" || code=$?
       # Vitest exits 1 for a test that fails and for a start that fails, and counts the files only once it has run them.
       [ "$code" = 0 ] || grep -q 'Test Files' <<<"$out" || exit 2
       ;;
@@ -68,7 +75,7 @@ main() {
     return 0
   fi
   if ! git diff --quiet HEAD; then
-    say "The new unit tests weren't run against the code as it was: the checkout has changes that aren't committed."
+    warn "The new unit tests weren't run against the code as it was: the checkout has changes that aren't committed."
     return 2
   fi
   count="$(wc -l <<<"$tests" | tr -d ' ')"
@@ -77,9 +84,10 @@ main() {
   trap "git checkout -qf '$was'" EXIT
   # What timeout sends at the end of its time, to this script and to the tests under way.
   trap 'warn "The new unit tests ran out of time against the code as it was, so whether one fails there is not known."; exit 2' TERM
-  git checkout -q --detach "$base"
-  { echo "$tests"; git ls-tree -r --name-only "$head" -- {frontend,infrastructure}/package{,-lock}.json; } |
-    git checkout -q "$head" --pathspec-from-file=-
+  if ! git checkout -q --detach "$base" || ! bring_tests; then
+    warn "The new unit tests weren't run against the code as it was, since it couldn't be checked out. This step's log says why."
+    return 2
+  fi
   for folder in infrastructure backend config frontend; do
     code=0
     try "$folder" || code=$?

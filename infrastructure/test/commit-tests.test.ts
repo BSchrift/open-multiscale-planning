@@ -58,6 +58,10 @@ describe('scripts/commit-tests.sh', { concurrency: true }, () => {
     'frontend/ios/App/App/AppDelegate.swift',
     'backend/internal/sync/handler.go',
     'config/protocol.yaml',
+    'frontend/index.html',
+    'frontend/public/appearance.js',
+    'frontend/capacitor.config.json',
+    'frontend/vite.config.ts',
   ]) {
     it(`stops a commit that changes ${path} with no test and no reason`, async () => {
       const { commit, check } = await branch();
@@ -123,13 +127,29 @@ describe('scripts/commit-tests.sh', { concurrency: true }, () => {
     assert.equal((await check()).code, 1);
   });
 
-  it("passes git's own revert of a commit, and stops one that only has its title", async () => {
+  it("passes git's own reverts, and stops a commit that only has the title of one", async () => {
     const { git, commit, check } = await branch();
     await commit('Sync sooner\n\nNo new test: to try it.', 'frontend/src/core/sync.ts');
     await git('revert', '--no-edit', 'HEAD');
     assert.equal((await check()).code, 0);
-    await commit('Revert "Sync sooner"', 'frontend/src/core/sync.ts');
-    assert.equal((await check()).code, 1);
+    // What a newer git calls the revert of a revert.
+    const sha = await git('rev-parse', 'HEAD');
+    await commit(`Reapply "Sync sooner"\n\nThis reverts commit ${sha}.`, 'frontend/src/core/sync.ts');
+    assert.equal((await check()).code, 0);
+    for (const title of ['Revert', 'Reapply']) {
+      await commit(`${title} "Sync sooner"`, 'frontend/src/core/sync.ts');
+      assert.match((await check()).stdout, new RegExp(`${title} "Sync sooner", which changes`));
+    }
+  });
+
+  it('stops one that only takes a test away', async () => {
+    const { git, commit, check } = await branch();
+    await commit('Sync sooner', 'frontend/src/core/sync.ts', 'frontend/src/core/sync.test.ts');
+    await git('rm', '-q', 'frontend/src/core/sync.test.ts');
+    await commit('Sync later', 'frontend/src/core/sync.ts');
+    const { code, stdout } = await check();
+    assert.equal(code, 1);
+    assert.match(stdout, /Sync later/);
   });
 
   it("fails when it can't see the commits: a base that isn't there, or a clone without the whole history", async () => {

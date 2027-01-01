@@ -18,6 +18,7 @@ is_app() {
   case "$1" in
     *.md | frontend/src/whatsNew/*) return 1 ;;
     frontend/src/* | frontend/electron/* | frontend/ios/* | backend/* | config/*) return 0 ;;
+    frontend/index.html | frontend/public/* | frontend/capacitor.config.json | frontend/vite.config.ts) return 0 ;;
     *) return 1 ;;
   esac
 }

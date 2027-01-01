@@ -30,14 +30,15 @@ untested=""
 for commit in $commits; do
   message="$(git log -1 --format=%B "$commit")"
   if grep -Eq '^No new test:[[:space:]]*[^[:space:]]' <<<"$message"; then continue; fi
-  if [[ "$message" == 'Revert "'* ]] && grep -Eq '^This reverts commit [0-9a-f]{40}' <<<"$message"; then continue; fi
-  paths="$(git -c core.quotePath=off diff-tree -r --root --no-commit-id --name-only --no-renames "$commit")"
+  if [[ "$message" == 'Revert "'* || "$message" == 'Reapply "'* ]] && grep -Eq '^This reverts commit [0-9a-f]{40}' <<<"$message"; then continue; fi
+  changes="$(git -c core.quotePath=off diff-tree -r --root --no-commit-id --name-status --no-renames "$commit")"
   tested=""
-  while IFS= read -r path; do
-    if is_test "$path"; then tested=1; fi
-  done <<<"$paths"
+  while IFS=$'\t' read -r status path; do
+    # A test taken away (D) tests nothing.
+    if [ "$status" != D ] && is_test "$path"; then tested=1; fi
+  done <<<"$changes"
   if [ -n "$tested" ]; then continue; fi
-  app="$(app_change "$commit^" "$commit" <<<"$paths")"
+  app="$(app_change "$commit^" "$commit" <<<"$(cut -f2- <<<"$changes")")"
   if [ -z "$app" ]; then continue; fi
   untested+="- $(git log -1 --format='%h %s' "$commit"), which changes \`$app\`"$'\n'
 done

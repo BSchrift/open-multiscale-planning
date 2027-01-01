@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { chmod, mkdir, mkdtemp, readFile, rmdir, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, readFile, rm, rmdir, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
@@ -95,11 +95,12 @@ describe('scripts/fails-first.sh', { concurrency: true }, () => {
       'frontend/package.json': 'new packages',
       'frontend/src/core/greet.ts': 'new code',
       'frontend/src/core/greet.test.ts': '',
+      'frontend/src/core/café.test.ts': '',
       'frontend/electron/main.test.ts': '',
       'frontend/e2e/today.spec.ts': '',
     });
     const { ran } = await check();
-    assert.equal(ran, 'frontend: npx --no vitest run --bail=1 --passWithNoTests electron/main.test.ts src/core/greet.test.ts\nnew packagesold code\n');
+    assert.equal(ran, 'frontend: npx --no vitest run --bail=1 --passWithNoTests --reporter=default electron/main.test.ts src/core/café.test.ts src/core/greet.test.ts\nnew packagesold code\n');
   });
 
   it("runs the packages of the changed Go tests, and not the integration suite's", async () => {
@@ -178,8 +179,24 @@ describe('scripts/fails-first.sh', { concurrency: true }, () => {
   it("won't start over changes that aren't committed, since it would lose them", async () => {
     const { write, git, check } = await pullRequest({ 'config/greeting.yaml': 'hi', [greetingTest]: greets('hi') });
     await write({ 'config/greeting.yaml': 'not yet' });
-    assert.equal((await check()).code, 2);
+    const { code, stdout } = await check();
+    assert.equal(code, 2);
+    assert.match(stdout, /^::warning::.*aren't committed/m);
     assert.equal(await git('status', '--porcelain'), 'M config/greeting.yaml');
+  });
+
+  it("says when the old code can't be checked out, and leaves the branch where it was", async () => {
+    const { dir, write, git, check } = await pullRequest({ 'config/greeting.yaml': 'hi', [greetingTest]: greets('hi') });
+    await rm(join(dir, 'frontend/package.json'));
+    await git('commit', '-qam', 'Take a file away');
+    // The same file, never committed here: git won't write main's over it.
+    await write({ 'frontend/package.json': 'my own' });
+    const { code, stdout, summary } = await check();
+    assert.equal(code, 2);
+    assert.match(stdout, /^::warning::/m);
+    assert.match(summary, /couldn't be checked out/);
+    assert.equal(await git('branch', '--show-current'), 'work');
+    assert.equal(await readFile(join(dir, 'frontend/package.json'), 'utf8'), 'my own');
   });
 
   it("runs last in the infrastructure job on a pull request, and can't fail it yet", async () => {

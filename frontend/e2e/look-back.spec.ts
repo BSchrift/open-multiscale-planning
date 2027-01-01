@@ -114,13 +114,22 @@ test('planning a stretch, the same rows can be paused or dropped, and continuing
   await openCards(page);
   await planStretch(page);
   await steps(page).getByRole('button', { name: /Practices/ }).click();
-  await expect(page.getByText('6 practices, 16h 30m a week. You do about 8h 45m.')).toBeVisible();
+  await expect(page.getByText('6 practices, 16h 30m a week. You do about 9h 30m.')).toBeVisible();
   await expect(weeks(page, 'Stretching')).toBeVisible();
 
-  await page.getByRole('button', { name: 'Edit, pause or drop… Stretching' }).click();
-  await page.getByRole('dialog', { name: 'Stretching' }).getByRole('button', { name: 'Pause practice' }).click();
-  await expect(line(page, 'k-stretch')).toHaveText('StretchingPaused from todayUndo');
-  await expect(undo(page, 'Stretching')).toBeFocused();
+  const pause = async () => {
+    await page.getByRole('button', { name: 'Edit, pause or drop… Stretching' }).click();
+    await page.getByRole('dialog', { name: 'Stretching' }).getByRole('button', { name: 'Pause practice' }).click();
+    await expect(line(page, 'k-stretch')).toHaveText('StretchingPausedUndo');
+    await expect(undo(page, 'Stretching')).toBeFocused();
+  };
+  await pause();
+  // Cmd+Z takes back the same change, and its row's Undo with it.
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(page.getByText('Undid: Paused Stretching.')).toBeVisible();
+  await expect(undo(page, 'Stretching')).toHaveCount(0);
+  expect(await readRecord(page, 'practice', 'k-stretch')).toMatchObject({ state: 'active' });
+  await pause();
   // One Undo for one change.
   await expect(page.getByRole('button', { name: /^Undo/ })).toHaveCount(1);
   const go = page.getByRole('button', { name: 'Keep 5, 11h 15m a week' });

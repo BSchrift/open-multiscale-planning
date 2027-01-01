@@ -1,7 +1,8 @@
-import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
-import { getRecord, updateSettings } from '../../../core/records';
+import { localToInstant } from '../../../core/dates';
+import { getRecord, practiceSessionId, updateSettings } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import { EVERY_DAY, LA, NOW, on, times } from '../../../test/kept-world';
 import type { Layout } from '../../app/registry';
@@ -34,8 +35,9 @@ describe('the Practices step of planning a stretch', () => {
   for (const layout of ['desktop', 'phone'] as Layout[]) {
     it(`says what they add up to, then those to look at, the rest and the paused (${layout})`, async () => {
       await flow(some, layout);
-      // 3 and 2 a week, 7 and 7, and once, of 45m; and 2 thirds, half, 24.5 of 28, 1 of 4 and 1 of 7 done.
-      expect(screen.getByText('5 practices, 15h a week. You do about 7h 45m.')).toBeVisible();
+      // 3 and 2 a week, 7 and 7, and once, of 45m. Done: 1h 30m, 45m, 4h 45m, 45m and 45m, leaving out the one session of
+      // Read's and the three of Money's with no answer.
+      expect(screen.getByText('5 practices, 15h a week. You do about 8h 30m.')).toBeVisible();
       expect(await main('Keep 5, 15h a week')).toBeVisible();
       expect(listed('Practices to look at')).toEqual(['Stretch', 'Scales', 'Strength', 'Money']);
       expect(listed('The rest')).toEqual(['Read']);
@@ -59,7 +61,7 @@ describe('the Practices step of planning a stretch', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     const undo = await screen.findByRole('button', { name: 'Undo, Stretch' });
     expect(undo).toHaveFocus();
-    await waitFor(() => expect(line('Stretch')).toHaveTextContent('StretchPaused from todayUndo'));
+    await waitFor(() => expect(line('Stretch')).toHaveTextContent('StretchPausedUndo'));
     expect(listed('Paused')).toEqual(['Swim']);
     // Its row has the one Undo.
     expect(screen.queryByRole('button', { name: /^Undo: / })).toBeNull();
@@ -72,6 +74,103 @@ describe('the Practices step of planning a stretch', () => {
     expect((await read(t, 'Stretch'))?.state).toBe('active');
     expect(readFlow().changes).toEqual([]);
     expect(await main('Keep 5, 15h a week')).toBeVisible();
+  });
+
+  describe('a row’s Undo', () => {
+    const pause = async (name: string) => {
+      await userEvent.click(screen.getByRole('button', { name: `Edit, pause or drop… ${name}` }));
+      await userEvent.click(within(await screen.findByRole('dialog', { name })).getByRole('button', { name: 'Pause practice' }));
+      return screen.findByRole('button', { name: `Undo, ${name}` });
+    };
+    /** On the calendar on a day to come, whose session is that one's. */
+    const ahead = (w: Writer, id: string, date: string) =>
+      w.create('time_block', { practice_id: id, start: localToInstant(date, 540, LA), end: localToInstant(date, 585, LA), tz: LA }, practiceSessionId(id, date));
+    const off = async (t: Awaited<ReturnType<typeof flow>>, date: string) => !!(await getRecord(t.db, 'time_block', practiceSessionId('Stretch', date)))?.cancelled;
+
+    it('has focus as its own practice changes, with others changed before it, and undoes that one', async () => {
+      const t = await flow(some);
+      await userEvent.click(await screen.findByRole('button', { name: 'Keep it as it is, Stretch' }));
+      await screen.findByRole('button', { name: 'Undo, Stretch' });
+      await userEvent.click(await screen.findByRole('button', { name: 'Keep it as it is, Scales' }));
+      expect(await screen.findByRole('button', { name: 'Undo, Scales' })).toHaveFocus();
+      await userEvent.keyboard('{Enter}');
+      await waitFor(async () => expect(await row('Scales')).toHaveFocus());
+      expect((await read(t, 'Scales'))?.kept_as_is_at).toBeNull();
+      expect((await read(t, 'Stretch'))?.kept_as_is_at).toBe(NOW);
+      expect(screen.getByRole('button', { name: 'Undo, Stretch' })).toBeVisible();
+    });
+
+    // The window that made it, and one opened since, whose undo history starts empty.
+    for (const since of ['in the same window', 'in a window opened since']) {
+      it(`leaves what another device has changed since, says so, and goes (${since})`, async () => {
+        const t = await flow(some);
+        const undo = await pause('Stretch');
+        if (since !== 'in the same window') t.history.clear();
+        await t.write((w) => w.set('practice', 'Stretch', { state: 'active', was: null }));
+        await userEvent.click(undo);
+        expect(await screen.findByText('Can\'t undo: Stretch changed since.')).toBeVisible();
+        expect(await row('Stretch')).toHaveFocus();
+        expect(screen.queryByRole('button', { name: 'Undo, Stretch' })).toBeNull();
+        expect(await read(t, 'Stretch')).toMatchObject({ state: 'active', was: null });
+        // It's still what was done here, with nothing to press.
+        goToStep('finish');
+        const changed = await screen.findByRole('region', { name: 'What changed' });
+        expect(changed).toHaveTextContent('Paused Stretch');
+        expect(within(changed).queryByRole('button')).toBeNull();
+      });
+
+      it(`days later puts back only the sessions still to come (${since})`, async () => {
+        const t = await flow(async (w) => {
+          await some(w);
+          for (const date of ['2026-11-19', '2026-11-20', '2026-11-23']) await ahead(w, 'Stretch', date);
+        });
+        const undo = await pause('Stretch');
+        expect([await off(t, '2026-11-19'), await off(t, '2026-11-20'), await off(t, '2026-11-23')]).toEqual([true, true, true]);
+        if (since !== 'in the same window') t.history.clear();
+        t.clock.set('2026-11-21T20:00:00Z');
+        await userEvent.click(undo);
+        await waitFor(async () => expect((await read(t, 'Stretch'))?.state).toBe('active'));
+        expect([await off(t, '2026-11-19'), await off(t, '2026-11-20'), await off(t, '2026-11-23')]).toEqual([true, true, false]);
+        expect(readFlow().changes).toEqual([]);
+      });
+    }
+
+    it('pressed twice undoes it once, and says nothing of the second', async () => {
+      const t = await flow(some);
+      await userEvent.dblClick(await pause('Stretch'));
+      expect(await row('Stretch')).toBeVisible();
+      await waitFor(async () => expect((await read(t, 'Stretch'))?.state).toBe('active'));
+      expect(document.querySelector('.toast')).toBeNull();
+    });
+
+    it('is Cmd+Z’s too: it undoes the newest, and takes its row and its line with it', async () => {
+      const t = await flow(some);
+      await pause('Stretch');
+      await userEvent.click(await screen.findByRole('button', { name: 'Keep it as it is, Scales' }));
+      await screen.findByRole('button', { name: 'Undo, Scales' });
+      expect(t.history.next().undo).toBe('Keep it as it is');
+      await act(async () => void (await t.history.undo()));
+      expect(await row('Scales')).toBeVisible();
+      expect(readFlow().changes.map((c) => c.key)).toEqual(['edit-Stretch']);
+      await act(async () => void (await t.history.undo()));
+      expect(await row('Stretch')).toBeVisible();
+      expect(readFlow().changes).toEqual([]);
+      expect((await read(t, 'Stretch'))?.state).toBe('active');
+    });
+  });
+
+  it('a change a released app noted, with nothing to check its Undo against, is among what changed and not on its row', async () => {
+    const t = await flow(async (w) => {
+      await READ(w);
+      await practice(w, 'Swim', { ...on(5), state: 'paused' }, []);
+    });
+    writeFlow({ changes: [{ key: 'edit-Swim', text: 'Paused Swim.', reverse: { writes: [{ type: 'practice', id: 'Swim', fields: { state: 'active' } }] } }] });
+    expect(await screen.findByRole('button', { name: 'Resume Swim' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Undo, Swim' })).toBeNull();
+    goToStep('finish');
+    await userEvent.click(await screen.findByRole('button', { name: 'Undo: Paused Swim.' }));
+    await waitFor(async () => expect((await read(t, 'Swim'))?.state).toBe('active'));
+    expect(readFlow().changes).toEqual([]);
   });
 
   it('dropped, a row stays to say so; and what changed keeps each, with its Undo, on another step', async () => {
@@ -138,7 +237,7 @@ describe('the Practices step of planning a stretch', () => {
     const lit = (name: string) => [...document.querySelectorAll<HTMLElement>(`[data-tour="${name}"]`)].map((e) => e.textContent);
     await flow(some);
     expect(lit('stretch-practices')).toEqual([expect.stringMatching(/^Stretch45m every day, any time/)]);
-    expect(lit('stretch-fit')).toEqual(['5 practices, 15h a week. You do about 7h 45m.']);
+    expect(lit('stretch-fit')).toEqual(['5 practices, 15h a week. You do about 8h 30m.']);
     cleanup();
     localStorage.clear();
     await flow(READ);
@@ -176,7 +275,7 @@ describe('the Practices step of planning a stretch', () => {
     await userEvent.click(within(await screen.findByRole('dialog', { name: 'Read' })).getByRole('button', { name: 'Pause practice' }));
     expect(await screen.findByRole('button', { name: 'Undo, Read' })).toHaveFocus();
     expect(listed('The rest')).toEqual(['Read']);
-    await waitFor(() => expect(line('Read')).toHaveTextContent('ReadPaused from todayUndo'));
+    await waitFor(() => expect(line('Read')).toHaveTextContent('ReadPausedUndo'));
     await userEvent.click(screen.getByRole('button', { name: 'Undo, Read' }));
     await waitFor(async () => expect(await row('Read')).toHaveFocus());
     expect((await read(t, 'Read'))?.state).toBe('active');

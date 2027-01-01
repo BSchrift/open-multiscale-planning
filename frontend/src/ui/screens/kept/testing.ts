@@ -4,21 +4,22 @@
 import { addDays, localToInstant } from '../../../core/dates';
 import { outcomeId, practiceSessionId } from '../../../core/records';
 import type { Writer } from '../../../core/records';
-import type { Fields, Practice } from '../../../core/types';
+import type { Fields, LocalDate, Practice } from '../../../core/types';
 import { EVERY_DAY, LA, on, times, WEEKS } from '../../../test/kept-world';
 
 const LOGGED = { D: 45, S: 20, K: 0 } as const;
 
 /**
  * A practice there for a long time, and its sessions in the weeks to Nov 9, as test/kept-world writes them: D did it, S
- * some, K skipped, ? no answer. `now` is the week after, which Nov 18 is in. The lowest clock stands for long ago.
+ * some, K skipped, ? no answer. `now` is the week after, which Nov 18 is in. `last` is the last of the weeks, where it isn't
+ * Nov 9. The lowest clock stands for long ago.
  */
-export async function practice(w: Writer, id: string, fields: Partial<Practice>, weeks: readonly string[], now?: string) {
+export async function practice(w: Writer, id: string, fields: Partial<Practice>, weeks: readonly string[], now?: string, last: LocalDate = WEEKS.at(-1)!) {
   await w.automatic.create('practice', { title: id, state: 'active', ...fields } as Fields<'practice'>, id);
   for (const [i, days] of [...weeks, ...(now ? [now] : [])].entries()) {
     for (const [d, mark] of [...days].entries()) {
       if (mark === '.') continue;
-      const date = addDays(WEEKS.at(-1)!, 7 * (i - weeks.length + 1) + d);
+      const date = addDays(last, 7 * (i - weeks.length + 1) + d);
       const block = practiceSessionId(id, date);
       await w.create('time_block', { practice_id: id, start: localToInstant(date, 540, LA), end: localToInstant(date, 585, LA), tz: LA }, block);
       if (mark !== '?') await w.create('block_outcome', { result: mark === 'K' ? 'not' : 'done', logged_min: LOGGED[mark as keyof typeof LOGGED], answered_at: localToInstant(date, 585, LA) }, outcomeId(block));

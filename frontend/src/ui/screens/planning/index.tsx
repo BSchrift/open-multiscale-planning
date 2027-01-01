@@ -53,7 +53,7 @@ const NEXT = ['Continue to picking tasks', 'Continue to scheduling', 'Continue t
 
 export default function PlanningScreen(props: ScreenProps) {
   const current = weekStart(useToday());
-  const plans = useQuery((sql) => listRecords(sql, 'week_plan'), []).data;
+  const { data: plans, error } = useQuery((sql) => listRecords(sql, 'week_plan'), []);
   const [chosen, setChosen] = useState<LocalDate | null>(props.params.week ?? null);
   const planned = !!plans?.some((p) => p.week_start === current && p.finished_at);
   const week = chosen ?? (plans ? (planned ? addWeeks(current, 1) : current) : null);
@@ -64,7 +64,7 @@ export default function PlanningScreen(props: ScreenProps) {
   if (!week) return null;
   const { step } = props.params;
   const start = step === 'schedule' && week === props.params.week ? 2 : step === 'pick' ? 1 : step === 'inbox' ? 0 : undefined;
-  return <Flow key={week} week={week} tour={!!props.params.tour} current={current} plans={plans} start={start} onWeek={setChosen} layout={props.layout} close={props.close} />;
+  return <Flow key={week} week={week} tour={!!props.params.tour} current={current} plans={plans ?? (error ? [] : undefined)} start={start} onWeek={setChosen} layout={props.layout} close={props.close} />;
 }
 
 function Flow(props: { week: LocalDate; current: LocalDate; tour: boolean; plans: readonly WeekPlan[] | undefined; start?: number; onWeek(week: LocalDate): void; layout: Layout; close(): void }) {
@@ -72,7 +72,8 @@ function Flow(props: { week: LocalDate; current: LocalDate; tour: boolean; plans
   const { db, clock } = useApp();
   const nav = useNav();
   const toast = useToast();
-  // How the practices went, with a step of its own once there are weeks to say. A change made there begins the plan.
+  // How the practices went, with a step of its own once there are weeks to say, and none where they can't be read. A change
+  // made there begins the plan.
   const look = useLook(week, props.plans, () => begin());
   const first = look?.some ? LOOK_BACK : 0;
   const [kept, keepStep] = useStickyState<number>(`planning.step.${week}`, LOOK_BACK);
@@ -133,11 +134,11 @@ function Flow(props: { week: LocalDate; current: LocalDate; tour: boolean; plans
   // Inbox, and an empty Inbox to Pick tasks, unless the step was asked for.
   const [opened, setOpened] = useState(false);
   const [inboxDrawn, setInboxDrawn] = useState(false);
-  const ready = inbox !== undefined && !!look;
+  const ready = inbox !== undefined && look !== undefined;
   useEffect(() => {
     if (opened || !ready) return;
     if (props.start !== undefined) setStep(props.start);
-    else if (step === 0 || (step === LOOK_BACK && !look.left.length)) setStep(afterLook);
+    else if (step === 0 || (step === LOOK_BACK && !look?.left.length)) setStep(afterLook);
     setOpened(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready]);
@@ -201,8 +202,8 @@ function Flow(props: { week: LocalDate; current: LocalDate; tour: boolean; plans
   }, [autoPickRun, looking]);
 
   const time = usePlanningTime((w, minutes, began) => (watching.current ? Promise.resolve() : addPlanningMinutes(w, week, minutes, began)));
-  // Opened by its tutorial it starts past Look back, and nobody has passed by what they weren't shown.
-  const asked = useRef(!props.tour);
+  // Nobody has passed by what they weren't shown: planning can open past Look back, as on the step it was left on.
+  const asked = useRef(false);
   if (opened && step === LOOK_BACK) asked.current = true;
   // Finishing the plan finishes its planning task, frees what's left of its block, and makes the next planning that
   // Review shows, with one Undo for all of it.

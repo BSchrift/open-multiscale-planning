@@ -24,9 +24,12 @@ import { inOrder, notes, rowName, suggestionWords, sum, VERDICT, weekWords } fro
 import './kept.css';
 
 /** Every practice's verdict, shared by every screen that shows one (core/kept.ts). */
-export function useKept(): KeptList | undefined {
+export const useKept = (): KeptList | undefined => useKeptRead().data;
+
+/** The same, with what stopped it being read. */
+export function useKeptRead() {
   const day = useToday();
-  return useQuery((sql, clock) => loadKept(sql, clock), [day]).data;
+  return useQuery((sql, clock) => loadKept(sql, clock), [day]);
 }
 
 /** A practice's own mark, a round arrow, where a project has its dot. */

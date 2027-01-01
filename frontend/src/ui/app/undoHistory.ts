@@ -12,7 +12,7 @@ import type { Clock } from '../../core/clock';
 import type { Db } from '../../core/db';
 import { applyPlanChange } from '../../core/plan';
 import type { PlanChange, RecordWrite } from '../../core/plan';
-import { getRecord, transact } from '../../core/records';
+import { getRecord, newId, transact } from '../../core/records';
 import type { Writer } from '../../core/records';
 import type { RecordType } from '../../core/types';
 import { checkUndo, mergeWrites, readWrote } from '../../core/undo';
@@ -46,7 +46,9 @@ export interface UndoStep {
   continues?: boolean;
 }
 
-interface Held extends UndoStep {
+/** A step as the history keeps it. */
+export interface HeldStep extends UndoStep {
+  id: string;
   /** When it was done, or undone for a redo. */
   at: number;
 }
@@ -75,8 +77,10 @@ async function titleOf(w: Writer, { type, id }: UndoStep['subject']): Promise<st
 
 export function createUndoHistory(deps: { db: Db; clock: Clock; sync: () => Promise<unknown> }) {
   const { db, clock } = deps;
-  const undos: Held[] = [];
-  let redos: Held[] = [];
+  const undos: HeldStep[] = [];
+  let redos: HeldStep[] = [];
+  /** Those undone, by id, so one asked for twice is undone once. */
+  const undone = new Set<string>();
   const listeners = new Set<() => void>();
   const tell = () => listeners.forEach((listener) => listener());
   // One undo or redo at a time, so two quick presses take two steps.
@@ -87,11 +91,12 @@ export function createUndoHistory(deps: { db: Db; clock: Clock; sync: () => Prom
   /**
    * Undoes the newest step, or redoes the newest undone. A step that fails its checks leaves the history. showing: from
    * its toast, still up, so the step isn't older than its toast however long the mouse or focus has held it. picked: that
-   * step, as push returned it, rather than the newest.
+   * step, as push returned it, rather than the newest. Its checks are all it needs, so it can have been kept elsewhere, as
+   * planning a stretch keeps them, and be one this history never had or has let go.
    */
-  async function take(redo: boolean, showing = false, picked?: UndoStep): Promise<UndoOutcome> {
-    const at = undos.findIndex((x) => x === picked);
-    const step = !picked ? (redo ? redos : undos).pop() : at < 0 ? undefined : undos.splice(at, 1)[0];
+  async function take(redo: boolean, showing = false, picked?: HeldStep): Promise<UndoOutcome> {
+    const at = undos.findIndex((x) => x.id === picked?.id);
+    const step = !picked ? (redo ? redos : undos).pop() : at >= 0 ? undos.splice(at, 1)[0] : undone.has(picked.id) ? undefined : picked;
     if (!step) return { kind: 'empty', redo };
     const before = changes;
     // So a change another device has already sent is checked against. Offline, the check goes ahead without it.
@@ -109,14 +114,17 @@ export function createUndoHistory(deps: { db: Db; clock: Clock; sync: () => Prom
     // The other way is the reverse this returned, applied as it is: a step's own code runs only for its first undo.
     if (result.reverse?.writes.length && (redo || changes === before)) {
       const { name, words, subject, control } = step;
-      (redo ? undos : redos).push({ name, words, subject, reverse: result.reverse, wrote: result.wrote, at: clock.now(), ...(control ? { control } : {}) });
+      (redo ? undos : redos).push({ name, words, subject, reverse: result.reverse, wrote: result.wrote, id: newId(clock), at: clock.now(), ...(control ? { control } : {}) });
     }
-    if (!redo) step.after?.();
+    if (!redo) {
+      undone.add(step.id);
+      step.after?.();
+    }
     tell();
     return { kind: 'done', redo, step };
   }
 
-  const inTurn = (redo: boolean, showing?: boolean, picked?: UndoStep) => {
+  const inTurn = (redo: boolean, showing?: boolean, picked?: HeldStep) => {
     const run = queue.then(() => take(redo, showing, picked));
     queue = run.catch(() => undefined);
     return run;
@@ -127,7 +135,7 @@ export function createUndoHistory(deps: { db: Db; clock: Clock; sync: () => Prom
     marked: (task: { id: string; done_at?: string | null }): PlanChange | undefined =>
       undos.findLast((step) => step.wrote.some((w) => w.type === 'task' && w.id === task.id && !!task.done_at && w.fields.done_at === task.done_at))?.reverse,
     /** Records a change, and returns the step as kept, for undoing that one. A new change empties the redo list. */
-    push(step: UndoStep): UndoStep | undefined {
+    push(step: UndoStep): HeldStep | undefined {
       if (!step.apply && step.reverse.writes.length === 0) return undefined;
       const now = clock.now();
       const last = undos.at(-1);
@@ -136,12 +144,13 @@ export function createUndoHistory(deps: { db: Db; clock: Clock; sync: () => Prom
         // Newest first, so the reverse ends on the values from before the first.
         undos[undos.length - 1] = {
           ...step,
+          id: newId(clock),
           at: now,
           reverse: { writes: [...step.reverse.writes, ...last.reverse.writes] },
           wrote: mergeWrites([...last.wrote, ...step.wrote]),
         };
       } else {
-        undos.push({ ...step, at: now });
+        undos.push({ ...step, id: newId(clock), at: now });
         if (undos.length > UNDO_STEPS) undos.shift();
       }
       redos = [];
@@ -149,7 +158,7 @@ export function createUndoHistory(deps: { db: Db; clock: Clock; sync: () => Prom
       tell();
       return undos.at(-1);
     },
-    undo: (options: { showing?: boolean; step?: UndoStep } = {}) => inTurn(false, options.showing, options.step),
+    undo: (options: { showing?: boolean; step?: HeldStep } = {}) => inTurn(false, options.showing, options.step),
     redo: () => inTurn(true),
     /** The names of the next undo and redo, for the Mac's Edit menu and the iPad's. */
     next: () => ({ undo: undos.at(-1)?.name ?? null, redo: redos.at(-1)?.name ?? null }),

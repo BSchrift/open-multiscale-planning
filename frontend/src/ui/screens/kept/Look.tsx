@@ -12,10 +12,11 @@ import { asksFor, canLookBack, LOOK, lookAsks, nextSession, practiceHours, rests
 import type { PlanChange } from '../../../core/plan';
 import { usualTime } from '../../../core/slots';
 import type { LocalDate, Practice, WeekPlan } from '../../../core/types';
-import { useApp, useQuery } from '../../app/store';
+import { sameData, useApp, useQuery } from '../../app/store';
 import { useDrawn } from '../../app/drawn';
 import { useLargeText } from '../../app/largeText';
 import { useOverlay } from '../../app/nav';
+import { undoMessage, useUndoHistory } from '../../app/undoHistory';
 import { Button } from '../../components/ds/Button';
 import { Fold } from '../../components/ds/Fold';
 import { Icon } from '../../components/ds/Icon';
@@ -25,7 +26,7 @@ import { ToastHere, useToast } from '../../components/Toast';
 import type { ToastStep } from '../../components/Toast';
 import { useFocusLanding } from '../../components/useFocusLanding';
 import { PracticePopupFor } from '../practice';
-import { AnswerThem, KeptWeeks, PracticeMark, Suggested, useKept, useOpenKept } from './Kept';
+import { AnswerThem, KeptWeeks, PracticeMark, Suggested, useKept, useKeptRead, useOpenKept } from './Kept';
 import { half, inOrder, notes, rowName, sum, VERDICT } from './words';
 import './look.css';
 
@@ -51,7 +52,7 @@ function Outcome({ id, was, reverse }: { id: string; was: Practice; reverse: Pla
     list && !now
       ? ['Dropped']
       : now?.verdict === 'paused'
-        ? ['Paused from today']
+        ? ['Paused']
         : reverse.writes.some((w) => w.id === id && 'kept_as_is_at' in w.fields)
           ? ['Keeping it as it is']
           : [`${practiceRule(p)}${from}`, `${practiceRule(p, true)}${from}`];
@@ -250,7 +251,8 @@ export type OpenPractice = (id: string, how: { button?: number; weeks?: boolean 
 
 /**
  * Around the rows, whose changes, and those made in the popup it draws, it hands to `onBecame` to say on the row, rather
- * than in a toast. Focus goes to the row that changed: to its Undo, and after that back to the row.
+ * than in a toast. Focus goes to the row that changed: to its Undo, and after that back to the row. Which changed is told by
+ * what each holds, since a stretch's are read again from storage at every change.
  */
 export function LookFrame(props: { became: ReadonlyMap<string, Became>; onBecame(step: ToastStep, message: string): void; children(open: OpenPractice): ReactNode }) {
   const { became, onBecame } = props;
@@ -275,7 +277,7 @@ export function LookFrame(props: { became: ReadonlyMap<string, Became>; onBecame
   if (was.current !== became) {
     const before = was.current;
     was.current = became;
-    const id = [...new Set([...before.keys(), ...became.keys()])].find((x) => before.get(x)?.reverse !== became.get(x)?.reverse);
+    const id = [...new Set([...before.keys(), ...became.keys()])].find((x) => !sameData(before.get(x)?.reverse, became.get(x)?.reverse));
     if (id) land(() => box.current?.querySelector<HTMLElement>(`[data-look="${CSS.escape(id)}"] :is([data-undo], button)`), { still: true, again: true });
   }
   return (
@@ -368,47 +370,68 @@ export function LookRows(props: {
 
 /**
  * What Look back shows as a week is planned, from when planning opens until it closes, so a row dealt with keeps its place
- * on another step and back. Undefined until it's read. `onChange` runs as a practice is changed.
+ * on another step and back. Undefined until it's read, and null where it can't be. `onChange` runs as a practice is changed.
  */
 export function useLook(week: LocalDate, plans: readonly WeekPlan[] | undefined, onChange: () => void) {
-  const list = useKept();
+  const { data: list, error } = useKeptRead();
   const toast = useToast();
+  const history = useUndoHistory();
   const [became, setBecame] = useState<ReadonlyMap<string, Became>>(new Map());
   const asks = useMemo(() => (list && plans ? lookAsks(inOrder(list.practices)) : null), [list, plans]);
-  // The rows as planning opened, which stay where they were, and how many of them are asked about. The others, those that
-  // rest, and those gone to plan so far this week, which have no question, wait behind N more.
-  const first = useRef<{ rows: KeptPractice[]; count: number } | null>(null);
-  if (asks && !first.current) {
+  // The rows, and how many of them are asked about. The others, those that rest, and those gone to plan so far this week,
+  // which have no question, wait behind N more. A sync can still be bringing what they're worked out from as planning
+  // opens, so they're worked out again until one is pressed, and from then on stay where they were.
+  const fresh = useMemo(() => {
+    if (!asks) return null;
     const resting = asks.filter((k) => rests(k.practice.id, plans!, week));
     const awake = asks.filter((k) => !resting.includes(k));
-    first.current = { rows: [...awake, ...resting, ...spared(inOrder(list!.practices))], count: Math.min(LOOK.shown, awake.length) };
-  }
+    return { rows: [...awake, ...resting, ...spared(inOrder(list!.practices))], count: Math.min(LOOK.shown, awake.length) };
+  }, [asks]);
+  const held = useRef(fresh);
+  const pressed = useRef(false);
+  if (!pressed.current) held.current = fresh;
+  // Once there, it stays while planning is open, as for the Undo of the one practice it was there for.
+  const some = useRef(false);
+  some.current ||= !!list && canLookBack(list);
   const [said, setSaid] = useState('');
+  const [refused, setRefused] = useState(0);
   const says = useRef<(step: ToastStep, message: string) => void>(() => undefined);
   says.current = (step, message) => {
     onChange();
     const id = step.subject.id;
-    const forget = () => {
-      setSaid(`Undone: ${message}`);
+    const forget = () =>
       setBecame((all) => {
         const rest = new Map(all);
         rest.delete(id);
         return rest;
       });
-    };
     if (!changesPlan(step.reverse)) return toast.show(message, { step });
-    const undo = toast.undoOf(message, { step: { ...step, after: forget } }, toast.show);
+    const after = () => {
+      setSaid(`Undone: ${message}`);
+      forget();
+    };
+    const kept = history?.push({ ...step, words: step.words ?? message, after });
+    const undo = async () => {
+      const outcome = kept && (await history!.undo({ step: kept }));
+      // What it changed has been changed since, so there's nothing left to undo on the row.
+      if (outcome?.kind !== 'refused') return;
+      forget();
+      setRefused((n) => n + 1);
+      toast.show(undoMessage(outcome));
+    };
     setSaid(message);
-    setBecame((all) => new Map(all).set(id, { reverse: step.reverse, undo: () => void undo?.() }));
+    setBecame((all) => new Map(all).set(id, { reverse: step.reverse, undo: () => void undo() }));
   };
   const onBecame = useMemo(() => (step: ToastStep, message: string) => says.current(step, message), []);
-  if (!list || !asks || !first.current) return undefined;
-  const { count } = first.current;
-  const held = first.current.rows.map((k) => list.practices.find((x) => x.practice.id === k.practice.id) ?? k);
-  const rows = [...held, ...asks.filter((k) => !held.some((h) => h.practice.id === k.practice.id))];
-  const top = rows.slice(0, count);
+  if (!list && error) return null;
+  if (!list || !asks || !held.current) return undefined;
+  // One dropped here stays to say so, and one dropped elsewhere goes.
+  const now = (some: readonly KeptPractice[]) => some.flatMap((k) => list.practices.find((x) => x.practice.id === k.practice.id) ?? (became.has(k.practice.id) ? k : []));
+  const top = now(held.current.rows.slice(0, held.current.count));
+  const rest = now(held.current.rows.slice(held.current.count));
+  const rows = [...top, ...rest, ...asks.filter((k) => !held.current!.rows.some((h) => h.practice.id === k.practice.id))];
   const left = top.filter((k) => !became.has(k.practice.id) && asksFor(k));
-  return { list, some: canLookBack(list), rows, count, left: left.map((k) => k.practice.id), became, onBecame, said };
+  return { list, some: some.current, rows, count: top.length, left: left.map((k) => k.practice.id), became, onBecame, said, refused, hold: () => void (pressed.current = true) };
 }
 export type Look = NonNullable<ReturnType<typeof useLook>>;
 
@@ -418,6 +441,13 @@ export function LookStep({ look, phone, next, onNext }: { look: Look; phone: boo
   const large = useLargeText();
   const [all, setAll] = useState(false);
   const land = useFocusLanding();
+  const head = useRef<HTMLHeadingElement>(null);
+  // After an Undo that was refused, its row can have nothing to press.
+  const refused = useRef(look.refused);
+  useEffect(() => {
+    if (refused.current !== look.refused && document.activeElement === document.body) head.current?.focus();
+    refused.current = look.refused;
+  }, [look.refused]);
   useDrawn('plan.step', true);
   const kept = list.practices.filter((k) => k.verdict === 'kept');
   const changed = list.practices.flatMap((k) => {
@@ -427,11 +457,13 @@ export function LookStep({ look, phone, next, onNext }: { look: Look; phone: boo
   const more = rows.length - count;
   return (
     <div className={`${phone ? 'scroll' : 'stack24'} lkpage${large ? ' big' : ''}`}>
-      <h2 tabIndex={-1}>Look back</h2>
+      <h2 ref={head} tabIndex={-1}>
+        Look back
+      </h2>
       <div className="sr" role="status">
         {look.said}
       </div>
-      <section className="card lkcard" aria-label="Practices">
+      <section className="card lkcard" aria-label="Practices" onClickCapture={look.hold}>
         <p className="lksaid">{keptSummary(list).line}</p>
         {kept.length > 0 && kept.length < list.practices.length && <p className="small quiet">{`Kept: ${kept.map((k) => k.practice.title).join(', ')}.`}</p>}
         {rows.length > 0 && (

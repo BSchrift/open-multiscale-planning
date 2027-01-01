@@ -98,6 +98,10 @@ describe('resting', () => {
     expect(['2026-11-09', '2026-11-16', '2026-11-23', '2026-11-30', '2026-12-07'].map(at)).toEqual([false, true, true, true, false]);
     expect(rests('other', [NOV_2, NOV_9], '2026-11-16')).toBe(false);
   });
+  it('does over the turn of the year too', () => {
+    const at = (week: string) => rests('p', [plan('2026-12-21', 'p'), plan('2026-12-28', 'p')], week);
+    expect(['2026-12-28', '2027-01-04', '2027-01-18', '2027-01-25'].map(at)).toEqual([false, true, true, false]);
+  });
   it('does not for one week, for two apart, for a deleted plan, or for what a sync could bring', () => {
     expect(rests('p', [NOV_9], '2026-11-16')).toBe(false);
     expect(rests('p', [NOV_2, plan('2026-11-16', 'p')], '2026-11-23')).toBe(false);
@@ -143,14 +147,41 @@ describe('since a change', () => {
 });
 
 describe('what the practices add up to', () => {
-  it('says how many, the time a week they plan and what is done of it, without the paused', () => {
-    const list = { weeks: [], silent: [], practices: [kept('a', 'partly', { done: 8, want: 12 }), kept('b', 'early', { practice: { id: 'b', ...EVERY_DAY } as Practice }), kept('c', 'paused', { done: 4, want: 4 })] };
-    // 3 times 45m, and 7 times 45m; 8 of 12 of the first is 1h 30m.
-    expect(practiceHours(list)).toEqual({ count: 2, planned: 450, done: 90 });
+  const hours = (...practices: KeptPractice[]) => practiceHours({ weeks: [], silent: [], practices });
+  const week = (fields: Partial<KeptWeek>) => ({ out: null, want: 3, done: 0, minutes: 0, unanswered: 0, ...fields }) as KeptWeek;
+  it('says how many, the time a week they plan and what was done a week, without the paused', () => {
+    const weeks = [week({ done: 3, minutes: 135 }), week({ done: 1, minutes: 45 })];
+    const list = [kept('a', 'partly', { weeks }), kept('b', 'early', { practice: { id: 'b', ...EVERY_DAY } as Practice }), kept('c', 'paused', { weeks })];
+    // 3 times 45m, and 7 times 45m; of the first 3h over two weeks.
+    expect(hours(...list)).toEqual({ count: 2, planned: 450, done: 90 });
   });
   it('has nothing to say of what is done before a verdict', () => {
-    expect(practiceHours({ weeks: [], silent: [], practices: [kept('a', 'early', { done: 1, want: 3 })] })).toEqual({ count: 1, planned: 135, done: null });
-    expect(practiceHours({ weeks: [], silent: [], practices: [] })).toEqual({ count: 0, planned: 0, done: null });
+    expect(hours(kept('a', 'early', { weeks: [week({ done: 1, minutes: 45 })] }))).toEqual({ count: 1, planned: 135, done: null });
+    expect(hours()).toEqual({ count: 0, planned: 0, done: null });
+  });
+  it('a smaller plan, or a shorter session, takes nothing from what was done', async () => {
+    const t = await world(times(3), ['DDK....', 'DDK....', 'DDK....', 'DDK....']);
+    expect(hours(await t.kept())).toMatchObject({ planned: 135, done: 90 });
+    await t.change(NOW, times(2));
+    expect(hours(await t.kept())).toMatchObject({ planned: 90, done: 90 });
+    await t.change(NOW, { target_min: 50 });
+    expect(hours(await t.kept())).toMatchObject({ planned: 50, done: 90 });
+  });
+  it('leaves out the weeks away, those with no answer, and a week’s sessions with none', async () => {
+    const judged = kept('judged', 'kept');
+    const done = async (...weeks: string[]) => hours(judged, await (await world(times(3), weeks)).kept()).done;
+    expect(await done('DDD....', 'DDD....', 'DDD....', 'DDD....')).toBe(135);
+    expect(await done('DDD....', 'DDD....', 'DDD....', '???....')).toBe(135);
+    expect(await done('DD?....', 'DD?....', 'DD?....', 'DD?....')).toBe(135);
+    const t = await world(times(3), ['DDD....', 'DDD....', 'DDD....', ''], { silent: ['2026-11-09'] });
+    expect(hours(judged, await t.kept()).done).toBe(135);
+    await t.run((w) => w.create('away_period', { start: '2026-11-02', end: '2026-11-08' }));
+    expect(hours(judged, await t.kept()).done).toBe(135);
+  });
+  it('goes by the minutes a session got', async () => {
+    const t = await world(times(3), ['DDS....', 'DDS....', 'DDS....', 'DDS....']);
+    // 45m, 45m and 25m, to the quarter hour.
+    expect(hours(await t.kept()).done).toBe(120);
   });
 });
 

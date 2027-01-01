@@ -19,7 +19,7 @@ import { isAway } from './queue';
 import { getRecords, listRecords, outcomeId, sessionDay, weekPlanId } from './records';
 import type { Writer } from './records';
 import { practicePlan, samePlan, skippedSessionKey, wasOf } from './slots';
-import type { AwayPeriod, BlockOutcome, LocalDate, PastPlan, TimeBlock, WeekPlan } from './types';
+import type { AwayPeriod, BlockOutcome, LocalDate, Minutes, PastPlan, TimeBlock, WeekPlan } from './types';
 
 /** The numbers a verdict turns on. */
 export const KEPT = {
@@ -62,6 +62,8 @@ export interface KeptWeek {
   due: number;
   /** Sessions done, no more than were wanted. */
   done: number;
+  /** The minutes its sessions got, by their answers. */
+  minutes: Minutes;
   /** Of those wanted and not done, the ones over with no answer; all of them in a week with no answers at all. */
   unanswered: number;
   /** Nothing at all was answered in it, for any practice or task. */
@@ -108,12 +110,14 @@ export const keepAsIs = (w: Writer, practiceId: string, clock: Clock): Promise<P
  * answerFor), so its minutes tell it from Did it: under three quarters of the session's. Done with no minutes, as Mark
  * done now writes, is a whole session.
  */
-function answerOf(block: TimeBlock, answer: BlockOutcome | undefined): Pick<KeptSession, 'answer' | 'worth' | 'cut'> {
-  if (answer?.result === 'not') return { answer: 'skipped', worth: 0, cut: null };
-  if (answer?.result !== 'done' && answer?.result !== 'partly') return { answer: null, worth: null, cut: null };
+function answerOf(block: TimeBlock, answer: BlockOutcome | undefined): Pick<KeptSession, 'answer' | 'worth' | 'minutes' | 'cut'> {
+  if (answer?.result === 'not') return { answer: 'skipped', worth: 0, minutes: 0, cut: null };
+  if (answer?.result !== 'done' && answer?.result !== 'partly') return { answer: null, worth: null, minutes: 0, cut: null };
   const logged = typeof answer.logged_min === 'number' ? answer.logged_min : null;
-  const enough = logged === null ? answer.result === 'done' : logged >= KEPT.someShare * workMinutes(block);
-  return enough ? { answer: 'did', worth: 1, cut: null } : { answer: 'some', worth: KEPT.someWorth, cut: logged };
+  const whole = workMinutes(block);
+  const enough = logged === null ? answer.result === 'done' : logged >= KEPT.someShare * whole;
+  const worth = enough ? 1 : KEPT.someWorth;
+  return { answer: enough ? 'did' : 'some', worth, minutes: logged ?? worth * whole, cut: enough ? null : logged };
 }
 
 /** A practice's session, on its day where it was placed. */
@@ -209,6 +213,7 @@ function keptPractice(
     // Never less than what was done, up to the plan, so a week with a session done always counts.
     const want = Math.max(by.days ? open.filter((d) => by.days!.includes(weekday(d))).length : Math.round((size(by) * open.length) / 7), Math.min(size(by), Math.ceil(sum)));
     const done = Math.min(want, sum);
+    const minutes = own.reduce((n, s) => n + s.minutes, 0);
     const waiting = own.filter((s) => isWaiting(s) && !off(s.date)).length;
     const silent = !answered.has(week) && days[6]! < day;
     const unanswered = silent ? want - done : Math.min(Math.floor(want - done), waiting);
@@ -227,7 +232,7 @@ function keptPractice(
       : Math.round((size(by) * open.filter((d) => d < day).length) / 7);
     // A count's sessions have no day until they're placed, so what the week held says how many never were.
     const untimed = out || silent ? 0 : by.days ? marks.filter((m) => m === 'untimed').length : Math.max(0, want - own.length - days.filter(skipped).length);
-    return { week, out, want, due, done, unanswered, silent, marks, untimed, by };
+    return { week, out, want, due, done, minutes, unanswered, silent, marks, untimed, by };
   });
   const four = all.slice(-KEPT.weeks - 1, -1);
   const counted = four.filter((w) => !w.out);

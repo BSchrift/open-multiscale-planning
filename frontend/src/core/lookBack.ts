@@ -5,6 +5,7 @@
 
 import { addWeeks } from './dates';
 import type { Sql } from './db';
+import { KEPT } from './kept';
 import type { KeptList, KeptPractice, KeptWeek } from './kept';
 import { sessionLength, weeklySessions } from './slots';
 import type { Instant, LocalDate, Minutes, Practice, WeekPlan } from './types';
@@ -76,6 +77,16 @@ export function sinceChange(k: KeptPractice): { since: { done: number; want: num
 const planned = (p: Practice): Minutes => weeklySessions(p) * sessionLength(p);
 
 /**
+ * Minutes a week a practice has had over the weeks a verdict counts, whatever it has planned since. Sessions nobody
+ * answered for are in neither the minutes nor the weeks they're shared over.
+ */
+function weeklyDone(k: KeptPractice): number {
+  const counted = k.weeks.slice(-KEPT.weeks).filter((w) => !w.out);
+  const answered = counted.reduce((n, w) => n + 1 - w.unanswered / w.want, 0);
+  return answered ? counted.reduce((n, w) => n + w.minutes, 0) / answered : 0;
+}
+
+/**
  * What the practices under way add up to: how many, the minutes a week they plan, and the minutes a week done over the
  * four weeks, or null while none has a verdict.
  */
@@ -83,7 +94,7 @@ export function practiceHours(list: KeptList): { count: number; planned: Minutes
   const on = list.practices.filter((k) => k.verdict !== 'paused');
   const total = (f: (k: KeptPractice) => number) => on.reduce((n, k) => n + f(k), 0);
   const said = on.some((k) => ['kept', 'partly', 'not'].includes(k.verdict));
-  const done = total((k) => (k.want ? (k.done / k.want) * planned(k.practice) : 0));
+  const done = total(weeklyDone);
   return { count: on.length, planned: total((k) => planned(k.practice)), done: said ? Math.round(done / LOOK.hoursStep) * LOOK.hoursStep : null };
 }
 

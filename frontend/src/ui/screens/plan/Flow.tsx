@@ -22,6 +22,8 @@ import type { Fields, PlanProgress } from '../../../core/types';
 import { useNav, useOverlay } from '../../app/nav';
 import type { Layout } from '../../app/registry';
 import { useApp, useMutation, useQuery, useToday } from '../../app/store';
+import { undoMessage, useUndoHistory } from '../../app/undoHistory';
+import type { HeldStep } from '../../app/undoHistory';
 import { PracticeAdd, ProjectAdd, useLeave } from '../../components/editors';
 import { SheetOnPhone } from '../../components/editors/SheetOnPhone';
 import { processWords } from '../../components/inbox/InboxList';
@@ -30,6 +32,7 @@ import { EstimateSlider } from '../../components/EstimateSlider';
 import { AddMenu } from '../../components/AddMenu';
 import { Sheet } from '../../components/Sheet';
 import { useToast } from '../../components/Toast';
+import type { ToastStep } from '../../components/Toast';
 import { useLargeText } from '../../app/largeText';
 import { CadenceFields, draftOf } from './Cadence';
 import type { CadenceDraft } from './Cadence';
@@ -41,6 +44,7 @@ import {
   goToStep,
   logChange,
   goOn,
+  keepChange,
   looked,
   lookRound,
   markDone,
@@ -388,6 +392,7 @@ export function PlanFlow(props: { data: PlanData; tour: boolean; layout: Layout;
   const nav = useNav();
   const overlay = useOverlay();
   const toast = useToast();
+  const history = useUndoHistory();
   const on = useToday();
   // Before anything reads where planning is.
   const lookAt = () => lookRound(withProgress(readFlow(), props.data.settings, on));
@@ -581,9 +586,9 @@ export function PlanFlow(props: { data: PlanData; tour: boolean; layout: Layout;
     go(steps[Math.min(at + 1, steps.length - 1)]!);
   };
 
-  const noted = (key: string, text: string, reverse: PlanChange, goingOn = false) => {
+  const noted = (key: string, text: string, reverse: PlanChange, goingOn = false, step?: HeldStep) => {
     begin();
-    logChange(key, text, reverse, goingOn);
+    logChange(key, text, reverse, goingOn, step && { id: step.id, at: step.at, name: step.name, subject: step.subject, wrote: step.wrote });
     setSession((s) => (goingOn && s.at(-1) === key ? s : [...s, key]));
     setSaid(text);
   };
@@ -594,17 +599,39 @@ export function PlanFlow(props: { data: PlanData; tour: boolean; layout: Layout;
     noted(key, typeof words === 'function' ? words(reverse) : words, reverse, goingOn);
     return true;
   };
-  const undo = async (key: string) => {
-    const entry = readFlow().changes.find((c) => c.key === key);
-    watchFit();
-    if (!entry?.reverse || !(await write.run((w) => applyPlanChange(w, entry.reverse!)))) return;
-    begin();
+  /** One already saved, which Cmd+Z undoes too. */
+  const notedStep = (key: string, text: string, step: ToastStep) => {
+    const held: HeldStep | undefined = history?.push({ ...step, words: step.words ?? text, after: () => held && off(key, held.id) });
+    noted(key, text, step.reverse, false, held);
+  };
+  /** Takes the line of one undone off, unless that's another's by now. */
+  const off = (key: string, id?: string) => {
+    if (readFlow().changes.find((c) => c.key === key)?.step?.id !== id) return;
     unlogChange(key);
     setSession((s) => {
       const i = s.lastIndexOf(key);
       return i < 0 ? s : [...s.slice(0, i), ...s.slice(i + 1)];
     });
-    setSaid(`Undone: ${entry.text}`);
+  };
+  const undo = async (key: string) => {
+    const entry = readFlow().changes.find((c) => c.key === key);
+    watchFit();
+    if (!entry?.reverse) return;
+    const { reverse, step, text } = entry;
+    if (step && history) {
+      begin();
+      const outcome = await history.undo({ step: { ...step, reverse, words: text, after: () => off(key, step.id) } });
+      if (outcome.kind === 'refused') {
+        keepChange(key);
+        toast.show(undoMessage(outcome));
+      }
+      if (outcome.kind !== 'done') return;
+    } else {
+      if (!(await write.run((w) => applyPlanChange(w, reverse)))) return;
+      begin();
+      off(key);
+    }
+    setSaid(`Undone: ${text}`);
   };
   const kept = useKept();
   const keepRest = useKeepRest(kept, flow.changes, act);
@@ -705,7 +732,7 @@ export function PlanFlow(props: { data: PlanData; tour: boolean; layout: Layout;
         onOpenGoal={openGoal}
       />
     ),
-    practices: <PracticesStep key="practices" data={data} list={kept} phone={phone} head={stepHead} act={act} changes={flow.changes} noted={noted} undo={(key) => void undo(key)} next={practicesNext} onNext={keepNext} />,
+    practices: <PracticesStep key="practices" data={data} list={kept} phone={phone} head={stepHead} act={act} changes={flow.changes} noted={notedStep} undo={(key) => void undo(key)} next={practicesNext} onNext={keepNext} />,
     projects: <ProjectsStep key="projects" data={data} ctx={ctx} st={st} phone={phone} act={act} continueLabel={continueLabel} onNext={next} head={stepHead} />,
     inbox: (
       <InboxStep

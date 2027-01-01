@@ -700,13 +700,16 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   weeks by day (`KeptWeeks`): under the words on phone, so the buttons stay near the name and near the next row's, and
   beside them on desktop. At the accessibility text sizes the weeks are a list longer than the screen, so they open from Last
   four weeks. One dealt with keeps its place as a tick, what it is now and Undo, which has focus, with no toast; the next
-  one opens, and both are brought into sight. The row pressed stays under the finger as the one over it closes.
+  one opens, and both are brought into sight. The row pressed stays under the finger as the one over it closes. Its Undo is
+  the undo history's, so Cmd+Z takes the row's line with it, and it's checked first however long after: refused, it says why
+  and the row is the practice as it is now.
   - Look back is there once a practice has a verdict, and planning opens on it only with something to change. It asks about
     three at most, what helps keep the plan first, and the rest are behind N more practices, with those gone to plan so far
-    this week, which have no question: all that was wanted by now done, and more than half the week's (`goneToPlan`). One left as it is as two weeks
-    running are planned isn't asked about for the next three.
+    this week, which have no question: all that was wanted by now done, and more than half the week's (`goneToPlan`). What a
+    sync brings changes them until one is pressed, and then they stay where they are. One left as it is as two weeks running
+    are planned isn't asked about for the next three.
   - In a stretch each row has its goal and Edit, pause or drop… as well, and the step's button says what's kept, Keep 10, 13h 30m
-    a week, under what's done of it. Pressing it is Keep it as it is for each one still asked about.
+    a week, under the time a week they had by the last four weeks' answers, whatever is planned now. Pressing it is Keep it as it is for each one still asked about.
 - **Plan's cards** (`screens/plan/cards`): one for the current plan, a button over the whole card that opens it in full,
   and one a goal, its name a button that opens the goal in full, with its open projects by name under it, each a button to
   its page, then its practices, each a button to its popup with its verdict at the line's end. A project's row is the project mark, its name and, at the line's end, its state's pill where something's wrong,

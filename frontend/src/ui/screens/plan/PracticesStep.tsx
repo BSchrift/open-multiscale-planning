@@ -31,8 +31,11 @@ const toLookAt = (k: KeptPractice) => ['not', 'partly', 'unanswered'].includes(k
 type Part = 'look' | 'fine' | 'paused';
 const partOf = (k: KeptPractice): Part => (k.verdict === 'paused' ? 'paused' : toLookAt(k) ? 'look' : 'fine');
 
-/** Whether a change is said on its practice's row, with its Undo, so the plan's own line needn't say it too. */
-export const saidOnRow = (c: Change) => c.key.startsWith('edit-') && !!c.reverse && changesPlan(c.reverse);
+/**
+ * Whether a change is said on its practice's row, with its Undo, so the plan's own line needn't say it too. Not one a
+ * released app noted, which didn't keep what an Undo is checked against.
+ */
+export const saidOnRow = (c: Change) => c.key.startsWith('edit-') && !!c.step && !!c.reverse && changesPlan(c.reverse);
 
 /** A change to a practice, among the plan's changes. */
 export const practiceKey = (id: string) => `edit-${id}`;
@@ -100,8 +103,8 @@ export function PracticesStep(props: {
   head: Head;
   act: Act;
   changes: readonly Change[];
-  /** Notes a change already saved, among the plan's changes. */
-  noted(key: string, text: string, change: NonNullable<Change['reverse']>): void;
+  /** Notes a change already saved, among the plan's changes and in the undo history. */
+  noted(key: string, text: string, step: ToastStep): void;
   undo(key: string): void;
   next: string;
   onNext(): void;
@@ -119,7 +122,7 @@ export function PracticesStep(props: {
     for (const c of props.changes) if (saidOnRow(c)) all.set(c.key.slice(5), { reverse: c.reverse!, undo: () => latest.current.undo(c.key) });
     return all;
   }, [props.changes]);
-  const onBecame = useMemo(() => (step: ToastStep, message: string) => latest.current.noted(practiceKey(step.subject.id), message, step.reverse), []);
+  const onBecame = useMemo(() => (step: ToastStep, message: string) => latest.current.noted(practiceKey(step.subject.id), message, step), []);
   // Each is where it was when the step first had it, so one changed here keeps its place to say so.
   const held = useRef(new Map<string, { kept: KeptPractice; part: Part }>());
   const now = list ? inOrder(list.practices) : [];

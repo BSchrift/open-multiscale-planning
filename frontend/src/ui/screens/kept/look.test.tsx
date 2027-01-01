@@ -1,16 +1,26 @@
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getRecord, weekPlanId } from '../../../core/records';
 import type { Writer } from '../../../core/records';
+import { noSigningOut } from '../../../core/sync-testing';
+import type { AppSync } from '../../../core/syncRunner';
 import { EVERY_DAY, LA, NOW, on, times } from '../../../test/kept-world';
 import type { Layout } from '../../app/registry';
 import { openPlanning } from '../planning/testing';
 import { MONEY, practice, READ, rep, SCALES, some, STRENGTH } from './testing';
 
+/** Set while the practices' history can't be read, as with one a sync brought in a shape nothing here expects. */
+const history = vi.hoisted(() => ({ broken: false }));
+vi.mock('../../../core/kept', async (original) => {
+  const real = await original<typeof import('../../../core/kept')>();
+  return { ...real, loadKept: (...args: Parameters<typeof real.loadKept>) => (history.broken ? Promise.reject(new Error('cannot be read')) : real.loadKept(...args)) };
+});
+
 afterEach(() => {
   cleanup();
   localStorage.clear();
+  history.broken = false;
 });
 
 const plan = (seed: (w: Writer) => Promise<unknown>, more: Parameters<typeof openPlanning>[0] = {}) => openPlanning({ now: NOW, zone: LA, seed, ...more });
@@ -19,6 +29,7 @@ const step = () => document.querySelector('[aria-current="step"]')?.getAttribute
 const row = (name: string) => screen.findByRole('button', { name: new RegExp(`^${name}, (Kept|Partly kept|Not kept|Not enough answers)`) });
 const line = (id: string) => document.querySelector<HTMLElement>(`[data-look="${id}"]`)!;
 const opened = () => [...document.querySelectorAll<HTMLElement>('.kopen[aria-expanded="true"]')].map((b) => b.closest<HTMLElement>('[data-look]')!.dataset.look);
+const listed = () => [...document.querySelectorAll<HTMLElement>('[data-look]')].map((e) => e.dataset.look);
 const undo = (id: string) => within(line(id)).findByRole('button', { name: `Undo, ${id}` });
 const read = (t: Awaited<ReturnType<typeof plan>>, id: string) => getRecord(t.db, 'practice', id);
 /** A second suggestion that acts at once: 45m a day, on three days of the four planned. */
@@ -76,6 +87,39 @@ describe('Look back, the first step of planning a week', () => {
     await plan((w) => w.create('practice', { title: 'Run', state: 'active', ...times(3) }, 'Run'));
     expect(await steps()).toEqual(['1. Inbox, nothing to decide', '2. Pick tasks', '3. Schedule, 1 to place', '4. Review']);
     expect(step()).toBe('2. Pick tasks');
+  });
+
+  it('opens without it where the practices’ history can’t be read', async () => {
+    history.broken = true;
+    const t = await plan(some);
+    expect(await steps()).toEqual(['1. Inbox, nothing to decide', '2. Pick tasks', '3. Schedule, 5 to place', '4. Review']);
+    expect(step()).toBe('2. Pick tasks');
+    await userEvent.click(screen.getByRole('button', { name: /Review$/ }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Finish plan' }));
+    await waitFor(async () => expect(await getRecord(t.db, 'week_plan', weekPlanId('2026-11-16'))).toMatchObject({ finished_at: NOW }));
+  });
+
+  it('opened before a sync is over, it asks about what the sync brings, until something on it is pressed', async () => {
+    const t = await plan(READ);
+    await waitFor(() => expect(step()).toBe('3. Pick tasks'));
+    expect((await steps())[0]).toBe('1. Look back, nothing to decide');
+    await t.write(async (w) => {
+      await STRENGTH(w);
+      await SCALES(w);
+    });
+    await waitFor(async () => expect((await steps())[0]).toBe('1. Look back, 2 to look at'));
+    await userEvent.click(screen.getByRole('button', { name: /^1\. Look back/ }));
+    expect(opened()).toEqual(['Scales']);
+    expect(screen.queryByRole('button', { name: /more practice/ })).toBeNull();
+    await t.write((w) => practice(w, 'Stretch', EVERY_DAY, rep('D......')));
+    await waitFor(() => expect(listed()).toEqual(['Stretch', 'Scales', 'Strength']));
+
+    // From here what he's on stays where it is.
+    await userEvent.click(await row('Strength'));
+    await t.write((w) => practice(w, 'Draw', EVERY_DAY, rep('D......')));
+    expect(await screen.findByRole('button', { name: '1 more practice' })).toBeVisible();
+    expect(listed()).toEqual(['Stretch', 'Scales', 'Strength']);
+    expect(opened()).toEqual(['Strength']);
   });
 
   it('opens on the step planning was left on, or asked for', async () => {
@@ -187,6 +231,54 @@ describe('a row dealt with', () => {
     expect(await row('Strength')).toBeVisible();
   });
 
+  it('leaves what another device has changed since, says so, and has nothing more to undo', async () => {
+    const t = await plan(some);
+    await userEvent.click(await screen.findByRole('button', { name: 'Keep it as it is, Stretch' }));
+    await undo('Stretch');
+    await t.write((w) => w.set('practice', 'Stretch', { kept_as_is_at: '2026-11-18T20:05:00Z' }));
+    await userEvent.click(await undo('Stretch'));
+    expect(await screen.findByText("Can't undo: Stretch changed since.")).toBeVisible();
+    expect(within(line('Stretch')).queryByRole('button')).toBeNull();
+    expect(line('Stretch')).toHaveTextContent('Not kept');
+    expect(screen.getByRole('heading', { name: 'Look back' })).toHaveFocus();
+    expect((await read(t, 'Stretch'))?.kept_as_is_at).toBe('2026-11-18T20:05:00Z');
+  });
+
+  it('syncs before its Undo once its change is older than a toast, as Cmd+Z does', async () => {
+    const syncNow = vi.fn(async () => undefined);
+    const sync = { settled: vi.fn(async () => undefined), syncNow, onCalendarConnect: () => () => undefined, signingOut: noSigningOut() } as unknown as AppSync;
+    const t = await plan(some, { sync });
+    await userEvent.click(await screen.findByRole('button', { name: 'Keep it as it is, Stretch' }));
+    await undo('Stretch');
+    t.clock.set('2026-11-18T20:01:00Z');
+    syncNow.mockClear();
+    await userEvent.click(await undo('Stretch'));
+    await waitFor(async () => expect((await read(t, 'Stretch'))?.kept_as_is_at).toBeNull());
+    expect(syncNow).toHaveBeenCalledOnce();
+  });
+
+  it('the only one with a verdict, paused, keeps the step, and its Undo', async () => {
+    const t = await plan((w) => practice(w, 'Stretch', EVERY_DAY, rep('D......')));
+    await userEvent.click(await screen.findByRole('button', { name: /^Set a time…, Stretch/ }));
+    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Stretch' })).getByRole('button', { name: 'Pause practice' }));
+    expect(await undo('Stretch')).toHaveFocus();
+    expect((await steps())[0]).toBe('1. Look back, nothing to decide');
+    expect(line('Stretch')).toHaveTextContent('StretchPausedUndo');
+    expect(screen.getByText('All your practices are paused.')).toBeVisible();
+    await userEvent.click(await undo('Stretch'));
+    await waitFor(async () => expect(await row('Stretch')).toHaveFocus());
+    expect((await read(t, 'Stretch'))?.state).toBe('active');
+  });
+
+  it('dropped on another device meanwhile, a row goes, and no other comes up in its place', async () => {
+    const t = await plan(some);
+    await userEvent.click(await row('Scales'));
+    await t.write((w) => w.set('practice', 'Stretch', { state: 'ended' }));
+    await waitFor(() => expect(listed()).toEqual(['Scales', 'Strength']));
+    expect((await steps())[0]).toBe('1. Look back, 2 to look at');
+    expect(screen.getByRole('button', { name: '1 more practice' })).toBeVisible();
+  });
+
   it('a button that leaves a choice opens the popup, and the row says the new time and the day it starts', async () => {
     const t = await plan(some);
     await userEvent.click(await screen.findByRole('button', { name: /^Set a time…, Stretch/ }));
@@ -222,12 +314,13 @@ describe('a row dealt with', () => {
     expect((await steps())[0]).toBe('1. Look back, nothing to decide');
   });
 
-  it('changed on another device meanwhile, a row says its schedule as it is, with nothing to press', async () => {
+  it('changed on another device meanwhile, a row pressed says its schedule as it is, with nothing to press', async () => {
     const t = await plan(async (w) => {
       await STRENGTH(w);
       await RUN(w);
     });
-    await row('Strength');
+    await userEvent.click(await row('Run'));
+    await userEvent.click(await row('Strength'));
     await t.write((w) => w.set('practice', 'Strength', { sessions: 2, target_min: 90, was: [{ until: '2026-11-18', sessions: 3 }] }));
     await waitFor(() => expect(line('Strength')).toHaveTextContent('Strength2 times a week, 45m each, any timePartly kept8 of 12'));
     expect(within(line('Strength')).queryByRole('button')).toBeNull();
@@ -257,7 +350,17 @@ describe('passed by', () => {
     await waitFor(async () => expect((await getRecord(t.db, 'week_plan', weekPlanId('2026-11-16')))?.finished_at).toBeTruthy());
     return (await getRecord(t.db, 'week_plan', weekPlanId('2026-11-16')))?.passed_practices;
   };
-  it('finishing the plan keeps which were asked about and left, and not one dealt with or never shown', async () => {
+  it('finished without Look back shown, as when opened on the step it was left on, it was nobody’s to pass by', async () => {
+    for (const options of [{ step: 1, params: { week: '2026-11-16' } }, { params: { step: 'pick' } }] as Parameters<typeof openPlanning>[0][]) {
+      const t = await plan(some, options);
+      await waitFor(() => expect(step()).toBe('3. Pick tasks'));
+      expect(await finish(t)).toBeUndefined();
+      cleanup();
+      localStorage.clear();
+    }
+  });
+
+  it('finishing the plan keeps which were asked about and left, and not one dealt with or behind N more', async () => {
     const t = await plan(some);
     await userEvent.click(await screen.findByRole('button', { name: 'Keep it as it is, Stretch' }));
     await undo('Stretch');
@@ -294,4 +397,57 @@ it('says how one that changed lately has gone since, and before', async () => {
   });
   const changed = await screen.findByRole('region', { name: 'Changed lately' });
   expect(changed).toHaveTextContent('Changed latelyRunChanged Nov 2, from Tue, Thu and Sat5 of 6 since2 of 6 before');
+});
+
+describe('at the turn of the year', () => {
+  const weeksOf = (name: string) =>
+    within(screen.getByRole('table', { name: `Last four weeks, ${name}` }))
+      .getAllByRole('row')
+      .slice(1)
+      .map((r) => `${within(r).getByRole('rowheader').textContent}: ${within(r).getAllByRole('cell').map((c) => c.textContent).join(', ')}`);
+
+  it('the week of Dec 28 to Jan 3 is one of the four, for set days and for a count', async () => {
+    const LAST = '2026-12-28';
+    const t = await plan(
+      async (w) => {
+        // Friday's is the one skipped, on New Year's Day too.
+        await practice(w, 'Scales', { ...on(1, 4, 6), preferred_times: [540] }, rep('.D..K.D'), undefined, LAST);
+        await practice(w, 'Strength', times(3), rep('DD..K..'), undefined, LAST);
+        await practice(w, 'Run', { ...on(0, 2, 4), was: [{ until: '2026-12-21', days: [1, 3, 5] }] }, ['.D.K.K.', '.K.D.K.', 'D.K.D..', 'D.D.D..'], undefined, LAST);
+      },
+      { now: '2027-01-06T20:00:00Z' },
+    );
+    expect((await steps())[0]).toBe('1. Look back, 2 to look at');
+    expect(await row('Scales')).toHaveAccessibleName(/^Scales, Partly kept, 8 of 12, /);
+    expect(weeksOf('Scales')).toEqual([...['Dec 7', 'Dec 14', 'Dec 21', 'Dec 28'].map((day) => `${day}: , Did it, , , Skipped, , Did it, 2 of 3`), 'This week: , Unscheduled, , , , , , 0 of 3']);
+    await userEvent.click(await row('Strength'));
+    expect(await row('Strength')).toHaveAccessibleName(/^Strength, Partly kept, 8 of 12, /);
+    expect(weeksOf('Strength')).toEqual([...['Dec 7', 'Dec 14', 'Dec 21', 'Dec 28'].map((day) => `${day}: Did it, Did it, , , Skipped, , , 2 of 3`), 'This week: , , , , , , , 0 of 3']);
+    expect(await screen.findByRole('region', { name: 'Changed lately' })).toHaveTextContent('RunChanged Dec 21, from Tue, Thu and Sat5 of 6 since2 of 6 before');
+    await userEvent.click(await row('Scales'));
+    await userEvent.click(within(line('Scales')).getByRole('button', { name: /^Keep Tuesday and Sunday, Scales/ }));
+    await undo('Scales');
+    await waitFor(() => expect(within(line('Scales')).getByText('45m on Tue and Sun, around 9am, from Sun Jan 10')).toBeVisible());
+    expect(await read(t, 'Scales')).toMatchObject({ days: [1, 6], was: [{ until: '2027-01-06', days: [1, 4, 6] }] });
+    await userEvent.click(await undo('Scales'));
+    expect(await row('Scales')).toHaveAccessibleName(/^Scales, Partly kept, 8 of 12, 45 minutes on Tuesday, Friday and Sunday/);
+  });
+
+  it('on New Year’s weekend that week is the one under way, and one that has gone to plan in it isn’t asked about', async () => {
+    const LAST = '2026-12-21';
+    await plan(
+      async (w) => {
+        await practice(w, 'Scales', on(1, 4), rep('.K..K..'), '.D..D..', LAST);
+        await practice(w, 'Piano', on(1, 4), rep('.K..K..'), '.D..K..', LAST);
+        await practice(w, 'Strength', times(3), rep('DK..K..'), 'D...DD.', LAST);
+        await practice(w, 'Draw', times(3), rep('DK..K..'), 'D......', LAST);
+      },
+      { now: '2027-01-02T23:00:00Z' },
+    );
+    expect((await steps())[0]).toBe('1. Look back, 2 to look at');
+    expect(listed()).toEqual(['Piano', 'Draw']);
+    await userEvent.click(screen.getByRole('button', { name: '2 more practices' }));
+    expect(listed()).toEqual(['Piano', 'Draw', 'Scales', 'Strength']);
+    expect(weeksOf('Piano').at(-1)).toBe('This week: , Did it, , , Skipped, , , 1 of 2');
+  });
 });

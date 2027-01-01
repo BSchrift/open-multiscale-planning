@@ -47,6 +47,8 @@ export interface KeptSession {
   answer: 'did' | 'some' | 'skipped' | null;
   /** How much of a session its answer counts as, or null for no answer. */
   worth: number | null;
+  /** The minutes its answer says it got. */
+  minutes: Minutes;
   /** The minutes logged, for one answered Some below three quarters of its length. */
   cut: Minutes | null;
   /** When it started, in minutes from its day's midnight. */

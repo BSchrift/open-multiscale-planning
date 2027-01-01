@@ -202,10 +202,10 @@ export function ToastProvider(props: { children: ReactNode }) {
   const api = useMemo<ToastApi>(() => {
     const undoOf: ToastApi['undoOf'] = (message, { step, undo }, say) => {
       if (!step || !history) return undo;
-      const held = history.push({ ...step, words: step.words ?? message });
-      // While a toast shows, its change is the newest step, so this is the same as Cmd+Z. A row keeps its own for longer.
+      history.push({ ...step, words: step.words ?? message });
+      // Its change is the newest step, so this is the same as Cmd+Z while it shows.
       return async () => {
-        const outcome = await history.undo({ showing: true, ...(held ? { step: held } : {}) });
+        const outcome = await history.undo({ showing: true });
         if (outcome.kind !== 'done') say(undoMessage(outcome));
       };
     };

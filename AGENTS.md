@@ -7,8 +7,8 @@ name are in [.claude/skills](.claude/skills): Claude Code loads them from there,
 
 ## Building
 
-- **Test first.** Write or extend the failing test, see it fail, then make it pass. A change isn't done until the tests
-  that cover it pass where it runs: unit, browser, Mac app, iPhone.
+- **Tests come first, at two levels:** one for the whole feature, then a unit test for each change on the way to it
+  ([Test first, at two levels](#test-first-at-two-levels)).
 - **The smallest complete change.** This is the `/ponytail` way. Reuse what the codebase already has before adding
   anything. Skip options and abstractions nobody asked for. But finish everything the change touches: callers, tests,
   fixtures, docs. A known limit gets a `// shortcut: <the limit>, <when to upgrade>` comment. Never cut validation at a
@@ -39,26 +39,69 @@ A new value someone might change, unless it's specific to one deployment or secr
 After editing the YAML, run `go generate ./...` in `config/` and commit `app.gen.ts` with it. Native code imports
 nothing from the package.
 
-## Tests
+## Test first, at two levels
 
-[docs/test-strategy.md](docs/test-strategy.md) draws the whole picture: the rules, each layer with its test count, where
-each suite runs, what covers each platform, and the gates from a push to prod.
+Every change to what the app or the server does starts with a test that fails.
 
-| Layer | Runs | Command |
-| --- | --- | --- |
-| Local, no deployment | Unit tests; browser e2e at desktop and phone sizes, with each KPI mark measured once and the KPIs' data loaded whole; the Mac app; a Docker stand-in backend for sync; the last release's web bundle beside this one; the iPhone Simulator | `make test`, `make test-e2e`, `make test-compat`, `make test-ios` |
-| Against a deployment | The deployed web app, sync, on staging the last release's web bundle beside this one, the integration suite, smoke, the iPhone signed-in test | `make test-deployed` (staging), `ENV=prod CONFIRM_PROD=yes` |
-| CI | Everything in the local layer, on every PR and every push to main, and the web app's bundle bytes against their budget, which block. A PR runs the iPhone Simulator only when its changes reach the iPhone's native code or build, or it has the `ios` label, as [When the iPhone tests run](docs/testing.md#when-the-iphone-tests-run) explains, and the run's summary says why it ran or didn't. Main always runs it, and so does a run of `ci.yml` started by hand; `gh workflow run ios-by-hand.yml --ref <branch>` runs it alone. On each PR, the performance KPIs in the browser beside the base, report-only, in one comment; on each push to main, the fuller set with the Mac app, kept on the `perf-data` branch; each night main moved, every scenario beside the last night's commit, with A/A runs, and sync through Toxiproxy, failing on a slowdown; once a week, the Mac app on macOS; nightly, and with a PR's `perf-ios` label, the iPhone | `.github/workflows/ci.yml`, `perf.yml`, `perf-main.yml`, `perf-nightly.yml`, `perf-mac.yml`, `perf-ios.yml` |
-| On demand and before releases | The history-scale test: a seeded five-year account timed on the browser, the Mac app and the iPhone Simulator against the budgets in [docs/performance.md](docs/performance.md). Too slow for every PR | `make test-history` (local stack), `ENV=staging`; `make test-deployed` runs it on staging, report-only |
-| On demand | The performance KPIs on the browser at desktop and phone sizes and on the Mac app, against [config/perf.ts](config/perf.ts), report-only; with a base commit, what this checkout made slower | `make test-perf`, `BASE=<commit>`; the iPhone's, `scripts/test-perf-ios.sh` |
-| Release | The release pipeline: staging's suites on each main commit, prod's after its canary, and every night staging's slow ones, after publishing CI's performance results to staging's performance dashboard, the per-route latency targets' request mix, and sync timed against staging. See [docs/releasing.md](docs/releasing.md) | `scripts/pipeline.sh` |
+**1. The feature's own test.** Write the test that walks the whole feature as a person meets it, and see it fail. It stays
+red while you build. The feature is done when it passes, and not before.
 
-[docs/testing.md](docs/testing.md) maps each feature to the end-to-end tests that cover it on each platform, with a page
-per feature area in [docs/testing/](docs/testing/). A change that adds a feature or an end-to-end test updates its row
-on that page.
+| The feature is | Its own test is |
+| --- | --- |
+| Something on a screen | A browser test, at phone and desktop size (`frontend/e2e`) |
+| Sync, the API, calendars or files | An integration test against the local stack (`backend/integration`), or `frontend/e2e/stack` when a screen is part of it |
+| Something only the Mac or the iPhone does | A Mac app test (`frontend/electron/e2e`) or an iPhone test (`frontend/ios/App/UITests`) |
+| Something placed or measured on a screen | A check in `frontend/e2e/screen-sizes.spec.ts` as well, which runs from the smallest phone to a big monitor |
 
-**Anything you check by hand belongs in a layer.** That includes a scratch script, a device check, or a curl. Add it
-to the right layer in the same change, or say why it can't be automated.
+**2. Then one unit test at a time.** For each change in behavior on the way: write the smallest test that fails, see it
+fail for the reason you expect, write the least code that passes it, then tidy up. Then the next. A core unit test before
+a component test, and a component test before the browser.
+
+**3. A bug gets both ends.** One test where the person met it, and a unit test at its cause. Both fail without the fix. If
+no test we have can show it where it happened, say so, and use the nearest that can: the iOS version it was seen on, or a
+stand-in for what the system did.
+
+**4. Write down what you saw fail,** in the commit: `Failed first: <test>, <what it failed with>`.
+
+**5. Some changes need no new test:** words alone, moving code that tests already cover, or a look that the design rules
+and the screen-size tests hold already. Say so in the commit: `No new test: <why>`. "Too small" isn't a reason.
+
+CI holds you to it. A commit that changes the app or the server needs a changed test or a `No new test:` line, and the
+change's new unit tests are also run against the code as it was, where at least one must fail.
+
+**Anything you check by hand belongs in a test,** a scratch script, a device check or a curl included. Add it in the same
+change, or say why it can't be automated. [docs/test-strategy.md](docs/test-strategy.md) has every layer and where it
+runs, and [docs/testing.md](docs/testing.md) maps each feature to its tests: a change that adds either updates its row.
+
+## Running tests
+
+**While you work, run only the test you're on.** The whole suite after each edit takes minutes and tells you no more.
+
+| You're on | Run |
+| --- | --- |
+| A unit or a component | `npx vitest run <file> -t "<name>"`, in `frontend` |
+| What a few changed files could break | `npx vitest related --run <files>` |
+| A browser test | `npx playwright test <spec> --project=phone -g "<name>"` |
+| A Mac app test | `npm run e2e:electron -- --project=mac <spec>`, or `--project=desktop` for the desktop screens |
+| The Go backend | `go test ./internal/<package> -run <Name>` |
+| Types | `npx tsc --noEmit -p .` |
+
+**When you think it's ready, run everything once.** Not before, and not twice on the same code.
+
+1. **Here,** the whole unit suite of each part you changed: `make test-frontend`, `make test-backend`, `make test-infra`.
+2. **On GitHub,** all the rest, by opening the pull request: the browser at both sizes, the Mac app, the local stack, the
+   last release beside this one, speed and download size.
+3. **The iPhone's tests** run there only when the change reaches its native code. When a screen an iPhone test walks has
+   changed, or code that branches on the iPhone, start them yourself: `gh workflow run ios-by-hand.yml --ref <branch>`,
+   and `ios-26.yml` for iOS 26.
+4. **If something fails,** go back to that one test. Find the cause there, then run everything once more.
+
+Without GitHub, `make test`, `make test-e2e`, `make test-compat` and `make test-ios` run the same on a Mac with Docker.
+Some changes need one more: staging's short retention when stored data changes
+(`RETENTION=staging scripts/e2e.sh stack compat`), and `HISTORY_REPORT_ONLY=1 make test-history` when sync, queries or
+storage could be slower.
+
+**A test that fails and then passes isn't fixed.** Find the cause. Never retry it, skip it or give it longer.
 
 ## Fuzz and property tests
 
@@ -82,84 +125,61 @@ pasted text, shared content, data from the server or another device, files, IPC 
 [README.md](README.md#fuzz-tests) has the details: the shared inputs, `FUZZ_RUNS`, long input and searching with Go
 targets.
 
-## Before you open a PR
+## Keep what you read small
 
-For contributors and agents alike. None of this needs a deployment or AWS access: everything here runs locally.
+What an agent reads stays with it, and is paid for again at every step after.
 
-**1. Test first, at the lowest layer that can show it.**
+- **Send a test run to a file and read its result,** not the run: the exit code, the counts, and the first lines of each
+  failure. `npx vitest run > out.log 2>&1; echo $?; grep -E "Tests |FAIL|Error:" out.log | head -20`
+- **Open the first failure, not all of them.** Ten usually have one cause. Keep the log, so that nothing is run again only
+  to see what it said.
+- **Never print a whole log, a big JSON file or a long diff.** Search it, count it, or read the lines you need.
+- **Look at one sheet of screenshots, not twenty files.**
+- **Write small too:** change the lines that change rather than the whole file, and hand over a path rather than its text.
+- **Wait without polling.** Run what you wait on in the background and wait for its notification, use a monitor, or make
+  one blocking call such as `gh pr checks <n> --watch --interval 60`. Never a loop of checks and `sleep`: each turn of it
+  reads your whole context again.
 
-- Write the test that fails. See it fail for the reason you expect, then make it pass, then tidy up.
-- Use the lowest layer that can show the behaviour: a core unit test before a component test, and a component test
-  before an e2e test. Add a higher layer only for what the lower one can't see.
-- While working, run just that test:
-  - `npx vitest run <file>` and `npx tsc --noEmit -p .` in `frontend`;
-  - `go test ./internal/<package>` in `backend`.
-- To find what no test reaches: `npx vitest run --coverage` in `frontend`, and `go test -cover ./...` in
-  `backend` with `DYNAMODB_ENDPOINT` and `SSM_ENDPOINT` set, as `make test-integration` sets them. No threshold gates
-  either.
+## A second pair of eyes
 
-**2. Run the suites for what you changed.** Run every row that applies, so it's green before CI sees it.
+Another agent, who hasn't seen the work, reads a change before it merges when it:
 
-| You changed | Run |
-| --- | --- |
-| Anything in `frontend/src` | `make test-frontend`; `scripts/e2e.sh browser` (desktop and phone) |
-| Stored data, record types, views or sync | The above, plus `make test-compat`, `scripts/e2e.sh stack` and `make test-integration`, and `RETENTION=staging scripts/e2e.sh stack compat` for staging's short retention |
-| Storage or platform adapters, Electron main or preload | The above, plus `scripts/e2e.sh electron` |
-| A desktop screen, or Electron main or preload, test first | In `frontend`, one spec or `-g <title>` in the Mac app, natively on a Mac: `npm run e2e:electron -- --project=desktop <spec>` for the desktop screen specs, `--project=mac` for the Mac app's own; then `scripts/e2e.sh electron-screens` for every desktop screen in the Mac app |
-| The Go backend | `make test-backend`; `make test-integration` (the Docker stack, with stand-ins for DynamoDB, SSM, sign-in and Google) |
-| Infrastructure | `make test-infra` (tests and `cdk synth`) |
-| Anything the iPhone draws or does differently: phone CSS, Capacitor, native iOS | `make test-ios` |
-| Sync, queries or storage speed | `HISTORY_REPORT_ONLY=1 make test-history`, and note the numbers in the PR |
-| A large refactor | `make test`, `make test-e2e` and `make test-ios` |
+- stores, syncs, moves or deletes what people have, or changes sign-in, security or privacy;
+- sits under everything: how the app draws, starts, updates itself or is released;
+- is a new feature, or changes more than about 300 lines of code.
 
-**CI runs the iPhone Simulator on a PR only for the iPhone's native code, its app shell and what runs its tests**
-(`frontend/ios/`, `capacitor.config.json`, the packages, Capacitor's adapter, `make test-ios`, `ci.yml` and its iPhone
-action). A PR whose web change the iPhone would see differently gets the `ios` label: one that changes a flow an iPhone
-test walks, code that branches on the iPhone (the keyboard, the safe area, the phone's text size), or what native code
-takes in (the database and queries, reminders, the widgets' snapshot, the share queue, app links, updates). To see how
-CI will decide:
-`git diff --name-only --no-renames origin/main... | scripts/ci-changes.sh pull_request`.
+They read the code before its description, prove what they doubt, and report the most serious first, with file and line.
+The builder fixes, and the same reviewer reads the fix. A change of words, a test alone or a small change of looks doesn't
+need one. Both roles are written down in [.claude/agents](.claude/agents).
 
-Something new that's placed or measured on a screen gets a check in `frontend/e2e/screen-sizes.spec.ts`, which runs from the
-smallest phone to a big monitor. The other browser specs run at one phone size and one computer size.
+## Opening a pull request
 
-**3. Smoke test it as a person.**
+**Use the change as a person would first:** `make dev`, the Mac app or the iPhone, at desktop and phone size, light and
+dark, and at the largest text where the layout can change.
 
-- Run the app with `make dev`, the Mac app, or the iPhone Simulator.
-- Use the change at desktop and phone size.
-- Look at screenshots of anything visual.
-- If you checked something by hand, add it to a test layer in the same PR, or say why it can't be automated.
+**Say in it:**
 
-**4. Open the PR with:**
-
-- the tests you added, and that they failed first;
-- the property tests or fuzz targets for any outside input it reads or changes;
-- the commands you ran, with their results;
-- screenshots of UI changes;
-- a What's new line for every visible change, small ones included, in the same PR (see "Say what's new" above);
-- compatibility notes for older app versions and stored data;
+- what changes for the person using the app, and why;
+- the tests that failed first, and the property tests for any outside input it reads;
+- what you ran, with its results, and screenshots of anything visual;
+- what an older app, or data already stored, will see;
 - what you didn't verify.
 
-Then wait for CI. A PR merges only with every check green.
+**It merges only with every check green.** Never with a red check, even one that main shares, unless the owner says so.
 
 **For agents in particular:**
 
-- The Mac is shared, so keep test workers few. Vitest takes a quarter of the cores off CI by itself
-  ([frontend/scripts/vitest-workers.ts](frontend/scripts/vitest-workers.ts)); give Playwright `--workers=3` or fewer.
-- Don't run the iOS Simulator while another agent is using it.
-- Rebase on main and run the suites again before opening the PR.
+- The Mac is shared. Vitest takes a quarter of the cores by itself
+  ([frontend/scripts/vitest-workers.ts](frontend/scripts/vitest-workers.ts)); give Playwright `--workers=3` or fewer, and
+  never run the iOS Simulator while another agent is using it.
+- Start from main. Merge it into your branch again only when GitHub reports a conflict.
 - Never install into a shared `node_modules`.
-- Never merge with a red check that main doesn't share.
 - **Merge only the owner's own pull requests,** and only when the owner has said to merge. Never merge one that anyone
   else opened, whatever its checks say: a fork's pull request can edit the workflows that check it, and a merge to main
   releases. Tell the owner about it instead. The `author` check fails on those
   ([.github/workflows/author.yml](.github/workflows/author.yml)).
-- **Wait without polling.** Run what you wait on in the background and wait for its notification, use a monitor, or
-  make one blocking call such as `gh pr checks <n> --watch --interval 60`. Never a loop of checks and `sleep` in the
-  foreground: each turn of it re-reads your whole context.
-- **Hand off waiting.** When all that's left is waiting for CI, a merge or a deploy, report and end: say which PR, what's
-  left and anything to watch for. The session that started you watches CI, the merge lane and the release pipeline, and
-  picks it up from there.
+- **Hand off waiting.** When all that's left is waiting for CI, a merge or a deploy, report and end: say which pull
+  request, what's left and anything to watch for. The session that started you picks it up from there.
 
 ## Design system
 

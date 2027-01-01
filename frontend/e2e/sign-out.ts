@@ -3,6 +3,9 @@
 
 import { expect } from '@playwright/test';
 import type { BrowserContext, Page } from '@playwright/test';
+import { systemClock } from '../src/core/clock';
+import { addWeeks, nowInstant, thisWeek } from '../src/core/dates';
+import { weekPlanId } from '../src/core/records';
 import { signIn, standInApi } from './api';
 import { account, go, openSeeded, saved, seed, settled } from './seed';
 import type { Seed } from './seed';
@@ -48,8 +51,14 @@ export async function standInFor(context: BrowserContext, kind: 'electron' | 'io
 
 /** Opens the app past setup with these records, signed in and synced, on Settings. */
 export async function openSignedIn(page: Page, api: Backend, records: readonly Seed[] = []): Promise<void> {
-  // No planning cadence, so the app makes no planning task of its own, which would be one more change to sync.
-  await openSeeded(page, [{ type: 'settings', id: 'settings', fields: { plan_cadence: null } }, ...records]);
+  // No planning cadence, and next week planned already, so the app makes no planning task of its own, which would be one more
+  // change to sync. From Friday it makes next week's as it works out Today, before or after the sync these wait for.
+  const week = addWeeks(thisWeek(systemClock), 1);
+  await openSeeded(page, [
+    { type: 'settings', id: 'settings', fields: { plan_cadence: null } },
+    { type: 'week_plan', id: weekPlanId(week), fields: { week_start: week, finished_at: nowInstant(systemClock) } },
+    ...records,
+  ]);
   await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
   await saved(page, '"setup_done_at":"');
   await signIn(page);

@@ -6,9 +6,9 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
-import type { Db } from '../../core/db';
 import { useOptionalNav, useOverlay } from '../app/nav';
 import { useApp } from '../app/store';
+import { Button } from '../components/ds/Button';
 import { useOver } from '../components/useDialogFocus';
 import { saveLeft } from '../screens/setup/thoughts';
 import { keepBy } from './keepBy';
@@ -31,8 +31,12 @@ import './tour.css';
 
 const PAD = 6;
 const GAP = 16;
-/** How long a step waits for its component: on the page already, and on one it has just gone to. */
-const WAIT = { here: 700, there: 15_000 } as const;
+/** How long a step's component can be missing from a page that has drawn before it isn't there. */
+const WAIT = 700;
+/** One that's there is lit once it's still, or after this if it never is. */
+const MOVING = 5000;
+/** A page takes this long to draw before the way out is shown. It's waited for as long as it takes. */
+const LONG = 1000;
 /** The page is given this long to fill in before its tour starts. */
 const SETTLE = 250;
 const GLIDE = 320;
@@ -183,35 +187,6 @@ function clock(el: HTMLElement, ms: number): () => number {
   return () => (!el.isConnected || animation.playState === 'finished' || animation.playState === 'idle' ? 1 : ease(animation.effect!.getComputedTiming().progress ?? 0));
 }
 
-/**
- * A page just gone to: whether it has drawn, and has stayed as it is for so long since, so what isn't on it by now won't be.
- * A page can draw its title and then read what goes under it. So after each change the database is asked for nothing, which it
- * answers once it has read what it was asked for before, and however long that took, a few more like it can still be to come.
- */
-function watchPage(db: Db) {
-  let changed = performance.now();
-  let asked = 0;
-  let took = 0;
-  const ask = () => {
-    const from = performance.now();
-    asked++;
-    void db.get('SELECT 1').finally(() => {
-      asked--;
-      changed = performance.now();
-      took = changed - from;
-    });
-  };
-  const changes = new MutationObserver((all) => {
-    if (all.some(({ target }) => !(target as Element).closest('.tour'))) ask();
-  });
-  changes.observe(document.body, { childList: true, subtree: true });
-  ask();
-  return {
-    without: (ms: number) => !asked && performance.now() - changed > ms + 4 * took && !!document.querySelector('.pane[aria-hidden="false"]')?.textContent?.trim(),
-    stop: () => changes.disconnect(),
-  };
-}
-
 /** What was opened over a card has the cursor once the card has gone, as it couldn't take it with the card there. */
 async function typeOver() {
   for (const until = performance.now() + 2000; performance.now() < until; await frame()) {
@@ -297,7 +272,7 @@ export default function TourHost({ setup }: { setup?: boolean | undefined }) {
 function Running(props: { run: Run; onEnd(): void }) {
   const { onEnd } = props;
   const { tour, steps } = props.run;
-  const { layout, db } = useApp();
+  const { layout } = useApp();
   const nav = useOptionalNav();
   const latest = useRef(nav);
   latest.current = nav;
@@ -337,6 +312,8 @@ function Running(props: { run: Run; onEnd(): void }) {
   const [box, setBox] = useState<Box | null>(null);
   const [spot, setSpot] = useState<Spot | null>(null);
   const [ready, setReady] = useState(false);
+  /** The page gone to is taking its time. */
+  const [long, setLong] = useState(false);
   /** Where Mosa stands. */
   const [stands, setStands] = useState<Place | null>(null);
   /** Mosa is on the way out: how far, 0 to 1. What's shown stays till then. */
@@ -365,7 +342,7 @@ function Running(props: { run: Run; onEnd(): void }) {
         if (back.selectionStart !== null) back.setSelectionRange(back.selectionStart, back.selectionEnd);
       }
       // What had focus when the tour came can have gone since, with its page.
-      land(!back || back === document.body ? document.querySelector<HTMLElement>('.flowpane [tabindex="-1"], .pane[aria-hidden="false"]') : (back as HTMLElement), keyed.current);
+      land(!back || back === document.body || el?.contains(back) ? document.querySelector<HTMLElement>('.flowpane [tabindex="-1"], .pane[aria-hidden="false"]') : (back as HTMLElement), keyed.current);
       end();
       onEnd();
     },
@@ -390,15 +367,18 @@ function Running(props: { run: Run; onEnd(): void }) {
           const it = firstIn(els, TYPED, PRESSED);
           land(it, keyed.current);
           it?.click();
-        } else if (at && !step.looks) pressAt(els, at.x, at.y);
+        } else if (at && !(step.looks === 'always' || (step.looks && again))) pressAt(els, at.x, at.y);
         else land(startIn(step, els), keyed.current);
       });
     },
     [tour, steps, close, remember, again],
   );
-  /** Its page has gone from under it, or something was opened over it, as a link from outside the app does. */
+  /**
+   * Its page has gone from under it, or something was opened over it, as a link from outside the app does. Round the app,
+   * that's the end of it, or its first card would be over what they came to as soon as that's Today.
+   */
   const drop = useCallback((over = false) => {
-    if (!remember(() => void (tour.travels && endAgain()))) return;
+    if (!remember(() => void (tour.travels && tourOver(tour.id, 'skipped')))) return;
     left = null;
     void close(() => void (over && typeOver()));
   }, [tour, close, remember]);
@@ -426,34 +406,46 @@ function Running(props: { run: Run; onEnd(): void }) {
         gone.current = null;
         setGoing(false);
         setReady(false);
+        setLong(false);
       };
       for (let i = to; i >= 0 && i < steps.length; i += way) {
         const { page, step } = steps[i]!;
-        let drawn: ReturnType<typeof watchPage> | null = null;
         const there = !!page.go && !!latest.current && (latest.current.tab !== page.go || !!latest.current.flow);
         if (there) {
           if (!(await left())) return;
           arrive();
           lit.current = null;
           setAt(null);
-          const { stacks, setStacks, go } = latest.current!;
-          const { [page.go!]: was, ...others } = stacks;
-          if (was && was.length > 1) {
+          const { stacks, setStacks, go, tab } = latest.current!;
+          const was = stacks[page.go!];
+          // Its first page goes over what's open there, which keeps what's typed in it, and off it again at the end.
+          if (was && was.length > 1 && !open.current[page.go!]) {
             open.current[page.go!] = was;
-            setStacks(others);
+            setStacks({ ...stacks, [page.go!]: [...was, { area: page.go!, params: {} }] });
           }
+          // The page says when it has drawn from its data (app/drawn.ts), each time its tab is gone to.
+          if (tab !== page.go) performance.clearMarks(`${page.go}:drawn`);
           go(page.go!);
-          drawn = watchPage(db);
         }
-        const until = performance.now() + (there ? WAIT.there : WAIT.here);
-        for (let was = ''; performance.now() < until && !drawn?.without(WAIT.here); await frame()) {
-          if (turn !== seeking.current) return drawn?.stop();
+        const from = performance.now();
+        let found = 0;
+        let missed = 0;
+        for (let was = '', looks = 0; ; await frame()) {
+          if (turn !== seeking.current) return;
+          const now = performance.now();
           const els = componentsOf(step.id, step.together);
-          if (!els.length || !settled(els[0]!)) continue;
+          if (!els.length) {
+            if (there && now - from > LONG) setLong(true);
+            if (there && !performance.getEntriesByName(`${page.go}:drawn`).length) continue;
+            missed ||= now;
+            // However few frames a slow device draws, it's looked for in some of them.
+            if (++looks > 3 && now - missed > WAIT) break;
+            continue;
+          }
+          found ||= now;
           const { x, y, w, h } = boxOf(els);
           const is = [x, y, w, h].join();
-          if (is === was) {
-            drawn?.stop();
+          if ((is === was && settled(els[0]!)) || now - found > MOVING) {
             if (!(await left())) return;
             setMissing((m) => new Set([...m, ...passed]));
             arrive();
@@ -463,13 +455,12 @@ function Running(props: { run: Run; onEnd(): void }) {
           }
           was = is;
         }
-        drawn?.stop();
         passed.add(i);
       }
       // Nothing further on is there, so this was the last.
       if (way > 0) finish();
     },
-    [steps, finish, db],
+    [steps, finish],
   );
 
   useLayoutEffect(() => {
@@ -504,7 +495,7 @@ function Running(props: { run: Run; onEnd(): void }) {
     const els = componentsOf(now.step.id, now.step.together);
     if (!els.length) {
       lost.current ||= performance.now();
-      if (performance.now() - lost.current > WAIT.here) gonePage.current();
+      if (performance.now() - lost.current > WAIT) gonePage.current();
       return false;
     }
     lost.current = 0;
@@ -606,6 +597,8 @@ function Running(props: { run: Run; onEnd(): void }) {
   };
   const back = () => void (ready && at && seek(at - 1, -1));
   const skip = () => {
+    // There's no card to ask on while a page is waited for.
+    if (at === null) return leave();
     if (!ready) return;
     if (ends) return finish();
     askedAt.current = performance.now();
@@ -724,6 +717,14 @@ function Running(props: { run: Run; onEnd(): void }) {
             main={asking ? { label: ask.stay, press: () => setAsking(false) } : { label, press: () => next() }}
             other={asking ? { label: ask.leave, press: leave } : ends ? null : { label: voice.skip, press: skip }}
           />
+        </div>
+      )}
+      {long && !here && (
+        <div className="tour-wait">
+          <span className="spinner" aria-hidden="true" />
+          <Button variant="quiet" className="tour-other" type="button" onClick={leave}>
+            {voice.skip}
+          </Button>
         </div>
       )}
       <Mosa id={id} place={stands} phase={closing ? 'closing' : going ? 'leaving' : showing ? 'shown' : 'coming'} />

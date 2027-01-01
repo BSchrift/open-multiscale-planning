@@ -10,7 +10,7 @@ const firstWeek = {
   pages: [
     // What's spoken for already comes before anything is planned, or Does it fit? is wrong. The calendar's question isn't there when it's connected, or signed out.
     // A press on the hours would change one of them, with nothing said and no Undo.
-    { id: 'hours', setup: true, at: 'hours-free', steps: [{ id: 'hours-calendar' }, { id: 'hours-free', looks: true }] },
+    { id: 'hours', setup: true, at: 'hours-free', steps: [{ id: 'hours-calendar' }, { id: 'hours-free', looks: 'always' }] },
     { id: 'mind', setup: true, steps: [{ id: 'mind-add' }] },
     { id: 'inbox', steps: [{ id: 'week-steps' }, { id: 'inbox-process', opens: true }] },
     { id: 'process', steps: [{ id: 'process-time' }, { id: 'process-where', press: true }] },
@@ -58,7 +58,8 @@ const firstStretch = {
     { id: 'goals', steps: [{ id: 'stretch-dates', together: true }, { id: 'stretch-goals' }] },
     { id: 'practices', steps: [{ id: 'stretch-practices', together: true }, { id: 'stretch-fit' }] },
     { id: 'projects', steps: [{ id: 'stretch-project' }, { id: 'stretch-milestone', opens: true }] },
-    { id: 'finish', steps: [{ id: 'stretch-finish', together: true }] },
+    // Somebody having another look isn't done with a stretch.
+    { id: 'finish', steps: [{ id: 'stretch-finish', together: true, looks: 'again' }] },
   ],
 } as const satisfies Tour;
 

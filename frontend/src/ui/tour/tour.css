@@ -75,6 +75,21 @@ body:has(.tour) :is(.toast, .toastgone, .pktoast) {
   border-radius: var(--radius-sheet);
 }
 
+/* While a page is waited for, the way out. */
+.tour-wait {
+  position: absolute;
+  inset: auto 0 calc(var(--space-6) + env(safe-area-inset-bottom));
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: fit-content;
+  margin-inline: auto;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-sheet);
+  background: var(--raised);
+  box-shadow: var(--shadow-3);
+}
+
 .tour-tip::before {
   content: '';
   position: absolute;

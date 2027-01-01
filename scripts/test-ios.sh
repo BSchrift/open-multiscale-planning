@@ -238,22 +238,19 @@ for extensions in $runs; do
   [ "$status" = 0 ] || exit "$status"
 
   # Last, since what it leaves installed is what the app then runs: the app takes two updates, from a feed on this Mac.
-  # Only an app built for a deployment has a feed and the key its releases are signed with, so the built app is given both,
-  # and signed again over the change.
+  # Only an app built for a deployment has a feed and the key its releases are signed with, so the copied web assets are
+  # given both, which the next sync replaces, and the app is built again, which copies them in and signs it as before.
   if [ "$ENV" = local ] && [ "$extensions" = YES ] && [[ -z "${MULTISCALE_ONLY:-}" || "$MULTISCALE_ONLY" == NativeUITests* ]]; then
     echo "== Updates =="
-    cp -R "$app" "$work/App.app"
-    node scripts/test-feed.ts "$app/public" "$work" "http://127.0.0.1:$port"
-    codesign --force --sign - --preserve-metadata=identifier,entitlements,flags "$app"
+    node scripts/test-feed.ts ios/App/App/public "$work" "http://127.0.0.1:$port"
+    xcodebuild build-for-testing "${build_settings[@]}" -destination "generic/platform=iOS Simulator" -quiet
+    grep -q '"releaseKey"' "$app/public/version.json" || { echo "The app was built again without its feed"; exit 1; }
     xcrun simctl install "$device" "$app"
     results=()
     [ -z "$bundle" ] || { bundle="$IOS_RESULTS/updates.xcresult"; rm -rf "$bundle"; results=(-resultBundlePath "$bundle"); }
     status=0
     TEST_RUNNER_MULTISCALE_EXTENSIONS="$extensions" TEST_RUNNER_MULTISCALE_FEED=YES xcodebuild test-without-building "${build_settings[@]}" -destination "id=$device" \
       -only-testing:MultiscaleUITests/NativeUITests/testTheAppTakesAnUpdateFromItsFeedRunsItFromTheNextLaunchAndTakesTheNext ${results[@]+"${results[@]}"} 2>&1 || status=$?
-    # The next build copies only what has changed since this one, so the app goes back to how this one left it.
-    rm -rf "$app"
-    mv "$work/App.app" "$app"
     [ -z "$bundle" ] || report "$bundle" "$extensions, updates"
     [ "$status" = 0 ] || exit "$status"
   fi

@@ -71,12 +71,12 @@ CI checks two things on every pull request, in its `infrastructure` job:
 - **Each commit that changes the app or the server also changes a test, or says `No new test: <why>` on a line of its
   message.** One that does neither, or gives no reason, fails the job. The app and the server are `frontend/src`,
   `frontend/electron`, `frontend/ios`, `backend` and `config`, without their Markdown, What's new lines and changes to
-  comments alone. Merge commits are left out, and so are commits from before January 2, 2027, when this began
-  ([scripts/commit-tests.sh](scripts/commit-tests.sh)).
+  comments alone. Merge commits and git's own reverts are left out, and so are commits from before January 2, 2027, when
+  this began ([scripts/commit-tests.sh](scripts/commit-tests.sh)).
 - **At least one of the pull request's new or changed unit tests fails against the code as it was before it:** Vitest,
-  Go and `infrastructure/test`, where a test that can't compile counts as failing. This one only reports, through
-  January 8, 2027: when all of them pass, it's a warning in the run's summary
-  ([scripts/fails-first.sh](scripts/fails-first.sh)).
+  Go and `infrastructure/test`, where a test that can't compile counts as failing. A pull request that changes no code of
+  the app or the server is left out. This one only reports, through January 8, 2027: when all of them pass, or they
+  couldn't run, it's a warning in the run's summary ([scripts/fails-first.sh](scripts/fails-first.sh)).
 
 **Anything you check by hand belongs in a test,** a scratch script, a device check or a curl included. Add it in the same
 change, or say why it can't be automated. [docs/test-strategy.md](docs/test-strategy.md) has every layer and where it
@@ -186,6 +186,7 @@ dark, and at the largest text where the layout can change.
 - what changes for the person using the app, and why;
 - the tests that failed first, and the property tests for any outside input it reads;
 - what you ran, with its results, and screenshots of anything visual;
+- a What's new line for every visible change, small ones included, in the same PR (see "Say what's new" above);
 - what an older app, or data already stored, will see;
 - what you didn't verify.
 

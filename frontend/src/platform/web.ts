@@ -6,7 +6,7 @@
 
 import type { Sqlite3Static } from '@sqlite.org/sqlite-wasm';
 import wasmUrl from '@sqlite.org/sqlite-wasm/sqlite3.wasm?url';
-import { openDb } from '../core/db';
+import { openDb, SECURE_DELETE } from '../core/db';
 import type { SqlDriver } from '../core/db';
 import { indexedDbFiles } from './attachment-files';
 import { deepLinks, memoryLifecycle, memoryNotifications } from './memory';
@@ -16,8 +16,13 @@ import type { Notifications, Platform } from './types';
 import { FILE, get, openStore, put, STORE } from './web-file';
 import { webNotifications } from './web-notifications';
 
-/** SQLite on OPFS, in its worker. Undefined where this browser can't run it. */
-async function openOpfs(): Promise<SqlDriver | undefined> {
+interface DatabaseWorker {
+  call<T>(request: OpfsCall): Promise<T>;
+  end(): void;
+}
+
+/** A worker with the database on OPFS open. Undefined where this browser can't run it. */
+async function databaseWorker(): Promise<DatabaseWorker | undefined> {
   if (typeof navigator.storage?.getDirectory !== 'function') return undefined;
   let worker: Worker;
   try {
@@ -64,13 +69,49 @@ async function openOpfs(): Promise<SqlDriver | undefined> {
     worker.terminate();
     return undefined;
   }
+  return { call, end: () => worker.terminate() };
+}
+
+/** SQLite not reading or writing its file, as when that closed, or a worker that has gone. */
+const FILE_CLOSED = /^(SQLITE_(IOERR|CANTOPEN)|The database worker stopped)/;
+
+/**
+ * SQLite on OPFS. Safari ends the process that holds every page's files when it likes, as while the page is out of sight, and
+ * each file the page had open closes for good. A new worker opens the database again, where `lost` is told if it can't: then
+ * the page needs loading again. This tab still has the lock on the database (holdDatabase), so no other opens it meanwhile.
+ */
+async function openOpfs(lost: () => void): Promise<SqlDriver | undefined> {
+  const first = await databaseWorker();
+  if (!first) return undefined;
+  let worker = first;
+  let gone = false;
   return {
-    exec: (sql) => call({ op: 'exec', sql }),
-    all: (sql, values) => call({ op: 'all', sql, values }),
-    run: (sql, values) => call({ op: 'run', sql, values }),
+    exec: (sql) => worker.call({ op: 'exec', sql }),
+    all: (sql, values) => worker.call({ op: 'all', sql, values }),
+    run: (sql, values) => worker.call({ op: 'run', sql, values }),
     close: async () => {
-      await call({ op: 'close' });
-      worker.terminate();
+      await worker.call({ op: 'close' });
+      worker.end();
+    },
+    async reopened(error) {
+      if (!(error instanceof Error) || !FILE_CLOSED.test(error.message)) return false;
+      if (!gone) {
+        worker.end();
+        try {
+          const next = await databaseWorker();
+          if (!next) throw new Error('This browser refused the database file');
+          worker = next;
+          // As openDb sets on each connection.
+          await next.call({ op: 'all', sql: SECURE_DELETE, values: [] });
+          console.warn('The database file had closed, and is open again:', error.message);
+          return true;
+        } catch (err) {
+          console.error('The database file closed, and could not be opened again:', err);
+          gone = true;
+        }
+      }
+      lost();
+      return false;
     },
   };
 }
@@ -190,7 +231,9 @@ export async function createWebPlatform(): Promise<Platform> {
     throw Object.assign(new Error('Multiscale is open in another tab. Use that one, or close it and reload this one.'), { name: 'InAnotherTab' });
   }
 
-  const opfs = await openOpfs();
+  // Said each time something fails for it, however it was put away the last time.
+  const stopped = new Set<() => void>();
+  const opfs = await openOpfs(() => stopped.forEach((listener) => listener()));
   // A copy left in IndexedDB beside it (second-copy.ts) may be waiting to upload photos of its own.
   const { db, ...file } = opfs ? { db: await openDb(opfs), copyLeft: !!(await get(FILE).catch(() => undefined)) } : await openInIndexedDb();
 
@@ -207,6 +250,10 @@ export async function createWebPlatform(): Promise<Platform> {
     db,
     // The worker can stop later, which the diagnostic log notes as a warning.
     database: opfs ? 'sqlite-wasm on OPFS' : 'sqlite-wasm in IndexedDB',
+    onDatabaseLost: (listener) => {
+      stopped.add(listener);
+      return () => void stopped.delete(listener);
+    },
     notifications: tabNotifications(),
     tokens: {
       get: async (key) => ((await tokenRequest('readonly', (files) => files.get(`token:${key}`))) as string | undefined) ?? null,

@@ -28,6 +28,11 @@ export interface SqlDriver {
   all(sql: string, values: SqlValue[]): Promise<Row[]>;
   run(sql: string, values: SqlValue[]): Promise<void>;
   close(): Promise<void>;
+  /**
+   * Only where the database's file can close under the app, as Safari closes a page's (platform/web.ts): whether that is why
+   * this failed, and the file is open again. A transaction it was part way through is undone by then, unless it committed.
+   */
+  reopened?(error: unknown): Promise<boolean>;
 }
 
 /** The read and write surface shared by a Db and an open transaction. */
@@ -142,7 +147,21 @@ async function rollback(driver: SqlDriver): Promise<void> {
  * reads of that change: on a long history they kept an Undo from showing for seconds (e2e/stack/history-journey.spec.ts).
  */
 export function createDb(driver: SqlDriver): Db {
-  const sql = bind(driver);
+  const bound = bind(driver);
+  /** A statement alone, asked again once the file it closed under is open. None written alone does more the second time. */
+  const again = async <T>(work: () => Promise<T>): Promise<T> => {
+    try {
+      return await work();
+    } catch (err) {
+      if (!(await driver.reopened?.(err))) throw err;
+      return work();
+    }
+  };
+  const sql: Sql = {
+    all: (s, p) => again(() => bound.all(s, p)),
+    get: (s, p) => again(() => bound.get(s, p)),
+    run: (s, p) => again(() => bound.run(s, p)),
+  };
   const listeners = new Set<(change: DbChange) => void>();
   interface Job {
     start(): Promise<void>;
@@ -179,14 +198,34 @@ export function createDb(driver: SqlDriver): Db {
     run: (s, p) => write(() => sql.run(s, p)),
     transaction: (fn) =>
       write(async () => {
-        await driver.exec('BEGIN IMMEDIATE');
+        // Set just before the commit, where the file can close during it: what to answer if it committed all the same, and
+        // the mark it left in the database then.
+        let finished: { result: Awaited<ReturnType<typeof fn>>; mark: string } | undefined;
+        const once = async () => {
+          finished = undefined;
+          await driver.exec('BEGIN IMMEDIATE');
+          try {
+            let wrote = false;
+            const result = await fn({ ...bound, run: (s, p) => ((wrote = true), bound.run(s, p)) });
+            if (driver.reopened && wrote) {
+              finished = { result, mark: crypto.randomUUID() };
+              await setMeta(bound, META.lastCommit, finished.mark);
+            }
+            await driver.exec('COMMIT');
+            return result;
+          } catch (err) {
+            await rollback(driver);
+            throw err;
+          }
+        };
         try {
-          const result = await fn(sql);
-          await driver.exec('COMMIT');
-          return result;
+          return await once();
         } catch (err) {
-          await rollback(driver);
-          throw err;
+          if (!(await driver.reopened?.(err))) throw err;
+          // All of it again, unless it's there already.
+          const done = finished as typeof finished;
+          if (done && (await getMeta(bound, META.lastCommit)) === done.mark) return done.result;
+          return once();
         }
       }),
     subscribe(listener) {
@@ -410,6 +449,8 @@ export const META = {
   signingOut: 'signing_out',
   /** Set during a first sync: the server's counter when it began, so records deleted by then are left out. */
   snapshot: 'snapshot',
+  /** A mark of the last transaction to commit, where its file can close as it does (SqlDriver.reopened). */
+  lastCommit: 'last_commit',
   /** Set once expiries are filled in, until a sync has sent them and they've been worked out again (expiry.ts). */
   expiryRecheck: 'expiry_recheck',
 } as const;
@@ -451,6 +492,9 @@ function randomDeviceId(): string {
   return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
+/** For each connection to the database, as it opens. */
+export const SECURE_DELETE = 'PRAGMA secure_delete=ON';
+
 /**
  * Prepares a raw connection and returns the Db: applies pending migrations, each in its own transaction, rebuilds any
  * view that differs from this code's, makes any index in INDEXES that's missing, makes sure this device has an id, and
@@ -461,7 +505,7 @@ function randomDeviceId(): string {
 export async function openDb(driver: SqlDriver, migrations: readonly Migration[] = MIGRATIONS): Promise<Db> {
   // Deleted rows are overwritten with zeros rather than left in free pages, so what retention or an account switch
   // removes can't be read back from the file. It holds for this connection only, hence at every open.
-  await driver.all('PRAGMA secure_delete=ON', []);
+  await driver.all(SECURE_DELETE, []);
   const { version: current, minApp } = await schemaState(driver);
   const latest = Math.max(0, ...migrations.map((m) => m.version));
   if (minApp > latest) throw new Error(`Database version ${minApp} is newer than this app (${latest})`);

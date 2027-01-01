@@ -72,7 +72,7 @@ describe('signing out, whichever database the page opened', () => {
 
   /** What the browser keeps between pages. */
   let idb: Map<string, Map<string, unknown>>;
-  let opfs: { works: boolean; driver: SqlDriver };
+  let opfs: { works: boolean; driver: SqlDriver; /** The workers so far, and how many of them had their file close. */ workers: number; closed: number };
   /** Whether the disk is too full for the database file. */
   let full: boolean;
   let went: string[];
@@ -126,8 +126,12 @@ describe('signing out, whichever database the page opened', () => {
     onerror = null;
     // This page's, as an earlier test's page may still be finishing.
     driver = opfs.driver;
+    nth = ++opfs.workers;
     terminate() {}
     async postMessage({ id, op, sql, values }: { id: number; op: 'open' | 'exec' | 'all' | 'run'; sql: string; values: never[] }) {
+      if (op !== 'open' && this.nth <= opfs.closed) {
+        return void this.onmessage?.({ data: { id, error: { name: 'SQLite3Error', message: 'SQLITE_IOERR: sqlite3 result code 10: disk I/O error' } } });
+      }
       const file = kept().get(FILE) as Uint8Array | undefined;
       const next = op === 'open' && opfs.works && file ? await secondCopy(await sqlite3InitModule(), file, [...(idb.get('multiscale-attachments')?.keys() ?? [])], kept().has('token:auth.session')) : 'go';
       const works = opfs.works && next !== 'open';
@@ -140,7 +144,7 @@ describe('signing out, whichever database the page opened', () => {
 
   beforeEach(() => {
     idb = new Map();
-    opfs = { works: true, driver: nodeSqliteDriver() };
+    opfs = { works: true, driver: nodeSqliteDriver(), workers: 0, closed: 0 };
     full = false;
     went = [];
     server = fakeSyncServer({ now: () => Date.parse(NOW) });
@@ -318,5 +322,42 @@ describe('signing out, whichever database the page opened', () => {
     expect(await next.sync.signingOut.finish()).toBe(true);
     expect(await next.titles()).toEqual([]);
     next.sync.stop();
+  });
+
+  describe('when Safari closes the database file under the page', () => {
+    it('opens it again in a new worker, and what was asked goes on, saved once', async () => {
+      const page = await open();
+      await page.write('Paint the fence');
+      const asked: string[] = [];
+      const { all } = opfs.driver;
+      opfs.driver.all = (sql, values) => (asked.push(sql), all(sql, values));
+      const lost = vi.fn();
+      page.platform.onDatabaseLost!(lost);
+      vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      for (const title of ['Call the bank', 'Fix the gate']) {
+        opfs.closed = opfs.workers;
+        await page.write(title);
+      }
+      expect((await page.titles()).sort()).toEqual(['Call the bank', 'Fix the gate', 'Paint the fence']);
+      expect(opfs.workers).toBe(3);
+      expect(asked.filter((sql) => sql === 'PRAGMA secure_delete=ON')).toHaveLength(2);
+      expect(lost).not.toHaveBeenCalled();
+      page.sync.stop();
+    });
+
+    it('says so each time something fails, once it cannot be opened again, and tries no more', async () => {
+      const page = await open();
+      const lost = vi.fn();
+      page.platform.onDatabaseLost!(lost);
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      opfs.closed = opfs.workers;
+      opfs.works = false;
+      await expect(page.write('Paint the fence')).rejects.toThrow('SQLITE_IOERR');
+      const { workers } = opfs;
+      await expect(page.titles()).rejects.toThrow('SQLITE_IOERR');
+      expect(lost.mock.calls.length).toBeGreaterThanOrEqual(2);
+      expect(opfs.workers).toBe(workers);
+      page.sync.stop();
+    });
   });
 });

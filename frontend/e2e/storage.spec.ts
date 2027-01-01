@@ -4,11 +4,12 @@
 // Playwright's WebKit keeps OPFS outside the profile, shared by every profile, so these run one at a time, each from an
 // empty OPFS.
 
+import { execSync } from 'node:child_process';
 import { expect, onMac, test } from './platform';
 import type { BrowserContext, Page, PlaywrightWorkerArgs, PlaywrightWorkerOptions, TestInfo } from '@playwright/test';
 import { FILE, STORE } from '../src/platform/web-file';
 import { signIn } from './api';
-import { openSeeded, pane, saved } from './seed';
+import { openSeeded, pane, saved, seed } from './seed';
 import type { Seed } from './seed';
 import { backend } from './sign-out';
 
@@ -232,4 +233,121 @@ test('without OPFS, keeps the database in IndexedDB as before', async ({ context
   await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
   await expectInInbox(page, ['Return the books']);
   expect(await onOpfs(page)).toBe(false);
+});
+
+/**
+ * The page's database workers, to have their files close under them as Safari closes them when it ends the process that holds
+ * them: every read and write fails from then on, and a new worker opens the database again. Refused, a new one can't either.
+ */
+async function databaseFiles(page: Page) {
+  await page.addInitScript(() => {
+    const workers = new Set<Worker>();
+    let refused = false;
+    const Real = window.Worker;
+    window.Worker = class extends Real {
+      constructor(url: string | URL, options?: WorkerOptions) {
+        super(url, options);
+        workers.add(this);
+        if (refused) setTimeout(() => this.dispatchEvent(new ErrorEvent('error', { message: 'refused' })));
+      }
+    };
+    Object.assign(window, {
+      closeFiles: (refuse: boolean) => {
+        refused = refuse;
+        for (const worker of workers) {
+          const error = { name: 'SQLite3Error', message: 'SQLITE_IOERR: sqlite3 result code 10: disk I/O error' };
+          worker.postMessage = ({ id }: { id: number }) => void worker.dispatchEvent(new MessageEvent('message', { data: { id, error } }));
+        }
+        workers.clear();
+      },
+    });
+  });
+  return (refuse = false) => page.evaluate((r) => (window as unknown as { closeFiles(refuse: boolean): void }).closeFiles(r), refuse);
+}
+
+const START: Seed[] = [
+  { type: 'task', id: 'i1', fields: { kind: 'inbox', title: 'Fix the gate' } },
+  { type: 'task', id: 'i2', fields: { kind: 'inbox', title: 'Call the bank' } },
+];
+/** An edit and a delete, as the app writes them, and a task captured by hand. */
+async function change(page: Page, info: TestInfo) {
+  await seed(page, [{ type: 'task', id: 'i1', fields: { title: 'Mend the gate' } }]);
+  await seed(page, [{ type: 'task', id: 'i2', fields: { deleted_at: '2027-01-01T00:00:00Z' } }]);
+  await capture(page, 'Buy stamps', info);
+}
+/** Each there once, and nothing else. */
+async function expectChanged(page: Page) {
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /^Inbox/ }).click();
+  for (const title of ['Mend the gate', 'Buy stamps']) await expect(pane(page, 'Inbox').getByText(title, { exact: true })).toHaveCount(1);
+  for (const title of ['Fix the gate', 'Call the bank']) await expect(pane(page, 'Inbox').getByText(title, { exact: true })).toHaveCount(0);
+}
+
+test('the database file closed under the page is opened again, and each change after is saved once; refused, it says to reload', async ({ playwright, browserName }, info) => {
+  const context = await profile(playwright, browserName, info);
+  const page = await context.newPage();
+  const close = await databaseFiles(page);
+  await openSeeded(page, START);
+  expect(await onOpfs(page)).toBe(true);
+  await close();
+  await change(page, info);
+  await expectChanged(page);
+  await page.reload();
+  await expectChanged(page);
+
+  await close(true);
+  await page.getByRole('button', { name: 'Mend the gate', exact: true }).click();
+  const lost = page.getByRole('dialog', { name: "Couldn't open your data" });
+  await expect(lost).toContainText('Reload the page.');
+  await page.screenshot({ path: info.outputPath(`lost-${info.project.name}.png`) });
+  await lost.getByRole('button', { name: 'Reload' }).click();
+  await expectChanged(page);
+  await expect(lost).toHaveCount(0);
+  await context.close();
+});
+
+const LETTERS = Array.from({ length: 20 }, (_, i) => `Letter ${i + 1}`);
+const networking = () => execSync('ps -Ao pid,command').toString().split('\n').filter((line) => /playwright.*WebKit\.Networking/i.test(line)).map((line) => Number.parseInt(line, 10));
+
+test('in WebKit, with the process that holds the files really ended, one tab goes on and keeps the database from another', async ({ playwright, browserName }, info) => {
+  test.skip(process.platform !== 'darwin' || !phone(info), "A Mac's WebKit. The test above follows it everywhere else");
+  // macOS doesn't say whose each is, so it's the one that comes with this browser.
+  const others = new Set(networking());
+  const context = await profile(playwright, browserName, info);
+  // The dev server's own connection reloads the page once it drops.
+  await context.addInitScript(() => Object.defineProperty(window, 'WebSocket', { value: class extends EventTarget {} }));
+  const page = await context.newPage();
+  await openSeeded(page, START);
+  expect(await onOpfs(page)).toBe(true);
+  const other = await context.newPage();
+  await other.goto('/');
+  const elsewhere = other.getByText('Multiscale is open in another tab.');
+  await expect(elsewhere).toBeVisible();
+
+  for (const round of [1, 2]) {
+    const ours = networking().filter((pid) => !others.has(pid));
+    expect(ours).toHaveLength(1);
+    // The second time, part way through twenty adds.
+    if (round === 2) {
+      await page.evaluate((letters) => {
+        const app = window as unknown as { multiscaleSeed(records: readonly object[]): Promise<void>; adding: Promise<unknown> };
+        app.adding = Promise.all(letters.map((title) => app.multiscaleSeed([{ type: 'task', fields: { kind: 'inbox', title } }])));
+      }, LETTERS);
+    }
+    process.kill(ours[0]!, 'SIGKILL');
+    await expect.poll(networking).not.toContain(ours[0]);
+    if (round === 1) await change(page, info);
+    else await page.evaluate(() => (window as unknown as { adding: Promise<unknown> }).adding.then(() => undefined));
+    await expectChanged(page);
+    // The lock on the database went with the process, or not: either way this tab has it.
+    await other.reload();
+    await expect(elsewhere).toBeVisible();
+  }
+  await page.close();
+  await other.reload();
+  await expect(other.getByRole('navigation', { name: 'Main' })).toBeVisible();
+  await expectChanged(other);
+  const letters = pane(other, 'Inbox').getByRole('button', { name: /^Letter \d+$/ });
+  await expect(letters).toHaveCount(LETTERS.length);
+  expect((await letters.allInnerTexts()).sort()).toEqual([...LETTERS].sort());
+  await context.close();
 });

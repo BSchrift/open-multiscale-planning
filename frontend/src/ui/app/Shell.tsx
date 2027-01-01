@@ -7,6 +7,7 @@ import type { Updater } from '../../core/updates';
 import { inboxCount } from '../../core/queries';
 import { getSettings } from '../../core/records';
 import { ToastProvider, useToast } from '../components/Toast';
+import { DatabaseLost } from './DatabaseLost';
 import { useNativeAppearance } from './appearance';
 import { byHand, leaveCopy, leaveScreen, showScreen, still } from './motion';
 import { FlowFrame, NavProvider, PanePeek, PaneShown, useNav, useOverlay } from './nav';
@@ -628,6 +629,7 @@ function Frame() {
       </main>
       {layout === 'phone' && <PhoneNav />}
       <OverlayScreen />
+      <DatabaseLost />
       <OutOfSight />
       <Tour />
       {(platform.widgets || platform.onAppLink) && (

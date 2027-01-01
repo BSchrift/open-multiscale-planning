@@ -519,6 +519,8 @@ export async function applyRemote(db: Db, changes: readonly RecordChange[], opti
   const wellFormed = changes.filter(isWellFormed);
   const changed = new Set<string>();
   await db.transaction(async (tx) => {
+    // Counted afresh if the database runs it again (SqlDriver.reopened).
+    applied = 0;
     let highest = await getMeta(tx, META.clock);
     const start = highest;
     const held = new Map<string, { type: string; data: Record<string, unknown>; clocks: Record<string, unknown> }>();

@@ -16,8 +16,8 @@
 // tasks does.
 // Its frame, PopupShell, is the one a practice's and a planning block's popups have too.
 
-import { useEffect, useId, useRef, useState } from 'react';
-import type { FormEvent, ReactNode } from 'react';
+import { useEffect, useId, useState } from 'react';
+import type { ReactNode } from 'react';
 import { backlogGoal, backlogTitle, fileToBacklog, isBacklog } from '../../../core/backlog';
 import { formatDate, formatWeekday, localDate } from '../../../core/dates';
 import { onDayList } from '../../../core/dayList';
@@ -363,13 +363,8 @@ function TaskPopup(props: {
     close();
     return true;
   };
-  // Pressed again while it saves, or while it asks, it's the one Save.
-  const saving = useRef(false);
-  const save = async (event: FormEvent) => {
-    event.preventDefault();
-    if (saving.current) return;
-    saving.current = true;
-    const saved = await saveEdits().finally(() => (saving.current = false));
+  const save = async () => {
+    const saved = await saveEdits();
     if (saved) perf.stopAfterPaint('popup.save');
     else perf.cancel('popup.save');
   };

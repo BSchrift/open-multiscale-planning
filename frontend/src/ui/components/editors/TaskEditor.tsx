@@ -7,7 +7,6 @@
 // and takes tags as it does.
 
 import { useState } from 'react';
-import type { FormEvent } from 'react';
 import { sortedMilestones } from '../../../core/plan';
 import type { PlanContext, ProjectPlan } from '../../../core/plan';
 import { addToBacklog, backlogTitle } from '../../../core/backlog';
@@ -29,6 +28,7 @@ import { useTitleTags } from '../../screens/capture/tags';
 import { TitleField } from '../../screens/capture/TaskSearch';
 import type { FoundChip } from '../../screens/capture/TaskSearch';
 import { useFieldError } from '../ds/Controls';
+import { useOneSave } from '../useOneSave';
 
 /** A goal's backlog to add to, in place of a project. */
 export interface BacklogOf {
@@ -99,8 +99,7 @@ export function TaskEditor(props: {
   const { saveRef, leave } = useLeave(!!title.trim(), onClose, setError, NOT_ADDED);
   const phone = layout === 'phone';
 
-  const save = async (event: FormEvent) => {
-    event.preventDefault();
+  const save = useOneSave(async () => {
     const name = tagged.title;
     if (!name) return setError('Give it a title.');
     const added = props.write ? { id: await props.write(fieldsOf(name), week) } : await add.run(name);
@@ -119,7 +118,7 @@ export function TaskEditor(props: {
     setLast(`${name} to ${options.find((m) => m.id === milestone)?.title ?? (plan && !options.length ? plan.project.title : 'Project end')}`);
     // Ready for the next one, however this one was added.
     tagged.line.input.current?.focus();
-  };
+  });
 
   const label = props.label ?? 'Add task';
   const head = {

@@ -76,10 +76,13 @@ export async function saveAsNote(w: Writer, taskId: string, clock: Clock, home: 
   return { writes: [made, ...freed.writes, ...closed.writes, ...moved.writes] };
 }
 
-/** Writes a new note, as Add note does, on a project's page and in Notes. Returns its id and the exact reverse. */
+/**
+ * Writes a new note, as Add note does, on a project's page and in Notes. Returns its id and the reverse, which deletes it
+ * and takes its saved day too, so it isn't among the notes deleted from their popup, which can be restored.
+ */
 export async function addNote(w: Writer, fields: NoteEdit & { title: string }, clock: Clock): Promise<{ id: string; reverse: PlanChange }> {
   const id = await w.create('memo', { ...clamped(fields), saved_on: today(clock) });
-  return { id, reverse: { writes: [{ type: 'memo', id, fields: { deleted_at: nowInstant(clock) } }] } };
+  return { id, reverse: { writes: [{ type: 'memo', id, fields: { deleted_at: nowInstant(clock), saved_on: null } }] } };
 }
 
 /** Saves a note as edited in its popup, its title and description cut to what the server takes. Returns the exact reverse. */

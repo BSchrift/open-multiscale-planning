@@ -163,12 +163,12 @@ export const SQL = {
     WHERE deleted_at IS NULL AND show_on = :day
     ORDER BY saved_on DESC, replace(id, 'note:', '') DESC`,
 
-  // Not a save that was undone: memos.noteId names the item it came from, after "note:", back in the Inbox or wherever
-  // it went next.
+  // Not a save that was undone. One from the Inbox is named for its item, after "note:" (memos.noteId), which is back
+  // there or wherever it went next; one written as a note has lost its saved day (memos.addNote).
   deletedNotes: `
     SELECT id, title, body, saved_on, home, show_on, tags, deleted_at
     FROM memo m
-    WHERE deleted_at IS NOT NULL
+    WHERE deleted_at IS NOT NULL AND (saved_on IS NOT NULL OR id LIKE 'note:%')
       AND NOT EXISTS (SELECT 1 FROM task t WHERE t.id = substr(m.id, 6) AND t.deleted_at IS NULL)
     ORDER BY deleted_at DESC, id DESC`,
 

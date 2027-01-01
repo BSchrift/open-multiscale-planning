@@ -1,7 +1,7 @@
 // What the Plan page and its opened views share: a menu under a button, changes to a goal, adding, and Archived.
 
 import { useRef, useState } from 'react';
-import type { FormEvent, MouseEvent, ReactNode } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
 import { MAX_TITLE } from '../../../../core/captureTitle';
 import { nowInstant } from '../../../../core/dates';
 import { nextStretch } from '../../../../core/plan';
@@ -20,6 +20,7 @@ import { BacklogAdd } from '../../goals/BacklogView';
 import { DeleteGoal } from '../../goals/GoalDialogs';
 import type { PlanData } from '../data';
 import { isGoing } from './model';
+import { useOneSave } from '../../../components/useOneSave';
 
 /** Where a button's menu opens: this far below it, as a block's Move…'s does. */
 const MENU_GAP = 8;
@@ -137,8 +138,7 @@ export function AddGoalOrPractice(props: { data: PlanData; loose: boolean }) {
     button.current?.focus();
     setOpen(false);
   };
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
+  const submit = useOneSave(async () => {
     const name = title.trim();
     if (!name) return;
     const added = await add.run(name);
@@ -147,7 +147,7 @@ export function AddGoalOrPractice(props: { data: PlanData; loose: boolean }) {
     setTitle('');
     close();
     toast.show(`Added ${name}.`, { step: { name: 'Add', subject: { type: 'objective', id }, ...done } });
-  };
+  });
   return (
     <div className="pcfoot">
       <div className="row">

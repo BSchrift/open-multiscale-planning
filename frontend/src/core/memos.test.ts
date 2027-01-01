@@ -83,6 +83,8 @@ describe('a note', () => {
     expect((await notesList(db)).map((n) => n.id)).toEqual([made.id]);
     await transact(db, clock, (w) => applyPlanChange(w, made.reverse));
     expect(await notesList(db)).toEqual([]);
+    // It was never kept, so it isn't one to restore, as one deleted from its popup is.
+    expect(await deletedNotes(db)).toEqual([]);
   });
 
   it('is listed above the notes saved from the Inbox the same day, as the newest', async () => {

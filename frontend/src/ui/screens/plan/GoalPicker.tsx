@@ -2,7 +2,6 @@
 // the goal and links it in one write. Every write goes through act, so each has Undo.
 
 import { useState } from 'react';
-import type { FormEvent } from 'react';
 import { formatDate, nowInstant } from '../../../core/dates';
 import { applyPlanChange } from '../../../core/plan';
 import type { PlanChange } from '../../../core/plan';
@@ -19,6 +18,7 @@ import { Icon } from '../../components/ds/Icon';
 import { MAX_TITLE } from '../../../core/captureTitle';
 import { useFieldError } from '../../components/ds/Controls';
 import { useLeave } from '../../components/editors/useLeave';
+import { useOneSave } from '../../components/useOneSave';
 
 /** What can be linked: the goal of a project or of a practice. */
 export interface Linked {
@@ -95,12 +95,11 @@ export function NewGoalForm(props: { label: string; submit: string; onAdd(title:
   const { saveRef } = useLeave(!!props.onCancel && !!title.trim(), () => undefined, setError, NOT_ADDED);
   const tie = useFieldError(error !== NOT_ADDED && error);
   const btn = { size: 'compact' as const };
-  const save = async (event: FormEvent) => {
-    event.preventDefault();
+  const save = useOneSave(async () => {
     const name = title.trim();
     if (!name) return setError('Give it a name.');
     if (await props.onAdd(name)) setTitle('');
-  };
+  });
   return (
     <form
       className="stack8 newgoal"

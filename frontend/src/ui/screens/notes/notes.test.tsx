@@ -61,9 +61,15 @@ describe('Notes', () => {
     const add = () => screen.findByRole('button', { name: 'Add note' });
     const titles = () => [...document.querySelectorAll('.nrow .ntitle')].map((n) => n.textContent);
 
-    it('adds one on its own, in this month, with Undo, and focus goes back to the button', async () => {
-      const t = await open(layout);
-      await screen.findByText('Bike tyres');
+    it('adds one on its own, first in its month, with Undo, and focus goes back to the button', async () => {
+      // One saved today too, under an id as the app makes them, by which the day's are in order.
+      const today = async (w: Writer) => {
+        await note(w, 'cafe', 'Émile’s café opens at 8', undefined, '2026-10-20T15:00:00Z');
+        const item = await w.create('task', { kind: 'inbox', title: 'Paint for the hall' });
+        await saveAsNote(w, item, fixedClock('2026-11-02T20:00:00Z', 'America/Chicago'));
+      };
+      const t = await renderScreen('notes', { layout, seed: today });
+      await screen.findByText('Paint for the hall');
       expect(await add()).toHaveTextContent(/^Note$/);
       await userEvent.click(await add());
       const name = within(await adding()).getByLabelText('Name');
@@ -72,14 +78,14 @@ describe('Notes', () => {
       await userEvent.type(name, 'Gate code');
       await userEvent.click(within(await adding()).getByRole('button', { name: 'Save' }));
       expect(await screen.findByText('Added Gate code.')).toBeVisible();
-      await waitFor(() => expect(titles()).toHaveLength(4));
-      // Where it is among the day's is core's (memos.test.ts): the seed's ids are words, not in the order they were made.
-      expect(titles().slice(0, 2)).toContain('Gate code');
+      await waitFor(() => expect(titles()).toEqual(['Gate code', 'Paint for the hall', 'Émile’s café opens at 8']));
       const made = await t.db.all<{ id: string }>("SELECT id FROM memo WHERE title = 'Gate code'");
       expect(await getRecord(t.db, 'memo', made[0]!.id)).toMatchObject({ saved_on: '2026-11-02', home: null });
       await waitFor(async () => expect(await add()).toHaveFocus());
       await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
-      await waitFor(() => expect(titles()).not.toContain('Gate code'));
+      await waitFor(() => expect(titles()).toEqual(['Paint for the hall', 'Émile’s café opens at 8']));
+      // Never kept, so there's none to restore.
+      expect(screen.queryByRole('button', { name: /^Recently deleted/ })).toBeNull();
     });
 
     it('is there with no notes yet; Esc closes a blank one, and says what was typed isn’t saved', async () => {

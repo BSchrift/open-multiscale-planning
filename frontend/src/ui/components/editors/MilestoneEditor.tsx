@@ -3,7 +3,6 @@
 // wait for Save, and Esc or a click outside keeps any changes rather than dropping them.
 
 import { useId, useState } from 'react';
-import type { FormEvent } from 'react';
 import { formatDate, isDay, today } from '../../../core/dates';
 import {
   applyPlanChange,
@@ -35,6 +34,7 @@ import { Checkbox } from '../ds/Checkbox';
 import { MAX_TITLE } from '../../../core/captureTitle';
 import { useFieldError } from '../ds/Controls';
 import { useApp } from '../../app/store';
+import { useOneSave } from '../useOneSave';
 
 
 /** How a milestone's diamond reads: solid in the plan, hollow not, red when overdue, grey once met. */
@@ -125,8 +125,7 @@ function Fields(props: {
   const { saveRef } = useLeave(m ? name !== m.title || dateChanged || start !== (m.start ?? '') : !!name.trim(), onClose, setError, m ? UNSAVED : NOT_ADDED);
   const idle = !!last && !name.trim();
 
-  const save = async (event: FormEvent) => {
-    event.preventDefault();
+  const save = useOneSave(async () => {
     const title = name.trim();
     if (!title) return setError('Give it a name.');
     if ((!m || dateChanged) && !dateValid) return setError('Pick today or a later date.');
@@ -143,7 +142,7 @@ function Fields(props: {
     }
     const writes = [{ type: 'milestone' as const, id: m.id, fields: { title, start: start || null } }, ...(moved?.writes ?? [])];
     if (await apply(() => ({ writes }), { message: `Saved ${title}.`, name: 'Save', subject: { type: 'milestone', id: m.id } })) onClose();
-  };
+  });
 
   const togglePlan = async () => {
     if (!m) return;

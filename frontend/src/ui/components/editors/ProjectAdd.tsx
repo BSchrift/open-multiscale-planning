@@ -3,7 +3,6 @@
 // backlog's tasks, it says how many go in it, and keeps a typed name from being lost to Esc or a click outside.
 
 import { useId, useState } from 'react';
-import type { FormEvent } from 'react';
 import { formatDate, isDay, nowInstant, today } from '../../../core/dates';
 import { newProjectEnd } from '../../../core/plan';
 import { getSettings } from '../../../core/records';
@@ -16,6 +15,7 @@ import { useLeave } from './useLeave';
 import { Button } from '../ds/Button';
 import { MAX_TITLE } from '../../../core/captureTitle';
 import { useFieldError } from '../ds/Controls';
+import { useOneSave } from '../useOneSave';
 
 // The one error about Ends. Leaving a form with a name typed says something else, which is not about a field.
 const ENDS_BEFORE = 'Pick an end date on or after the start.';
@@ -59,8 +59,7 @@ export function ProjectAdd(props: {
   const label = from ? `New project from ${from} task${from === 1 ? '' : 's'}` : 'Add project';
   const { saveRef, leave } = useLeave(!!title.trim(), props.onClose, setError, from ? "This project isn't made yet. Make it, or Cancel to drop it." : "This project isn't added yet. Add it, or Cancel to drop it.");
 
-  const save = async (event: FormEvent) => {
-    event.preventDefault();
+  const save = useOneSave(async () => {
     const name = title.trim();
     if (!name) return setError('Give it a name.');
     if (!isDay(start) || !isDay(end) || end < start) return setError(ENDS_BEFORE);
@@ -79,7 +78,7 @@ export function ProjectAdd(props: {
     if (!id) return;
     props.onAdded?.(id);
     props.onClose();
-  };
+  });
 
   const change = (set: (v: string) => void) => (event: { target: { value: string } }) => {
     set(event.target.value);

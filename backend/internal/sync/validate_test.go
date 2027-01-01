@@ -92,6 +92,15 @@ func TestAPracticesPastPlansAreAccepted(t *testing.T) {
 	}
 }
 
+// The practices a week's plan passed by are another, a list written whole, or null once the plan is taken back.
+func TestAWeekPlansPassedPracticesAreAccepted(t *testing.T) {
+	for _, v := range []string{`["p1","p2"]`, `[]`, `null`} {
+		if _, err := ParseRequest([]byte(change("week_plan", "week:2026-11-16", field("passed_practices", v, goodClock))), testNow); err != nil {
+			t.Errorf("%s: %v", v, err)
+		}
+	}
+}
+
 func change(recordType, id, fields string) string {
 	return fmt.Sprintf(`{"changes":[{"type":%q,"id":%q,"fields":%s}]}`, recordType, id, fields)
 }

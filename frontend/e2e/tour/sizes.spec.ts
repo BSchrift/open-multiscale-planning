@@ -1,6 +1,7 @@
 // The tour at every size of screen people have, and at the largest text: at every step all of its card is on the screen, and
 // Mosa's never over what's lit, the card's words or a button. What she covers is what a screenshot has with her and not without her.
 
+import { keptSample } from '../kept-sample';
 import { expect, onMac, test } from '../platform';
 import type { Locator, Page } from '@playwright/test';
 import { readRecord, seed } from '../seed';
@@ -325,7 +326,8 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
         { type: 'week_plan', id: `week:${WEEK}`, fields: { week_start: WEEK, finished_at: '2026-11-02T14:00:00.000Z' } },
         { type: 'objective', id: 'home', fields: { title: 'A home we like', state: 'active' } },
         { type: 'project', id: 'past', fields: { objective_id: 'home', title: 'Paint the kitchen', state: 'active', start: '2026-10-01', end: '2026-12-18' } },
-        { type: 'practice', id: 'run', fields: { title: 'Go for a run', state: 'active', minutes: 30, per_week: 3 } },
+        // Practices with weeks behind them, the first of them open with what to do about it.
+        ...keptSample('2026-10-26'),
         { type: 'task', id: 'painted', fields: { kind: 'project', project_id: 'past', title: 'Paint the ceiling', estimate_min: 120 } },
         { type: 'time_block', id: 'was', fields: { task_id: 'painted', start: '2026-10-27T15:00:00Z', end: '2026-10-27T17:00:00Z', tz: 'America/Chicago' } },
         { type: 'block_outcome', id: 'outcome:was', fields: { result: 'done', answered_at: '2026-10-27T17:00:00Z' } },
@@ -335,7 +337,7 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
       await steps('stretch-dates', 'stretch-goals');
       await press(page.getByRole('button', { name: /^Goals look right/ }));
       await steps('stretch-practices', 'stretch-fit');
-      await press(page.getByRole('button', { name: /^Practices look right/ }));
+      await press(page.getByRole('button', { name: /^Keep \d+, / }));
       await steps('stretch-project', 'stretch-milestone');
       await press(page.getByRole('button', { name: /^Continue with/ }));
       await press(page.getByRole('button', { name: /^Continue to Finish/ }));

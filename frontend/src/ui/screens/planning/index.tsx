@@ -1,12 +1,13 @@
-// Weekly planning: Inbox, Pick tasks, Schedule and Review, as tabs that can be visited in any order. Params:
-// week, the Monday to plan; with none, this week until it's planned, then next week. step: 'schedule', to open that
-// week on Schedule, 'pick', to open on Pick tasks, as stretch planning does when nothing new has reached the Inbox since its
-// own Inbox step, or 'inbox', there whatever is in it. tour: opened by its tutorial, to be looked at. It then changes nothing
-// by being opened or left, not even what it would pick or the time it took, until the person changes something in the week. The step is kept on this device per week, so leaving part way resumes there.
-// A step with nothing to decide passes: the Inbox's and Schedule's tabs count what waits, and with nothing they're
-// muted with no number. An empty Inbox opens on Pick tasks instead, Process filing the last item moves on to Pick tasks,
-// and with every pick on the calendar Pick tasks continues to Review. Each is worked out as planning shows, never
-// stored, so an item captured later, on any device, brings its step back.
+// Weekly planning: Look back, once a practice has weeks behind it, then Inbox, Pick tasks, Schedule and Review, as tabs that
+// can be visited in any order. Params: week, the Monday to plan; with none, this week until it's planned, then next week.
+// step: 'schedule', to open that week on Schedule, 'pick', to open on Pick tasks, as stretch planning does when nothing new
+// has reached the Inbox since its own Inbox step, or 'inbox', there whatever is in it. tour: opened by its tutorial, to be
+// looked at. It then changes nothing by being opened or left, not even what it would pick or the time it took, until the
+// person changes something in the week. The step is kept on this device per week, so leaving part way resumes there.
+// A step with nothing to decide passes: Look back's, the Inbox's and Schedule's tabs count what waits, and with nothing
+// they're muted with no number. With no practice to change planning opens on the Inbox, and with that empty on Pick tasks,
+// Process filing the last item moves on to Pick tasks, and with every pick on the calendar Pick tasks continues to Review.
+// Each is worked out as planning shows, never stored, so an item captured later, on any device, brings its step back.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { addWeeks, formatMinutes, formatTime, formatWeekRange, formatWeekday, localDate, weekStart } from '../../../core/dates';
@@ -18,7 +19,7 @@ import { slotInstants } from '../../../core/slots';
 import type { Slot } from '../../../core/slots';
 import { reached } from '../../../core/reached';
 import { getRecord, listRecords, setWeekPick, weekPickId } from '../../../core/records';
-import type { LocalDate } from '../../../core/types';
+import type { LocalDate, WeekPlan } from '../../../core/types';
 import { recorded } from '../../../core/undo';
 import { AddMenu } from '../../components/AddMenu';
 import type { AddItem } from '../../components/AddMenu';
@@ -28,6 +29,7 @@ import { useLater } from '../../app/laterSetting';
 import { useNav } from '../../app/nav';
 import type { Layout, ScreenProps } from '../../app/registry';
 import { useApp, useMutation, useQuery, useStickyState, useToday } from '../../app/store';
+import { LookStep, useLook } from '../kept/Look';
 import { InboxStep } from './inbox/InboxStep';
 import { PickStep } from './pick/PickStep';
 import type { SuggestedTime } from './pick/PickStep';
@@ -43,13 +45,15 @@ import './planning.css';
 import { Button } from '../../components/ds/Button';
 import { Icon } from '../../components/ds/Icon';
 
-const STEPS = ['1. Inbox', '2. Pick tasks', '3. Schedule', '4. Review'] as const;
+const STEPS = ['Inbox', 'Pick tasks', 'Schedule', 'Review'] as const;
 const PHONE_STEPS = ['Inbox', 'Pick', 'Schedule', 'Review'] as const;
+/** Look back comes before the Inbox. By this number a bundle from before it, reading the step kept on this device, opens on the Inbox. */
+const LOOK_BACK = -1;
 const NEXT = ['Continue to picking tasks', 'Continue to scheduling', 'Continue to review', 'Finish plan'] as const;
 
 export default function PlanningScreen(props: ScreenProps) {
   const current = weekStart(useToday());
-  const plans = useQuery((sql) => listRecords(sql, 'week_plan'), []).data;
+  const { data: plans, error } = useQuery((sql) => listRecords(sql, 'week_plan'), []);
   const [chosen, setChosen] = useState<LocalDate | null>(props.params.week ?? null);
   const planned = !!plans?.some((p) => p.week_start === current && p.finished_at);
   const week = chosen ?? (plans ? (planned ? addWeeks(current, 1) : current) : null);
@@ -60,20 +64,24 @@ export default function PlanningScreen(props: ScreenProps) {
   if (!week) return null;
   const { step } = props.params;
   const start = step === 'schedule' && week === props.params.week ? 2 : step === 'pick' ? 1 : step === 'inbox' ? 0 : undefined;
-  return <Flow key={week} week={week} tour={!!props.params.tour} current={current} start={start} onWeek={setChosen} layout={props.layout} close={props.close} />;
+  return <Flow key={week} week={week} tour={!!props.params.tour} current={current} plans={plans ?? (error ? [] : undefined)} start={start} onWeek={setChosen} layout={props.layout} close={props.close} />;
 }
 
-function Flow(props: { week: LocalDate; current: LocalDate; tour: boolean; start?: number; onWeek(week: LocalDate): void; layout: Layout; close(): void }) {
+function Flow(props: { week: LocalDate; current: LocalDate; tour: boolean; plans: readonly WeekPlan[] | undefined; start?: number; onWeek(week: LocalDate): void; layout: Layout; close(): void }) {
   const { week, layout, close } = props;
   const { db, clock } = useApp();
   const nav = useNav();
   const toast = useToast();
-  const [kept, keepStep] = useStickyState<number>(`planning.step.${week}`, 0);
+  // How the practices went, with a step of its own once there are weeks to say, and none where they can't be read. A change
+  // made there begins the plan.
+  const look = useLook(week, props.plans, () => begin());
+  const first = look?.some ? LOOK_BACK : 0;
+  const [kept, keepStep] = useStickyState<number>(`planning.step.${week}`, LOOK_BACK);
   // Opened by its tutorial, the step is only for now, and what's kept is as it was.
   const [looking, setLooking] = useState(props.tour);
   const [seen, setSeen] = useState(0);
   const [stored, setStep] = looking ? [seen, setSeen] : [kept, keepStep];
-  const step = Math.max(0, Math.min(STEPS.length - 1, Math.trunc(Number(stored)) || 0));
+  const step = Math.max(first, Math.min(STEPS.length - 1, Math.trunc(Number(stored)) || 0));
   // The week every step but the Inbox reads, read once here for all of them, and what's left to decide on each step.
   const data = useQuery((sql) => loadPlanning(sql, clock, week), [week]).data;
   // The tutorial's look round is over once they've changed something in the week. What another device changes, or the app on
@@ -121,16 +129,19 @@ function Flow(props: { week: LocalDate; current: LocalDate; tour: boolean; start
   const counts = [inbox, undefined, toPlace, undefined];
   // Schedule passes with every pick on the calendar or left unscheduled, so Pick tasks goes on to Review. Until it's known, to Schedule.
   const toSchedule = toPlace !== 0;
-  // The step opens once the Inbox is counted: an empty one passes to Pick tasks, unless the step was asked for.
+  const afterLook = inbox === 0 ? 1 : 0;
+  // The step opens once the Inbox is counted and the practices are read: Look back with nothing to change passes to the
+  // Inbox, and an empty Inbox to Pick tasks, unless the step was asked for.
   const [opened, setOpened] = useState(false);
   const [inboxDrawn, setInboxDrawn] = useState(false);
+  const ready = inbox !== undefined && look !== undefined;
   useEffect(() => {
-    if (opened || inbox === undefined) return;
+    if (opened || !ready) return;
     if (props.start !== undefined) setStep(props.start);
-    else if (step === 0 && inbox === 0) setStep(1);
+    else if (step === 0 || (step === LOOK_BACK && !look?.left.length)) setStep(afterLook);
     setOpened(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [inbox]);
+  }, [ready]);
   // Set when Process has filed the last item, so the step moved to takes focus at its heading, which names it.
   const arrived = useRef(false);
   const root = useRef<HTMLDivElement>(null);
@@ -191,12 +202,15 @@ function Flow(props: { week: LocalDate; current: LocalDate; tour: boolean; start
   }, [autoPickRun, looking]);
 
   const time = usePlanningTime((w, minutes, began) => (watching.current ? Promise.resolve() : addPlanningMinutes(w, week, minutes, began)));
+  // Nobody has passed by what they weren't shown: planning can open past Look back, as on the step it was left on.
+  const asked = useRef(false);
+  if (opened && step === LOOK_BACK && look?.count) asked.current = true;
   // Finishing the plan finishes its planning task, frees what's left of its block, and makes the next planning that
   // Review shows, with one Undo for all of it.
   const nextPlanning = useRef<Slot | null>(null);
   const onNextPlanning = useCallback((slot: Slot | null) => void (nextPlanning.current = slot), []);
   const finish = useMutation(async (w, next: Slot | null) => {
-    const done = await finishWeek(w, week, clock);
+    const done = await finishWeek(w, week, clock, asked.current ? look?.left : undefined);
     const made = next ? await schedulePlanning(w, addWeeks(week, 1), slotInstants(next, clock.zone()), clock) : null;
     const reverse = { writes: [...(made?.writes ?? []), ...done.reverse.writes] };
     return { ...done, ...(await recorded(w.sql, reverse)) };
@@ -223,14 +237,17 @@ function Flow(props: { week: LocalDate; current: LocalDate; tour: boolean; start
 
   const go = (n: number) => {
     if (n !== 2) setScheduleDay(undefined);
-    const to = Math.max(0, Math.min(STEPS.length - 1, n));
+    // What was asked about there is now as it was left. With nothing asked, a sync can still bring what is.
+    if (step === LOOK_BACK && look?.count) look.hold();
+    const to = Math.max(first, Math.min(STEPS.length - 1, n));
     // plan.step ends where the step it opens is drawn with its data, in the step itself.
     if (to !== step) perf.start('plan.step', inputNow());
     setStep(to);
   };
   const pickNext = toSchedule ? NEXT[1] : 'Continue to review';
-  const next = (n: number) => (n === 1 ? pickNext : NEXT[n]);
-  const onNext = (n: number) => go(n === 1 && !toSchedule ? 3 : n + 1);
+  const lookNext = afterLook ? NEXT[0] : 'Continue to the Inbox';
+  const next = (n: number) => (n === LOOK_BACK ? lookNext : n === 1 ? pickNext : NEXT[n]);
+  const onNext = (n: number) => go(n === LOOK_BACK ? afterLook : n === 1 && !toSchedule ? 3 : n + 1);
   const emptied = () => {
     arrived.current = true;
     go(1);
@@ -239,7 +256,9 @@ function Flow(props: { week: LocalDate; current: LocalDate; tour: boolean; start
   const shared = { week, data, model };
   const body = (
     <FitContext.Provider value={fitHooks}>
-      {
+      {step === LOOK_BACK && look ? (
+        <LookStep look={look} phone={layout === 'phone'} next={lookNext} onNext={() => onNext(LOOK_BACK)} />
+      ) : (
         [
           <InboxStep key="inbox" week={week} layout={layout} onNext={() => go(1)} onEmptied={emptied} onDrawn={() => setInboxDrawn(true)} />,
           <PickStep
@@ -271,7 +290,7 @@ function Flow(props: { week: LocalDate; current: LocalDate; tour: boolean; start
             }}
           />,
         ][step]
-      }
+      )}
     </FitContext.Provider>
   );
   const fit = <WeekFit week={week} phone={layout === 'phone'} preview={preview} />;
@@ -294,12 +313,14 @@ function Flow(props: { week: LocalDate; current: LocalDate; tour: boolean; start
   // The Inbox counts its items and Schedule what's left to place; at 0 the tab is muted, with no number, so 0 never
   // reads as a score.
   const tabs = (labels: readonly string[], className: string) => (
-    // The tutorial's first week begins at the Inbox, so it waits till the Inbox has drawn, when it can tell what else there
-    // is to point at.
-    <nav className={className} aria-label="Planning steps" data-tour={step === 0 && !inboxDrawn ? undefined : 'week-steps'}>
-      {labels.map((label, i) => {
-        const n = counts[i];
-        const left = i === 0 ? `${n} ${n === 1 ? 'item' : 'items'}` : `${n} to place`;
+    // The tutorial's first week begins at the Inbox, so it waits while Look back shows, and till the Inbox has drawn, when
+    // it can tell what else there is to point at.
+    <nav className={className} aria-label="Planning steps" data-tour={step === LOOK_BACK || (step === 0 && !inboxDrawn) ? undefined : 'week-steps'}>
+      {(first === LOOK_BACK ? ['Look back', ...labels] : labels).map((name, at) => {
+        const i = at + first;
+        const label = className === 'steps' ? `${at + 1}. ${name}` : name;
+        const n = i === LOOK_BACK ? look?.left.length : counts[i];
+        const left = i === LOOK_BACK ? `${n} to look at` : i === 0 ? `${n} ${n === 1 ? 'item' : 'items'}` : `${n} to place`;
         return (
           <button
             key={label}
@@ -311,9 +332,12 @@ function Flow(props: { week: LocalDate; current: LocalDate; tour: boolean; start
           >
             {label}
             {!!n && (
-              <span className="stepcount" aria-hidden="true">
-                {n}
-              </span>
+              <>
+                {' '}
+                <span className="stepcount" aria-hidden="true">
+                  {n}
+                </span>
+              </>
             )}
           </button>
         );
@@ -336,7 +360,7 @@ function Flow(props: { week: LocalDate; current: LocalDate; tour: boolean; start
             {weekArrows}
           </div>
           {fit}
-          {tabs(PHONE_STEPS, 'flowsteps')}
+          {tabs(PHONE_STEPS, first === LOOK_BACK ? 'flowsteps five' : 'flowsteps')}
         </div>
         {body}
         {/* The tabs go back a step, so the bar holds only Continue and +. */}
@@ -391,7 +415,7 @@ function Flow(props: { week: LocalDate; current: LocalDate; tour: boolean; start
         {fit}
       </div>
       <div className="stepsnav">
-        <Button variant="icon" size="compact" icon="chevron-left" label="Previous step" type="button" disabled={step === 0} onClick={() => go(step - 1)} />
+        <Button variant="icon" size="compact" icon="chevron-left" label="Previous step" type="button" disabled={step === first} onClick={() => go(step - 1)} />
         {tabs(STEPS, 'steps')}
         <Button variant="icon" size="compact" icon="chevron-right" label="Next step" type="button" disabled={step === STEPS.length - 1} onClick={() => go(step + 1)} />
       </div>

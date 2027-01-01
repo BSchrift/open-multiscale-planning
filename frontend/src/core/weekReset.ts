@@ -19,8 +19,11 @@ import type { Fields, LocalDate, WeekPick, WeekPlan } from './types';
 
 /** The week's own aims and skips, which go with a reset. */
 const AIMS = ['aims', 'skipped_aims', 'skipped_practices', 'skipped_sessions', 'skipped_past_end'] as const;
-/** Planned, or skipped for now: cleared, so the week asks to be planned again. planning_min and planning_started_at stay. */
-const STATE = ['finished_at', 'planning_skipped_at'] as const;
+/**
+ * Planned, with what it passed by, or skipped for now: cleared, so the week asks to be planned again. planning_min and
+ * planning_started_at stay.
+ */
+const STATE = ['finished_at', 'passed_practices', 'planning_skipped_at'] as const;
 
 /** What a reset of a week would take away, and how many of the week's blocks it keeps. */
 export interface WeekReset {

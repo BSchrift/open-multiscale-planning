@@ -572,14 +572,17 @@ export async function skipWeek(w: Writer, week: LocalDate, clock: Clock): Promis
 /**
  * Finish plan: the week is planned and its planning task done. A planning block under way ends at this minute, as Mark
  * done now does, and any still to come is freed. Returns the reverse, which reopens all of it, and the start of the
- * block freed, for the toast.
+ * block freed, for the toast. `passed` are the practices Look back asked about and nothing was done about, which rest once
+ * two weeks running have passed them by (lookBack.ts). Without it, as where Look back wasn't shown, what's kept stays.
  */
 export async function finishWeek(
   w: Writer,
   week: LocalDate,
   clock: Clock,
+  passed?: readonly string[],
 ): Promise<{ reverse: PlanChange; freed: Instant | null; minutes: Minutes | null }> {
-  const planned = await setWeekPlan(w, week, { finished_at: nowInstant(clock) });
+  const before = (await getRecord(w.sql, 'week_plan', weekPlanId(week)))?.passed_practices;
+  const planned = await setWeekPlan(w, week, { finished_at: nowInstant(clock), ...(passed?.length || (passed && before?.length) ? { passed_practices: [...passed] } : {}) });
   const minutes = (await getRecord(w.sql, 'week_plan', weekPlanId(week)))?.planning_min ?? null;
   const closed = await closePlanning(w, weekPlanningId(week), clock);
   // Planned in the stretch's block, carried on from its Finish and plan the week: that block ends now too.

@@ -12,6 +12,7 @@ import { useSyncExternalStore } from 'react';
 import { currentStretch } from '../../../core/plan';
 import type { CadenceSettings, PlanChange } from '../../../core/plan';
 import type { Instant, LocalDate, PlanProgress } from '../../../core/types';
+import type { HeldStep } from '../../app/undoHistory';
 
 export type StepKey = 'start' | 'goals' | 'practices' | 'projects' | 'inbox' | 'finish';
 
@@ -24,6 +25,11 @@ export interface Change {
   text: string;
   /** What takes this change back. Lines a released app wrote have none. */
   reverse?: PlanChange;
+  /**
+   * For a change that's in the undo history too: the rest of its step, so that its Undo is checked as Cmd+Z's is, however
+   * long after, and in a window opened since.
+   */
+  step?: Pick<HeldStep, 'id' | 'at' | 'name' | 'subject' | 'wrote'>;
   /** The line this one replaced, which its Undo puts back. */
   prev?: Change | null;
 }
@@ -168,10 +174,10 @@ export function markDone(key: StepKey): void {
  * Notes a change for Finish's "What changed", with what takes it back. Going on, as a slider does, keeps the first
  * reverse, so its Undo goes back to before it began.
  */
-export function logChange(key: string, text: string, reverse?: PlanChange, goingOn = false): void {
+export function logChange(key: string, text: string, reverse?: PlanChange, goingOn = false, step?: Change['step']): void {
   const { changes } = readFlow();
   const before = changes.find((c) => c.key === key) ?? null;
-  const entry: Change = goingOn && before?.reverse ? { ...before, text } : reverse ? { key, text, reverse, prev: before } : { key, text };
+  const entry: Change = goingOn && before?.reverse ? { ...before, text } : reverse ? { key, text, reverse, ...(step ? { step } : {}), prev: before } : { key, text };
   writeFlow({ changes: [...changes.filter((c) => c.key !== key), entry] });
 }
 
@@ -180,6 +186,11 @@ export function unlogChange(key: string): void {
   const { changes } = readFlow();
   const entry = changes.find((c) => c.key === key);
   writeFlow({ changes: [...changes.filter((c) => c.key !== key), ...(entry?.prev ? [entry.prev] : [])] });
+}
+
+/** Leaves a change's line with no Undo, once that was refused: what it changed has been changed since. */
+export function keepChange(key: string): void {
+  writeFlow({ changes: readFlow().changes.map((c) => (c.key === key ? { key, text: c.text } : c)) });
 }
 
 /** The note, as you leave the field, when it's shared. */

@@ -24,13 +24,16 @@ import { inOrder, notes, rowName, suggestionWords, sum, VERDICT, weekWords } fro
 import './kept.css';
 
 /** Every practice's verdict, shared by every screen that shows one (core/kept.ts). */
-export function useKept(): KeptList | undefined {
+export const useKept = (): KeptList | undefined => useKeptRead().data;
+
+/** The same, with what stopped it being read. */
+export function useKeptRead() {
   const day = useToday();
-  return useQuery((sql, clock) => loadKept(sql, clock), [day]).data;
+  return useQuery((sql, clock) => loadKept(sql, clock), [day]);
 }
 
 /** A practice's own mark, a round arrow, where a project has its dot. */
-const PracticeMark = () => (
+export const PracticeMark = () => (
   <span className="prmark" aria-hidden="true">
     <Icon name="practice" size={16} />
   </span>
@@ -47,7 +50,7 @@ export function useOpenKept() {
  * What would make it easier to keep, its buttons and Keep it as it is. `onActed` runs as a press acts, before it goes, and
  * `onSaved` once one has saved a schedule.
  */
-function Suggested(props: { kept: KeptPractice; inPopup?: boolean; onFill(filled: Filled, button: number): void; onActed(): void; onSaved?(): void }) {
+export function Suggested(props: { kept: KeptPractice; inPopup?: boolean; onFill(filled: Filled, button: number): void; onActed(): void; onSaved?(): void }) {
   const { kept, onFill, onActed, onSaved } = props;
   const p = kept.practice;
   const { clock } = useApp();
@@ -96,7 +99,7 @@ function Suggested(props: { kept: KeptPractice; inPopup?: boolean; onFill(filled
 }
 
 /** Goes through the sessions with no answer, where answers are what a verdict wants. */
-function AnswerThem({ kept, onOpen }: { kept: KeptPractice; onOpen(): void }) {
+export function AnswerThem({ kept, onOpen }: { kept: KeptPractice; onOpen(): void }) {
   const n = kept.asking.length;
   if (kept.verdict !== 'unanswered' || !n) return null;
   const words = `Answer ${n} ${n === 1 ? 'session' : 'sessions'}`;
@@ -296,6 +299,80 @@ const MARKS: readonly { mark: Mark; word: string; drawn: ReactNode }[] = [
 ];
 const OFF: Partial<Record<NonNullable<Mark>, string>> = { away: 'Away', paused: 'Paused' };
 
+/**
+ * A practice's last four weeks and this one, a row a week and a column a day, with the key to its marks; at the accessibility
+ * text sizes a list. `label` names it where nothing around it does.
+ */
+export function KeptWeeks({ kept, label }: { kept: KeptPractice; label?: string }) {
+  const large = useLargeText();
+  const weeks = [...kept.weeks.slice(-KEPT.weeks), kept.now].filter((w) => w.out !== 'before');
+  const name = (w: KeptWeek) => (w === kept.now ? 'This week' : formatDate(w.week));
+  const drawn = MARKS.filter(({ mark }) => weeks.some((w) => w.marks.includes(mark)));
+  if (large)
+    return (
+      <ul role="list" className="klist" aria-label={label}>
+        {weeks.map((w) => (
+          <li key={w.week}>
+            <span className="strong">{`${name(w)}: ${weekWords(w)}`}</span>
+            {MARKS.map(({ mark, word }) => {
+              const days = w.marks.flatMap((m, d) => (m === mark ? [DAY_NAMES[d]!.slice(0, 3)] : []));
+              return days.length > 0 && <span key={word}>{`${word} ${days.join(', ')}`}</span>;
+            })}
+          </li>
+        ))}
+      </ul>
+    );
+  return (
+    <>
+      <table className="kgrid" aria-label={label}>
+        <thead>
+          <tr>
+            <th scope="col">
+              <span className="sr">Week</span>
+            </th>
+            {DAY_NAMES.map((day) => (
+              <th key={day} scope="col">
+                <span aria-hidden="true">{day[0]}</span>
+                <span className="sr">{day}</span>
+              </th>
+            ))}
+            <th scope="col">
+              <span className="sr">Done</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {weeks.map((w) => (
+            <tr key={w.week}>
+              <th scope="row">{name(w)}</th>
+              {w.marks.map((mark, d) => {
+                const shown = MARKS.find((x) => x.mark === mark);
+                return (
+                  <td key={d}>
+                    {mark && shown?.drawn}
+                    {mark && <span className="sr">{shown?.word ?? OFF[mark]}</span>}
+                  </td>
+                );
+              })}
+              <td>{weekWords(w)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {drawn.length > 0 && (
+        <div className="kkey small quiet" aria-hidden="true">
+          {drawn.map(({ word, drawn: mark }) => (
+            <span key={word}>
+              {mark}
+              {word}
+            </span>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
 /** The top of a practice's popup: its last four weeks and this one by day, and what would make it easier to keep. */
 export function KeptRecord(props: { kept: KeptPractice; onFill(filled: Filled): void; onSaved(): void }) {
   const { kept } = props;
@@ -303,10 +380,7 @@ export function KeptRecord(props: { kept: KeptPractice; onFill(filled: Filled): 
   const open = useOpenKept();
   const land = useFocusLanding();
   const verdict = useRef<HTMLSpanElement>(null);
-  const weeks = [...kept.weeks.slice(-KEPT.weeks), kept.now].filter((w) => w.out !== 'before');
-  const name = (w: KeptWeek) => (w === kept.now ? 'This week' : formatDate(w.week));
   const lines = notes(kept, KEPT.weeks);
-  const drawn = MARKS.filter(({ mark }) => weeks.some((w) => w.marks.includes(mark)));
   return (
     <section className={`krecord${large ? ' big' : ''}`} aria-label="Last four weeks">
       <div className="between ktop">
@@ -317,67 +391,7 @@ export function KeptRecord(props: { kept: KeptPractice; onFill(filled: Filled): 
         </span>
       </div>
       {lines.length > 0 && <p className="small quiet">{lines.join('. ')}</p>}
-      {large ? (
-        <ul role="list" className="klist">
-          {weeks.map((w) => (
-            <li key={w.week}>
-              <span className="strong">{`${name(w)}: ${weekWords(w)}`}</span>
-              {MARKS.map(({ mark, word }) => {
-                const days = w.marks.flatMap((m, d) => (m === mark ? [DAY_NAMES[d]!.slice(0, 3)] : []));
-                return days.length > 0 && <span key={word}>{`${word} ${days.join(', ')}`}</span>;
-              })}
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <>
-          <table className="kgrid">
-            <thead>
-              <tr>
-                <th scope="col">
-                  <span className="sr">Week</span>
-                </th>
-                {DAY_NAMES.map((day) => (
-                  <th key={day} scope="col">
-                    <span aria-hidden="true">{day[0]}</span>
-                    <span className="sr">{day}</span>
-                  </th>
-                ))}
-                <th scope="col">
-                  <span className="sr">Done</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {weeks.map((w) => (
-                <tr key={w.week}>
-                  <th scope="row">{name(w)}</th>
-                  {w.marks.map((mark, d) => {
-                    const shown = MARKS.find((x) => x.mark === mark);
-                    return (
-                      <td key={d}>
-                        {mark && shown?.drawn}
-                        {mark && <span className="sr">{shown?.word ?? OFF[mark]}</span>}
-                      </td>
-                    );
-                  })}
-                  <td>{weekWords(w)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {drawn.length > 0 && (
-            <div className="kkey small quiet" aria-hidden="true">
-              {drawn.map(({ word, drawn: mark }) => (
-                <span key={word}>
-                  {mark}
-                  {word}
-                </span>
-              ))}
-            </div>
-          )}
-        </>
-      )}
+      <KeptWeeks kept={kept} />
       <AnswerThem kept={kept} onOpen={() => open(kept.practice.id, { answer: true })} />
       <Suggested kept={kept} inPopup onFill={props.onFill} onActed={() => land(() => verdict.current)} onSaved={props.onSaved} />
     </section>

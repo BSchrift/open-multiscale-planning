@@ -4,6 +4,7 @@ import { fixedClock } from './clock';
 import { addDays, localToInstant } from './dates';
 import { keepAsIs } from './kept';
 import { EVERY_DAY, LA, on, times, WEEKS, world } from '../test/kept-world';
+import type { Answer } from '../test/kept-world';
 import type { Suggestion } from './keptSuggest';
 import { applyPlanChange } from './plan';
 import { practiceSessionId } from './records';
@@ -61,6 +62,20 @@ describe('a day nearly always missed', () => {
     expect((await t.kept()).suggestion).toEqual({ rule: 'day', day: 3, missed: 6, known: 6 });
     for (const day of ['2026-10-08', '2026-10-15'] as LocalDate[]) await t.run((w) => addAwayDates(w, day, day, t.clock));
     expect((await t.kept()).suggestion?.rule).not.toBe('day');
+  });
+
+  it('counts this week’s once it has been answered, since that’s the last one', async () => {
+    // Now is Wednesday Nov 18. Tuesday missed five of the six before this week's.
+    const TUESDAYS = ['.K.D...', '.K.D...', '.K.D...', '.D.D...', '.K.K...', '.K.D...'];
+    const week = async (answer: Answer | null) => {
+      const t = await world(TUE_THU, TUESDAYS);
+      await t.run((w) => t.session(w, '2026-11-17', answer));
+      return (await t.kept()).suggestion;
+    };
+    expect(await week({ result: 'not', logged_min: 0 })).toEqual({ rule: 'day', day: 1, missed: 5, known: 6 });
+    expect((await week({ result: 'done', logged_min: 45 }))?.rule).not.toBe('day');
+    // With no answer, and before its day, it says nothing.
+    expect(await week(null)).toEqual({ rule: 'day', day: 1, missed: 5, known: 6 });
   });
 
   it('works for a practice of one day', async () => {

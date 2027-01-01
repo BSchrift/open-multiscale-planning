@@ -1,7 +1,7 @@
 // Planning ahead: Goals (before any stretch has started, how often to plan comes first), Practices, Projects, the
 // Inbox and Finish, as tabs that can be visited in any order. Decisions apply at once, each with Undo; Save and exit
-// resumes later at the same step, on this device or another. Does it fit stays in view until Finish, which shows all
-// of it.
+// resumes later at the same step, on this device or another. Does it fit, which counts projects, stays in view but on
+// Practices, until Finish, which shows all of it.
 
 import { useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
@@ -14,22 +14,25 @@ import { reached } from '../../../core/reached';
 import { getRecord, SETTINGS_ID, updateSettings } from '../../../core/records';
 import { recorded } from '../../../core/undo';
 import { colourOf, hereCounts, matchesFilter } from '../../../core/tags';
+import { useKept } from '../kept/Kept';
+import { keepWords } from '../kept/Look';
 import { usePlanningTime } from '../planning/usePlanningTime';
 import type { Writer } from '../../../core/records';
-import type { Fields, PlanProgress, Practice } from '../../../core/types';
+import type { Fields, PlanProgress } from '../../../core/types';
 import { useNav, useOverlay } from '../../app/nav';
 import type { Layout } from '../../app/registry';
 import { useApp, useMutation, useQuery, useToday } from '../../app/store';
-import { PracticeAdd, PracticeFields, practiceRule, ProjectAdd, useLeave } from '../../components/editors';
-import type { SaidChange } from '../../components/editors';
+import { undoMessage, useUndoHistory } from '../../app/undoHistory';
+import type { HeldStep } from '../../app/undoHistory';
+import { PracticeAdd, ProjectAdd, useLeave } from '../../components/editors';
 import { SheetOnPhone } from '../../components/editors/SheetOnPhone';
 import { processWords } from '../../components/inbox/InboxList';
 import { TagFilter, useTagFilter } from '../../components/ds';
 import { EstimateSlider } from '../../components/EstimateSlider';
 import { AddMenu } from '../../components/AddMenu';
-import { Pill } from '../../components/Pill';
 import { Sheet } from '../../components/Sheet';
 import { useToast } from '../../components/Toast';
+import type { ToastStep } from '../../components/Toast';
 import { useLargeText } from '../../app/largeText';
 import { CadenceFields, draftOf } from './Cadence';
 import type { CadenceDraft } from './Cadence';
@@ -41,6 +44,7 @@ import {
   goToStep,
   logChange,
   goOn,
+  keepChange,
   looked,
   lookRound,
   markDone,
@@ -56,12 +60,13 @@ import {
   writeFlow,
 } from './flowState';
 import type { StepKey } from './flowState';
-import { GoalField, NewGoalForm, useAdd } from './GoalPicker';
+import { NewGoalForm, useAdd } from './GoalPicker';
 import { GoalsStep, shownGoals } from './GoalsStep';
 import { InboxStep, itemCount } from './InboxStep';
 import { FitBlock, standing } from './FitBlock';
 import { firstStretch, fitOf, msWhen, needsCall, oneOffsIn, oneOffWhen, planContext, range, total, whereNow } from './model';
 import type { Act, Fit } from './model';
+import { PracticesStep, saidOnRow, useKeepRest } from './PracticesStep';
 import { ProjectsStep } from './ProjectsStep';
 import { StepHead } from './StepHead';
 import type { Head } from './StepHead';
@@ -180,105 +185,6 @@ function NextDates(props: {
         </div>
       )}
     </form>
-  );
-}
-
-/** Each practice as a summary, with Edit opening its fields in place, one at a time. */
-function PracticesStep(props: { data: PlanData; phone: boolean; head: Head; act: Act; onNext(): void }) {
-  const { data, phone, act } = props;
-  const add = useAdd(act);
-  const [adding, setAdding] = useState(false);
-  const [editing, setEditing] = useState<string | null>(null);
-  const addRef = useRef<HTMLButtonElement>(null);
-  const cardRef = useRef<HTMLDivElement>(null);
-  // The open editor's way out other than Save or Cancel, so opening another keeps its unsaved changes.
-  const leave = useRef<(() => boolean) | null>(null);
-  // The practice whose Edit takes focus once it's on screen: after Save or Cancel, or after adding, when the new one
-  // arrives.
-  const focusEdit = useRef<string | null>(null);
-  const editRef = (id: string) => (el: HTMLButtonElement | null) => {
-    if (el && focusEdit.current === id) {
-      focusEdit.current = null;
-      el.focus();
-    }
-  };
-  const close = (id: string) => {
-    focusEdit.current = id;
-    setEditing(null);
-  };
-  const edit = (id: string) => {
-    if (leave.current && !leave.current()) return;
-    focusEdit.current = null;
-    setEditing(id);
-  };
-  // The editor takes focus as it opens, in place of the Edit that opened it.
-  useEffect(() => cardRef.current?.focus(), [editing]);
-  const write = (id: string) => (build: (w: Writer) => Promise<SaidChange>) => act(`edit-${id}`, (done) => (done as SaidChange).said, build);
-  const practices = data.practices.filter((p) => p.state !== 'ended');
-  const goalLine = (p: Practice) => {
-    const goal = data.objectives.find((g) => g.id === p.objective_id);
-    return goal ? `Goal: ${goal.title}` : 'No goal';
-  };
-  const btn = { size: 'compact' as const };
-  return (
-    <div className={phone ? 'stack' : 'wrap stack'}>
-      <div className="stack8">
-        <StepHead head={props.head}>Your practices</StepHead>
-        {/* Stays while the form is open, so closing it has somewhere to give focus back to. */}
-        <div>
-          <Button ref={addRef} {...btn} icon="plus" type="button" data-tour="stretch-practices" onClick={() => setAdding(true)}>
-            Add practice
-          </Button>
-        </div>
-      </div>
-      {adding && (
-        <PracticeAdd goals={data.objectives} objectiveId={null} write={add.practice} onAdded={(id) => (focusEdit.current = id)} onClose={() => setAdding(false)} />
-      )}
-      {practices.map((p) =>
-        editing === p.id ? (
-          <div
-            key={p.id}
-            ref={cardRef}
-            className="card stack8"
-            role="group"
-            aria-label={`Edit ${p.title}`}
-            tabIndex={-1}
-            onKeyDown={(event) => event.key === 'Escape' && leave.current?.()}
-          >
-            <span className="strong">{p.title}</span>
-            <PracticeFields
-              practice={p}
-              goals={data.objectives}
-              goalField={(value, onChange) => (
-                <GoalField item={{ type: 'practice', id: p.id, title: p.title, goal: p.objective_id ?? null }} goals={data.objectives} act={act} value={value} onChange={onChange} />
-              )}
-              write={write(p.id)}
-              leaveRef={leave}
-              onClose={() => close(p.id)}
-              onEnded={() => {
-                setEditing(null);
-                addRef.current?.focus();
-              }}
-            />
-          </div>
-        ) : (
-          <div key={p.id} className="card between" data-tour="stretch-practices">
-            <div className="grow">
-              <div>
-                <span className="strong">{p.title}</span> {p.state === 'paused' && <Pill tone="grey">Paused</Pill>}
-              </div>
-              <div className="small quiet">{practiceRule(p)}</div>
-              <div className="small quiet">{goalLine(p)}</div>
-            </div>
-            <Button ref={editRef(p.id)} {...btn} type="button" aria-label={`Edit ${p.title}`} onClick={() => edit(p.id)}>
-              Edit
-            </Button>
-          </div>
-        ),
-      )}
-      {practices.length === 0 && <p className={phone ? 'small quiet' : 'quiet'}>No practices yet.</p>}
-      <Continue phone={phone} label="Practices look right" onClick={props.onNext} />
-    </div>
   );
 }
 
@@ -486,6 +392,7 @@ export function PlanFlow(props: { data: PlanData; tour: boolean; layout: Layout;
   const nav = useNav();
   const overlay = useOverlay();
   const toast = useToast();
+  const history = useUndoHistory();
   const on = useToday();
   // Before anything reads where planning is.
   const lookAt = () => lookRound(withProgress(readFlow(), props.data.settings, on));
@@ -679,29 +586,55 @@ export function PlanFlow(props: { data: PlanData; tour: boolean; layout: Layout;
     go(steps[Math.min(at + 1, steps.length - 1)]!);
   };
 
+  const noted = (key: string, text: string, reverse: PlanChange, goingOn = false, step?: HeldStep) => {
+    begin();
+    logChange(key, text, reverse, goingOn, step && { id: step.id, at: step.at, name: step.name, subject: step.subject, wrote: step.wrote });
+    setSession((s) => (goingOn && s.at(-1) === key ? s : [...s, key]));
+    setSaid(text);
+  };
   const act: Act = async (key, words, build, goingOn = false) => {
     watchFit();
     const reverse = await write.run(build);
     if (!reverse) return false;
-    begin();
-    const text = typeof words === 'function' ? words(reverse) : words;
-    logChange(key, text, reverse, goingOn);
-    setSession((s) => (goingOn && s.at(-1) === key ? s : [...s, key]));
-    setSaid(text);
+    noted(key, typeof words === 'function' ? words(reverse) : words, reverse, goingOn);
     return true;
   };
-  const undo = async (key: string) => {
-    const entry = readFlow().changes.find((c) => c.key === key);
-    watchFit();
-    if (!entry?.reverse || !(await write.run((w) => applyPlanChange(w, entry.reverse!)))) return;
-    begin();
+  /** One already saved, which Cmd+Z undoes too. */
+  const notedStep = (key: string, text: string, step: ToastStep) => {
+    const held: HeldStep | undefined = history?.push({ ...step, words: step.words ?? text, after: () => held && off(key, held.id) });
+    noted(key, text, step.reverse, false, held);
+  };
+  /** Takes the line of one undone off, unless that's another's by now. */
+  const off = (key: string, id?: string) => {
+    if (readFlow().changes.find((c) => c.key === key)?.step?.id !== id) return;
     unlogChange(key);
     setSession((s) => {
       const i = s.lastIndexOf(key);
       return i < 0 ? s : [...s.slice(0, i), ...s.slice(i + 1)];
     });
-    setSaid(`Undone: ${entry.text}`);
   };
+  const undo = async (key: string) => {
+    const entry = readFlow().changes.find((c) => c.key === key);
+    watchFit();
+    if (!entry?.reverse) return;
+    const { reverse, step, text } = entry;
+    if (step && history) {
+      begin();
+      const outcome = await history.undo({ step: { ...step, reverse, words: text, after: () => off(key, step.id) } });
+      if (outcome.kind === 'refused') {
+        keepChange(key);
+        toast.show(undoMessage(outcome));
+      }
+      if (outcome.kind !== 'done') return;
+    } else {
+      if (!(await write.run((w) => applyPlanChange(w, reverse)))) return;
+      begin();
+      off(key);
+    }
+    setSaid(`Undone: ${text}`);
+  };
+  const kept = useKept();
+  const keepRest = useKeepRest(kept, flow.changes, act);
   // The newest change made since opening that can still be undone.
   const pinned = [...session].reverse().map((key) => flow.changes.find((c) => c.key === key && c.reverse)).find(Boolean);
 
@@ -774,6 +707,9 @@ export function PlanFlow(props: { data: PlanData; tour: boolean; layout: Layout;
     ...(overdue.length ? { projects: { short: `${overdue.length} overdue`, long: `${overdue.length} overdue` } } : {}),
     ...(inbox.length ? { inbox: { short: String(inbox.length), long: itemCount(inbox.length) } } : {}),
   };
+  const practicesNext = kept ? keepWords(kept) : 'Continue';
+  // A look round goes on to the next step, and decides nothing.
+  const keepNext = () => (watching.current ? next() : void keepRest().then(next));
   const goalsLabel = shownGoals(data.objectives, st, on).length ? 'Goals look right' : 'Continue without goals';
   const unseen = steps.filter((s) => s !== 'start' && s !== 'finish' && !flow.seen.includes(s));
 
@@ -796,7 +732,7 @@ export function PlanFlow(props: { data: PlanData; tour: boolean; layout: Layout;
         onOpenGoal={openGoal}
       />
     ),
-    practices: <PracticesStep key="practices" data={data} phone={phone} head={stepHead} act={act} onNext={next} />,
+    practices: <PracticesStep key="practices" data={data} list={kept} phone={phone} head={stepHead} act={act} changes={flow.changes} noted={notedStep} undo={(key) => void undo(key)} next={practicesNext} onNext={keepNext} />,
     projects: <ProjectsStep key="projects" data={data} ctx={ctx} st={st} phone={phone} act={act} continueLabel={continueLabel} onNext={next} head={stepHead} />,
     inbox: (
       <InboxStep
@@ -858,7 +794,7 @@ export function PlanFlow(props: { data: PlanData; tour: boolean; layout: Layout;
       : step === 'goals'
         ? goalsLabel
         : step === 'practices'
-          ? 'Practices look right'
+          ? practicesNext
           : step === 'projects'
             ? continueLabel
             : step === 'inbox'
@@ -866,7 +802,7 @@ export function PlanFlow(props: { data: PlanData; tour: boolean; layout: Layout;
                 ? startWords.text
                 : 'Continue to Finish'
               : 'Continue';
-  const main = step === 'finish' ? () => finish(true) : mainProcesses ? () => process() : step === 'inbox' ? () => inboxNext(true) : next;
+  const main = step === 'finish' ? () => finish(true) : mainProcesses ? () => process() : step === 'inbox' ? () => inboxNext(true) : step === 'practices' ? keepNext : next;
 
   const tabs = (
     <nav className={phone ? 'flowsteps' : 'steps'} aria-label="Planning steps">
@@ -884,7 +820,7 @@ export function PlanFlow(props: { data: PlanData; tour: boolean; layout: Layout;
           >
             {phone ? (
               <>
-                <span className="stepname">{NAMES[key]}</span>
+                <span className="stepname">{NAMES[key]}</span>{' '}
                 <span className="stepmark" aria-hidden="true">
                   {done ? <Icon name="done" size={16} /> : (n?.short.split(' ')[0] ?? '')}
                 </span>
@@ -922,7 +858,8 @@ export function PlanFlow(props: { data: PlanData; tour: boolean; layout: Layout;
   const nextDates = (
     <NextDates data={data} st={st} first={first} held={held?.change ?? null} onClose={() => setChanging(false)} leaveRef={leaveDates} />
   );
-  const fitBar = step !== 'finish' && <FitBlock fit={fit} />;
+  // It counts projects alone, so it isn't on Practices, whose own line says what they add up to.
+  const fitBar = step !== 'finish' && step !== 'practices' && <FitBlock fit={fit} />;
   const welcomeLine = welcome && (
     <div className="planundo welcome">
       <span className="grow">{welcome}</span>
@@ -936,7 +873,8 @@ export function PlanFlow(props: { data: PlanData; tour: boolean; layout: Layout;
       {flip ? `${said} ${flip}` : said}
     </div>
   );
-  const showPinned = pinned && step !== 'finish';
+  // On Practices, what became of a practice is on its row.
+  const showPinned = pinned && step !== 'finish' && !(step === 'practices' && saidOnRow(pinned));
   // Each step's own kind comes first.
   const stepKind = STEP_KIND[step];
   const kinds = stepKind ? [stepKind, ...ADD_ORDER.filter((k) => k !== stepKind)] : ADD_ORDER;

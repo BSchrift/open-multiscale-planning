@@ -7,7 +7,6 @@
 //   <CloseProject plan={plan} ctx={ctx} />                                      Mark done, Update end date, Drop; with open
 //                                                                               tasks they open CloseDialog
 //   <DateForm label="Date for X" initial={due} min={on} phone={phone} onSet={set} onClose={close} />  one date
-//   <PracticeFields practice={p} goals={objectives} onClose={close} />           edits in place, as planning ahead does
 //   <HomeForm item={title} kind="project" ... onSave={make} />                  a new home for an Inbox item
 
 import './editors.css';
@@ -19,7 +18,7 @@ export { HomeForm } from './HomeForm';
 export type { HomeKind } from './HomeForm';
 export { diamondFor, doneDiamond, MilestoneEditor } from './MilestoneEditor';
 export { OverdueFix, OverdueQuestion } from './OverdueFix';
-export { addPractice, GoalSelect, PracticeAdd, PracticeFields, practiceRule } from './PracticeEditor';
+export { addPractice, GoalSelect, PracticeAdd, practiceRule } from './PracticeEditor';
 export type { SaidChange } from './PracticeEditor';
 export { ProjectAdd } from './ProjectAdd';
 export { TaskEditor } from './TaskEditor';

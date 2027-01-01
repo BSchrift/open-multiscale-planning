@@ -5,7 +5,7 @@
 // moved by hand stay put. The practice's popup (screens/practice) shares the draft and the actions.
 
 import { useEffect, useRef, useState } from 'react';
-import type { FormEvent, ReactNode, Ref } from 'react';
+import type { FormEvent, Ref } from 'react';
 import type { Clock } from '../../../core/clock';
 import { instantMs, localDate, nowInstant, thisWeek, weekday, weekRange } from '../../../core/dates';
 import { applyPlanChange } from '../../../core/plan';
@@ -23,8 +23,7 @@ import { useToast } from '../Toast';
 import { DAY_NAMES, newSchedule, practiceRule, scheduleFields, ScheduleFields, scheduleOf } from './PracticeSchedule';
 import type { ScheduleDraft } from './PracticeSchedule';
 import { SheetOnPhone } from './SheetOnPhone';
-import { HomeNotes } from '../../screens/notes/NoteList';
-import { UNSAVED, useLeave } from './useLeave';
+import { useLeave } from './useLeave';
 import { Button } from '../ds/Button';
 import { MAX_TITLE } from '../../../core/captureTitle';
 import { useFieldError } from '../ds/Controls';
@@ -203,15 +202,13 @@ function staysLine(placed: readonly { day: LocalDate; moved: boolean }[], s: Sch
 }
 
 /**
- * A practice's name, goal and schedule as a draft, shared by its editor in planning and its popup. Nothing is written until
+ * A practice's name, goal and schedule as a draft, for its popup. Nothing is written until
  * save, which writes every change at once, with Undo, and onClose then runs. A blank name or no
  * days is never saved: save says so in error or daysError, with focus on Monday for the days.
  */
 export function usePracticeDraft(
   p: Practice,
   options: {
-    /** Saves the change instead, as planning does to log it with its Undo. Resolves to whether it saved. */
-    write?(build: (w: Writer) => Promise<SaidChange>): Promise<boolean>;
     /** Opens filled in from a suggestion. */
     filled?: Filled | undefined;
     onClose(): void;
@@ -247,7 +244,6 @@ export function usePracticeDraft(
       }),
     [p.objective_id],
   );
-  const write = options.write ?? ((build: (w: Writer) => Promise<SaidChange>) => said('Save', build));
   const save = async () => {
     if (!next.title) return setError('Give it a name.');
     const { mode, days } = next.schedule;
@@ -264,7 +260,7 @@ export function usePracticeDraft(
     };
     if (!Object.keys(fields).length) return options.onClose();
     // A failed save keeps the fields as they were, and has said so.
-    if (await write((w) => savePractice(w, p, fields, clock))) options.onClose();
+    if (await said('Save', (w) => savePractice(w, p, fields, clock))) options.onClose();
   };
   /** Fills in a suggestion's schedule, for the choice it leaves. */
   const fill = (to: Filled) => {
@@ -298,94 +294,6 @@ export function usePracticeActions(p: Practice, onEnded?: () => void) {
       if (done) toast.show(`Dropped ${p.title}.`, { step: { name: 'Drop practice', subject: { type: 'practice', id: p.id }, ...done } });
     },
   };
-}
-
-/**
- * Edits a practice as a draft. Nothing is written until Save, which writes every change at once, with Undo; Cancel
- * drops them. A blank name or no days is never saved. Pause and Drop act at once, apart from Save and Cancel.
- */
-export function PracticeFields(props: {
-  practice: Practice;
-  goals: readonly Objective[];
-  /** The editor's name, where nothing around it names it. */
-  label?: string;
-  heading?: ReactNode;
-  /** A goal control of the caller's own, in place of the select, as planning's links a new goal too. */
-  goalField?(value: string | null, onChange: (id: string | null) => void): ReactNode;
-  /** Saves the change instead, as planning does to log it with its Undo. Resolves to whether it saved. */
-  write?(build: (w: Writer) => Promise<SaidChange>): Promise<boolean>;
-  /** After Save, with the fields it wrote, or Cancel. */
-  onClose(): void;
-  onEnded?(): void;
-  /** Set to the editor's other way out, for the caller's Esc, backdrop or toggle. It resolves to whether it closed. */
-  leaveRef?: { current: (() => boolean) | null };
-}) {
-  const p = props.practice;
-  const { layout } = useApp();
-  const { form, edit, save, leave, saveRef, error, daysError, monday } = usePracticeDraft(p, { ...(props.write ? { write: props.write } : {}), onClose: props.onClose });
-  const tie = useFieldError(error !== UNSAVED && error);
-  const { pause, end } = usePracticeActions(p, props.onEnded);
-  const { leaveRef } = props;
-  useEffect(() => {
-    if (!leaveRef) return;
-    leaveRef.current = leave;
-    return () => void (leaveRef.current = null);
-  });
-
-  const btn = { size: 'compact' as const, className: layout === 'phone' ? 'grow' : undefined };
-
-  // Not a form, since planning's goal control holds a form of its own, so Enter in the name saves instead.
-  return (
-    <div
-      className="stack8 editor"
-      role={props.label ? 'group' : undefined}
-      aria-label={props.label}
-      onKeyDown={(event) => {
-        if (event.key !== 'Escape') return;
-        event.stopPropagation();
-        leave();
-      }}
-    >
-      {props.heading}
-      <label className="popfield">
-        Name
-        <input
-          maxLength={MAX_TITLE}
-          {...tie.field()}
-          className="field"
-          value={form.title}
-          onChange={(event) => edit({ title: event.target.value })}
-          onKeyDown={(event) => event.key === 'Enter' && void save()}
-        />
-      </label>
-      {props.goalField?.(form.objective_id, (id) => edit({ objective_id: id })) ?? (
-        <GoalSelect goals={props.goals} value={form.objective_id ?? ''} onChange={(id) => edit({ objective_id: id || null })} />
-      )}
-      <ScheduleFields value={form.schedule} onChange={(schedule) => edit({ schedule })} daysError={daysError} mondayRef={monday} />
-      {error && (
-        <div className="fielderr" {...tie.message} role="alert">
-          {error}
-        </div>
-      )}
-      <div className="row">
-        <Button ref={saveRef} {...btn} variant="primary" type="button" onClick={() => void save()}>
-          Save
-        </Button>
-        <Button {...btn} type="button" onClick={() => props.onClose()}>
-          Cancel
-        </Button>
-      </div>
-      <div className="row">
-        <Button size="compact" type="button" onClick={() => void pause()}>
-          {p.state === 'paused' ? 'Resume' : 'Pause'}
-        </Button>
-        <Button size="compact" type="button" onClick={end}>
-          Drop practice
-        </Button>
-      </div>
-      <HomeNotes home={{ type: 'practice', id: p.id }} />
-    </div>
-  );
 }
 
 const NOT_ADDED = "This practice isn't added yet. Add it, or Cancel to drop it.";

@@ -357,6 +357,11 @@
   text-align: right;
 }
 
+/* This week, the last of them, is under a line, since it isn't counted. */
+[data-layout] .kgrid tbody tr:last-child > * {
+  border-top: var(--border-hairline) solid var(--hairline);
+}
+
 [data-layout] :is(.kgrid, .kkey) .ansbadge {
   margin: 0;
 }

@@ -40,6 +40,13 @@ async function stopForNow(page: Page) {
   await expect(page.getByRole('dialog', { name: 'How much is left?' })).toBeVisible();
 }
 
+/** At the largest text a practice's weeks are a list, which opens when asked. At the usual they're on its row. */
+async function openWeeks(page: Page) {
+  const weeks = page.getByRole('button', { name: /^Last four weeks, / });
+  if (await weeks.count()) await weeks.first().press('Enter');
+  await expect(page.getByText(/^Oct 19(:|$)/).first()).toBeVisible();
+}
+
 type Stop = [name: string, go: (page: Page) => Promise<unknown>, also?: (string | RegExp)[]];
 
 // Each walk loads the app once and stops at one screen after another, going on from the last.
@@ -100,6 +107,16 @@ const walks: [name: string, records: Seed[], stops: Stop[]][] = [
     ['More', (page) => tab(page, 'More')],
     ['Analytics', (page) => more(page, 'Analytics')],
     ["a practice's popup", (page) => press(page, /^Strength, Partly kept/)],
+  ]],
+  ['planning with weeks behind', [...unplanned, ...keptSample('2026-11-09')], [
+    ['Look back', async (page) => (await startPlanningOnToday(page), await expect(page.getByRole('heading', { name: 'Look back' })).toBeVisible())],
+    ["a practice's weeks", openWeeks],
+    ['one dealt with', (page) => press(page, 'Keep it as it is, Stretching')],
+  ]],
+  ["a stretch's practices, with weeks behind them", [...planned, ...keptSample('2026-11-09')], [
+    ['Practices', async (page) => (await tab(page, 'Plan'), await planStretch(page), await step(page, 'Practices'), await expect(page.getByText(/^\d+ practices, /)).toBeVisible())],
+    ["a practice's weeks", openWeeks],
+    ['one dealt with', (page) => press(page, 'Keep it as it is, Stretching')],
   ]],
   ['planning a week', unplanned, [
     ['Today, the week not planned', async () => {}],

@@ -5,9 +5,10 @@ import { expect, onMac, test } from '../platform';
 import { HISTORY, historyChanges } from '../../src/core/history-testing';
 import { voice } from '../../src/ui/tour/words';
 import type { Words } from '../../src/ui/tour/words';
-import { openSeeded, openWithHistory, readRecord, seed } from '../seed';
+import { keptSample } from '../kept-sample';
+import { openSeeded, openWithHistory, readRecord, seed, startPlanningOnToday } from '../seed';
 import { signedIn } from '../signedIn';
-import { AROUND, at, firstStretch, firstWeek, gone, kept, nav, next, NEXT, press, rows, settings, show, skip, slow, startOver, STRETCH, through, tip, used, WEEK } from './tutorials';
+import { AROUND, at, firstStretch, firstWeek, gone, kept, nav, next, NEXT, press, rows, settings, show, skip, slow, startOver, step, STRETCH, through, tip, used, WEEK } from './tutorials';
 
 test.use({ timezoneId: HISTORY.zone });
 
@@ -88,6 +89,61 @@ test('begins each from its first step, however it was left, and nothing of it co
   await page.waitForTimeout(1200);
   await gone(page);
   expect(await kept(page)).toEqual(before);
+});
+
+test('with practices to change, the first week shown again begins at the Inbox, and a look at Look back changes nothing', async ({ page }, info) => {
+  test.setTimeout(90_000);
+  await used(page, info.project.name === 'phone', keptSample('2026-10-26'));
+  const before = await kept(page);
+  await show(page, 'first-week');
+  for (const on of ['Continue', 'Start planning']) {
+    await through(page);
+    await press(page, on);
+  }
+  const current = page.getByRole('navigation', { name: 'Planning steps' }).locator('[aria-current="step"]');
+  expect((await through(page))[0]).toBe('week-steps');
+  await expect(current).toHaveAccessibleName(/Inbox/);
+  await step(page, 'Look back');
+  await expect(page.getByRole('button', { name: /^Stretching, Not kept/ })).toBeVisible();
+  await page.waitForTimeout(1200);
+  await gone(page);
+  await press(page, 'Continue to picking tasks');
+  expect(await through(page)).toEqual(['pick-list', 'week-room']);
+  await press(page, 'Save and exit');
+  // And the stretch, whose Practices step keeps none as it is by being gone on from.
+  await show(page, 'first-stretch');
+  await through(page);
+  await step(page, 'Practices');
+  expect(await through(page)).toEqual(['stretch-practices', 'stretch-fit']);
+  await press(page, /^Keep \d+, /);
+  await through(page);
+  await press(page, 'Save and exit');
+  expect(await kept(page)).toEqual(before);
+});
+
+test('begun again and then planned from Today, with practices to change, it waits through Look back and goes on at the Inbox', async ({ page }, info) => {
+  const phone = info.project.name === 'phone';
+  test.setTimeout(90_000);
+  await used(page, phone, [
+    ...keptSample('2026-10-26'),
+    { type: 'week_plan', id: `week:${WEEK}`, fields: { finished_at: null } },
+    { type: 'task', id: 'color', fields: { kind: 'inbox', title: 'Choose a paint color' } },
+  ]);
+  await startOver(page);
+  // Begun, left there, and the week planned from Today instead.
+  await at(page, 'hours-free');
+  await next(page);
+  await gone(page);
+  await press(page, 'Save and exit');
+  await page.goto('/');
+  await startPlanningOnToday(page);
+  await expect(page.getByRole('heading', { name: 'Look back' })).toBeVisible();
+  await page.waitForTimeout(1200);
+  await gone(page);
+  await press(page, 'Continue to the Inbox');
+  await at(page, 'week-steps');
+  await next(page);
+  await at(page, 'inbox-process');
 });
 
 test('goes through Process each time, and only what they choose there changes', async ({ page }, info) => {

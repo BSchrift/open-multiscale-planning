@@ -6,6 +6,7 @@ import type { BrowserContext, Locator, Page } from '@playwright/test';
 import { addDays, formatDate, weekStart } from '../../src/core/dates';
 import { clearLeftChecks, putPromptsAway, timezoneWithRoom, workJourney } from '../deployed/journey';
 import { openProject as openOnPlan, processTo } from '../journeys/journey';
+import { keptSample } from '../kept-sample';
 import { account, changeDay, go, goalCard, oneOffRow, openCards, openGoal, openSeeded, pane, planStretch, readRecord, sayDelete, seed, setDate, startPlanningOnToday, syncNow, taskRow, wayIntoPlanning } from '../seed';
 import type { Seed } from '../seed';
 import { capture, closeDevices, daysAhead, DELETED, deleteAccount, deleteFromInbox, device, oneOff, signIn } from '../stack/devices';
@@ -56,6 +57,11 @@ const oldPlansToInbox = () => {
   return readdirSync(assets).some((f) => f.endsWith('.js') && readFileSync(join(assets, f), 'utf8').includes('Give each item a home'));
 };
 const noOlderThanInboxStep = 'The bundle before already plans a stretch through the Inbox, so there is no older one to run against.';
+// Whether the bundle before already looks back as a week is planned, as this one does once it's the one before.
+const oldLooksBack = () => {
+  const assets = join(process.env.COMPAT_OLD ?? '', 'assets');
+  return readdirSync(assets).some((f) => f.endsWith('.js') && readFileSync(join(assets, f), 'utf8').includes('Continue to the Inbox'));
+};
 // Whether the bundle before already erases a deleted account's copy, as every bundle since account deletion does: on CI,
 // origin/main once that's merged.
 const oldErasesDeletedAccounts = () => {
@@ -837,6 +843,39 @@ test.describe('one device', () => {
     expect(errors).toEqual([]);
   });
 
+  test('planning a week left on Look back opens there in a bundle that has it and on the Inbox in one before, and the update follows the step it moved to', async ({ context }) => {
+    const errors: string[] = [];
+    await context.addCookies([bundle('new')]);
+    let page = await launch(context, 'new', errors);
+    await openSeeded(page, [
+      ...week,
+      ...keptSample('2026-10-26'),
+      { type: 'week_plan', id: `week:${WEEK}`, fields: { finished_at: null } },
+      { type: 'task', id: 'look-inbox', fields: { kind: 'inbox', title: 'Ring the dentist' } },
+    ]);
+    const current = () => page.getByRole('navigation', { name: 'Planning steps' }).locator('[aria-current="step"]');
+    const step = (name: RegExp) => page.getByRole('navigation', { name: 'Planning steps' }).getByRole('button', { name });
+    await startPlanningOnToday(page);
+    await expect(current()).toHaveAccessibleName(/Look back/);
+    // Gone to and come back from, so the step is kept on the device by its number.
+    await step(/Inbox/).click();
+    await step(/Look back/).click();
+    await expect(page.getByRole('heading', { name: 'Look back' })).toBeVisible();
+    await page.getByRole('button', { name: 'Save and exit' }).click();
+
+    page = await relaunch(page, 'old', errors);
+    await startPlanningOnToday(page);
+    await expect(current()).toHaveAccessibleName(oldLooksBack() ? /Look back/ : /Inbox/);
+    await step(/Review/).click();
+    await expect(current()).toHaveAccessibleName(/Review/);
+    await page.getByRole('button', { name: 'Save and exit' }).click();
+
+    page = await relaunch(page, 'new', errors);
+    await startPlanningOnToday(page);
+    await expect(current()).toHaveAccessibleName(/Review/);
+    expect(errors).toEqual([]);
+  });
+
   test('a block the update paused runs on in the bundle before, which keeps the pause through a change of its own', async ({ context }) => {
     test.skip(oldPauses(), noOlderThanPausing);
     const errors: string[] = [];
@@ -1473,35 +1512,35 @@ test('an old device changing a task keeps the deadline and time range a new devi
   expect(newDevice.errors).toEqual([]);
 });
 
-// Days Shift days kept free, as the update stores them on a week plan, reach the server, which checks them, and a device
-// on the last release, which keeps them through its own write to the plan and its sync. The week is years ahead and
+// Days Shift days kept free and what Look back passed by, as the update stores them on a week plan, reach the server, which
+// checks them, and a device on the last release, which keeps them through its own write to the plan and its sync. The week is years ahead and
 // this run's own, so a deployment's shared test user never has a suggestion kept off a day by another run.
-test('an old device changing a week plan keeps the days a new device kept free', async ({ browser }) => {
+test('an old device changing a week plan keeps the days a new device kept free, and what it passed by', async ({ browser }) => {
   test.setTimeout(180_000);
   const run = randomUUID().slice(0, 8);
   const week = weekStart(daysAhead(7 * (520 + (parseInt(run, 16) % 2000))));
   const id = `week:${week}`;
   const kept = [addDays(week, 1), addDays(week, 2)];
+  const passed = [`e2e-${run}-run`];
   const skipped = [`e2e-${run}-run:${addDays(week, 4)}`];
   const oldDevice = await device(browser, `e2e-${run}`, on('old'));
   const newDevice = await device(browser, `e2e-${run}`, on('new'));
   consoleErrors(oldDevice.page, oldDevice.errors, 'old');
   consoleErrors(newDevice.page, newDevice.errors, 'new');
-  await seed(newDevice.page, [{ type: 'week_plan', id, fields: { week_start: week, kept_free_days: kept } }]);
+  await seed(newDevice.page, [{ type: 'week_plan', id, fields: { week_start: week, kept_free_days: kept, passed_practices: passed } }]);
   await signIn(oldDevice.page);
   await signIn(newDevice.page);
   await syncNow(newDevice.page);
   await expect(account(newDevice.page).getByText('Synced', { exact: true })).toBeVisible();
   await syncNow(oldDevice.page);
-  expect((await readRecord(oldDevice.page, 'week_plan', id))?.kept_free_days).toEqual(kept);
+  expect(await readRecord(oldDevice.page, 'week_plan', id)).toMatchObject({ kept_free_days: kept, passed_practices: passed });
 
   // The old device skips a session that week, through its own writer, which changes only the field it writes.
   await seed(oldDevice.page, [{ type: 'week_plan', id, fields: { skipped_sessions: skipped } }]);
   await syncNow(oldDevice.page);
   await syncNow(newDevice.page);
   await expect.poll(async () => (await readRecord(newDevice.page, 'week_plan', id))?.skipped_sessions).toEqual(skipped);
-  expect((await readRecord(newDevice.page, 'week_plan', id))?.kept_free_days).toEqual(kept);
-  expect((await readRecord(oldDevice.page, 'week_plan', id))?.kept_free_days).toEqual(kept);
+  for (const d of [newDevice, oldDevice]) expect(await readRecord(d.page, 'week_plan', id)).toMatchObject({ kept_free_days: kept, passed_practices: passed });
 
   // A deployment's test user keeps nothing live.
   await seed(oldDevice.page, [{ type: 'week_plan', id, fields: { deleted_at: new Date().toISOString() } }]);

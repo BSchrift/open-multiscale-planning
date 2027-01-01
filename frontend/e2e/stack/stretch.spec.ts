@@ -29,7 +29,7 @@ test('planning begun on one device resumes on another at the same step, and a fi
   await planStretch(a.page, pane(a.page, 'Plan'));
   await steps(a.page).getByRole('button', { name: /Goals/ }).click();
   await a.page.getByRole('button', { name: /^(Goals look right|Continue without goals)$/ }).click();
-  await a.page.getByRole('button', { name: 'Practices look right' }).click();
+  await a.page.getByRole('button', { name: /^(Keep \d+, |Continue without practices$)/ }).click();
   await expect(a.page.getByRole('heading', { name: /^Step \d of \d, Projects\./ })).toBeVisible();
   await a.page.getByRole('button', { name: 'Save and exit' }).click();
   await syncNow(a.page);

@@ -1,0 +1,202 @@
+/* How practices went, where the next plan is made (Look.tsx): a row a practice, opening on its weeks and what to do. */
+[data-layout='desktop'] .lkpage {
+  max-width: calc(760px * var(--text));
+}
+
+[data-layout] .lkcard {
+  /* As wide as .prmark. */
+  --lkmark: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+}
+
+/* The cards the frame holds, as far apart as the page's own. */
+[data-layout] .lkframe {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+[data-layout] .lkcard :is(h3, p, ul),
+[data-layout] .lksaid {
+  margin: 0;
+}
+
+/* A practice's name is a heading, to go from one to the next by. */
+[data-layout] .lkcard .lkrow h3 {
+  color: inherit;
+  font-size: inherit;
+  line-height: inherit;
+}
+
+[data-layout] .lkcard ul {
+  padding: 0;
+  list-style: none;
+}
+
+[data-layout] .lkcard > .btn {
+  align-self: flex-start;
+}
+
+[data-layout] .lksaid {
+  font-size: var(--fs-heading);
+  line-height: var(--lh-heading);
+}
+
+[data-layout] .lkrow {
+  border-top: var(--border-hairline) solid var(--hairline);
+}
+
+[data-layout] .lkcard > ul:first-child > .lkrow:first-child {
+  border-top: 0;
+}
+
+[data-layout] .lkhead {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-2) 0;
+}
+
+/* A row that opens, whose button, the name, lies over all of it (.kopen in kept.css), a little wider than what it holds. */
+[data-layout] .lkpress {
+  position: relative;
+  min-height: var(--tap);
+  margin-inline: calc(-1 * var(--space-2));
+  padding-inline: var(--space-2);
+  border-radius: var(--radius-block);
+}
+
+[data-layout='desktop'] .lkpress:hover {
+  background: var(--wash);
+}
+
+[data-layout] .lkpress > .ico {
+  align-self: center;
+  color: var(--ink-3);
+}
+
+[data-layout] .lkhead > .prmark {
+  align-items: center;
+  height: var(--lh-body);
+}
+
+/* A paused one's name opens its popup, and takes a press over the line under it too, clear of Resume. */
+[data-layout] .lkhead:not(.lkpress) > .lkname:has(> .kopen) {
+  position: relative;
+  justify-content: center;
+  min-height: var(--tap);
+}
+
+/* Dealt with: a tick in the mark's place. */
+[data-layout] .lkdone > .prmark {
+  color: var(--ok);
+}
+
+[data-layout] :is(.lkname, .lksum) {
+  display: flex;
+  flex-direction: column;
+}
+
+[data-layout] .lkname {
+  flex: 1 1 0;
+  min-width: 0;
+  /* Its button too, whose width is otherwise its longest word's. */
+  overflow-wrap: anywhere;
+}
+
+[data-layout] .lksum {
+  align-items: flex-end;
+  text-align: right;
+}
+
+/* Open: what to do, then the weeks that say why. */
+[data-layout] .lkbody {
+  display: grid;
+  gap: var(--space-3) var(--space-6);
+  padding-bottom: var(--space-3);
+}
+
+[data-layout] .lkweeks {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+/* The words, then every button in one run, whatever part drew it. */
+[data-layout] .lkask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  min-width: 0;
+}
+
+[data-layout] .lkask :is(.kadvice, .row) {
+  display: contents;
+}
+
+[data-layout] .lkask p {
+  flex: 1 0 100%;
+}
+
+/* Keep it as it is starts where the words do, also on a line of its own. */
+[data-layout] .lkask .row > .btn.plain {
+  margin-inline-start: calc(-1 * var(--space-2));
+}
+
+/* On a computer the weeks are beside the words, under the count they add up to. */
+[data-layout='desktop']:where(:not([data-room='narrow'])) .lkbody {
+  grid-template-columns: minmax(0, 1fr) calc(330px * var(--text));
+  align-items: start;
+  padding-left: calc(var(--lkmark) + var(--space-3));
+  padding-right: calc(var(--icon-sm) + var(--space-3));
+}
+
+/* In a row the week's name and its count take only what they need, which leaves the days room on a narrow phone. */
+[data-layout] .lkweeks .kgrid tr > :first-child {
+  width: calc(72px * var(--text));
+}
+
+[data-layout] .lkweeks .kgrid tr > :last-child {
+  width: calc(56px * var(--text));
+}
+
+/* The weeks as a list are as wide as the card, and a word wider than it breaks. */
+[data-layout] .lkweeks > .foldbox {
+  align-self: stretch;
+  overflow-wrap: anywhere;
+}
+
+/* The accessibility text sizes: a name has the line to itself, its verdict under it. */
+[data-layout] .big .lkhead {
+  flex-wrap: wrap;
+}
+
+[data-layout] .big .lkhead > .prmark {
+  display: none;
+}
+
+[data-layout] .big .lkname {
+  flex: 1 1 100%;
+}
+
+[data-layout] .big .lksum {
+  flex: 1 1 0;
+  align-items: flex-start;
+  text-align: left;
+}
+
+[data-layout] .big :is(.lkask, .lkweeks) .btn.plain {
+  text-align: start;
+}
+
+[data-layout] .big .lkcard .pill {
+  max-width: 100%;
+  border-radius: var(--radius-card);
+  white-space: normal;
+}

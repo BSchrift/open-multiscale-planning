@@ -9,7 +9,7 @@ import { finger } from './finger';
 import { deleteFromProcess } from './journeys/journey';
 import { atRest, fits, HOUSE, opens, planned, press, reviewDrawn, start, unplanned } from './fits';
 import { keptSample } from './kept-sample';
-import { account, addTo, dayBox, deleteQuestion, openCurrentPlan, openGoal, openInGoal, openProjectPopup, openSeeded, pane, planCard, planStretch, screenStill, seed, settled, startPlanningOnToday, textSize } from './seed';
+import { account, addTo, dayBox, deleteQuestion, openCurrentPlan, openGoal, openInGoal, openProjectPopup, openSeeded, pane, planCard, planStretch, screenStill, seed, settled, startPlanningOnToday, still, textSize } from './seed';
 import type { Seed } from './seed';
 import { NOW as BREAD_DAY, SAMPLE as SHORT_BLOCKS } from './short-blocks-sample';
 import { backend, openSettings, openSignedIn, standInFor, unsynced } from './sign-out';
@@ -1088,6 +1088,51 @@ for (const [width, height] of [[1440, 900], [900, 600]] as const) {
   });
 }
 
+// How the practices went, where planning starts: a row's weeks are whole inside its card, no mark over another, beside what
+// to do about it where there's room and under it elsewhere.
+for (const [width, height] of [...PHONES, ...WIDER]) {
+  test(`how practices went, in planning a week and a stretch, at ${width} by ${height}`, async ({ page }, info) => {
+    const phone = info.project.name === 'phone';
+    test.skip(phone !== PHONES.some(([w]) => w === width), 'phones as a phone, and wider screens as a computer');
+    test.skip(onMac && width < 900, "the Mac app's window is never narrower than 900");
+    await page.setViewportSize({ width, height });
+    await page.clock.install({ time: NOW });
+    await openSeeded(page, [{ type: 'settings', id: 'settings', fields: { plan_stretch: { last_planned: '2026-10-01' } } }, ...keptSample('2026-10-26')]);
+    await page.addStyleTag({ content: ':is(.toast, .prompt) { display: none !important; }' });
+    const fitted = async (what: string) => {
+      await still(page);
+      const drawn = await page.getByRole('table', { name: 'Last four weeks, Stretching' }).evaluate((table) => {
+        const at = (e: Element) => e.getBoundingClientRect();
+        const [card, grid, asks] = [table.closest('.lkcard')!, table, table.closest('.lkbody')!.querySelector('.lkask')!].map(at);
+        const apart = [...table.querySelectorAll('tbody tr')].every((row) => {
+          const marks = [...row.querySelectorAll('td > :not(.sr)')].map(at);
+          const words = [row.querySelector('th')!, row.querySelector('td:last-child')!].map((e) => {
+            const range = document.createRange();
+            range.selectNodeContents(e);
+            return range.getBoundingClientRect();
+          });
+          const along = [words[0]!, ...marks, words[1]!];
+          return along.every((r, n) => !n || r.left >= along[n - 1]!.right);
+        });
+        return { inside: grid!.left >= card!.left && grid!.right <= card!.right, apart, beside: grid!.left >= asks!.right && grid!.top < asks!.bottom, under: grid!.top >= asks!.bottom };
+      });
+      expect(drawn, what).toEqual({ inside: true, apart: true, beside: !phone && width > 880, under: phone || width <= 880 });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${what} scrolls sideways`).toBe(true);
+      await page.screenshot({ path: info.outputPath(`${what}.png`) });
+    };
+    await startPlanningOnToday(page);
+    await expect(page.getByRole('heading', { name: 'Look back' })).toBeVisible();
+    await fitted('look-back');
+    // All five steps are in the bar, with no scrolling to them.
+    for (const step of await page.getByRole('navigation', { name: 'Planning steps' }).getByRole('button').all()) await expect(step).toBeInViewport({ ratio: 0.99 });
+    await page.getByRole('button', { name: 'Save and exit' }).click();
+    await go(page, 'Plan');
+    await planStretch(page);
+    await planningStep(page, 'Practices');
+    await fitted('practices');
+  });
+}
+
 // A computer's Text size, Large and Larger: every page, and what's opened most, with the room the words leave at each
 // window. Nothing scrolls sideways or lies over anything else, no word is broken, and every control is big enough to
 // press. The phone has the same walk at its own sizes in large-text-screens.spec.ts.
@@ -1162,6 +1207,14 @@ const LARGER_TEXT: [name: string, records: Seed[], stops: Stop[]][] = [
   ]],
   ['a block not started', planned.map((s) => (s.id === 'x1' ? { ...s, fields: { ...s.fields, start: '2026-11-16T19:50:00Z', started_at: null } } : s)), [
     ['whether it has, in the corner', async (page) => (await page.evaluate(() => document.documentElement.toggleAttribute('data-toasts', true)), await expect(page.locator('.prompt')).toBeVisible())],
+  ]],
+  ['planning with weeks behind', [...unplanned, ...keptSample('2026-11-09')], [
+    ['Look back', async (page) => (await startPlanningOnToday(page), await expect(page.getByRole('heading', { name: 'Look back' })).toBeVisible())],
+    ['one dealt with', (page) => press(page, 'Keep it as it is, Stretching')],
+  ]],
+  ["a stretch's practices, with weeks behind them", [...planned, ...keptSample('2026-11-09')], [
+    ['Practices', async (page) => (await go(page, 'Plan'), await planStretch(page), await planningStep(page, 'Practices'), await expect(page.getByText(/^\d+ practices, /)).toBeVisible())],
+    ['one dealt with', (page) => press(page, 'Keep it as it is, Stretching')],
   ]],
   ['planning a week', unplanned, [
     ['Today, the week not planned', (page) => expect(planCard(page)).toBeVisible()],

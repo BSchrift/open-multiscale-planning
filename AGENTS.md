@@ -101,6 +101,12 @@ Some changes need one more: staging's short retention when stored data changes
 (`RETENTION=staging scripts/e2e.sh stack compat`), and `HISTORY_REPORT_ONLY=1 make test-history` when sync, queries or
 storage could be slower.
 
+**Unit tests that wait run side by side.** A test that waits on a disk, a database, a network call or another program is
+idle most of the time, so let others run beside it: `t.Parallel()` in Go, `it.concurrent` in Vitest, and
+`{ concurrency: true }` on the `describe` in `infrastructure/test`. Give each its own folder, table, port and clock, and
+pass settings in rather than changing the environment, which the others share. Tests that keep the processor busy stay
+under the worker limit: more at once only slows each one down.
+
 **A test that fails and then passes isn't fixed.** Find the cause. Never retry it, skip it or give it longer.
 
 ## Fuzz and property tests

@@ -20,6 +20,7 @@ import type { Writer } from '../core/records';
 import type { Retention } from '../core/retention';
 import type { Fields, LocalDate, Reminder } from '../core/types';
 import { writeEverySeen } from '../core/whatsNew';
+import { dropsPresses, keepPresses } from '../ui/app/keptPresses';
 import { capacitorSqlDriver, createCapacitorPlatform } from './capacitor';
 import { timeHistoryQueries, timeSearch } from './history-checks';
 import type { Platform } from './types';
@@ -287,6 +288,31 @@ button('Haptic', async () => {
   await platform.haptic!();
   return 'haptic:ok';
 });
+// A tap on a button of its own, with another drawn elsewhere on the page as the finger lifts, whose click WebKit drops and
+// the app makes instead (ui/app/keptPresses.ts); then the same tap with nothing drawn. Says how many times each counted.
+const countTap = (drawn: boolean) => () =>
+  new Promise<string>((done) => {
+    const stop = dropsPresses() ? keepPresses() : () => undefined;
+    const fixed = (label: string, at: string) => {
+      const element = Object.assign(document.createElement('button'), { textContent: label });
+      element.style.cssText = `position:fixed;left:0;right:0;${at}:96px;height:96px`;
+      document.body.append(element);
+      return element;
+    };
+    let clicks = 0;
+    const tap = fixed('Tap me', 'bottom');
+    tap.onclick = () => (clicks += 1);
+    tap.onpointerup = () => {
+      const other = drawn ? fixed('Just drawn', 'top') : null;
+      setTimeout(() => {
+        for (const element of [tap, other]) element?.remove();
+        stop();
+        done(`${drawn ? 'as drawn' : 'alone'}:${clicks}`);
+      }, 1500);
+    };
+  });
+button('Tap as drawn', countTap(true));
+button('Tap alone', countTap(false));
 button('Plans', checkQueryPlans);
 button('Browser', async () => {
   await platform.openExternal('https://localhost/');

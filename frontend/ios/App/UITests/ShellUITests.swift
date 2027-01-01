@@ -178,4 +178,18 @@ final class ShellUITests: ShellTestCase {
         XCTAssertGreaterThanOrEqual(title.frame.minY, top, "Search's title is at \(title.frame), under the status bar. On screen:\n\(app.debugDescription)", file: file, line: line)
         for one in docked { XCTAssertGreaterThanOrEqual(one.frame.minY, title.frame.maxY, "\(one.label) at \(one.frame) covers Search's title at \(title.frame)", file: file, line: line) }
     }
+
+    /// A button drawn anywhere on the page as a tap ends makes WebKit drop the tap's click, as Capture's Cancel lost its
+    /// own while Today filled in behind it, so the app makes it (keptPresses.ts). Once, drawn or not.
+    func testATapCountsOnceWhenAButtonIsDrawnElsewhereAsItEnds() {
+        let checks = XCUIApplication()
+        checks.launchEnvironment["MULTISCALE_START_PAGE"] = "native-checks/index.html"
+        checks.launchLoaded()
+        exists(checks.webText("ready"), timeout: launchPatience)
+        for said in ["as drawn", "alone"] {
+            checks.tapWeb("Tap \(said)")
+            checks.tapWeb("Tap me")
+            exists(checks.webText("\(said):1"))
+        }
+    }
 }

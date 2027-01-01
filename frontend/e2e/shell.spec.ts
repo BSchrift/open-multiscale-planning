@@ -193,3 +193,27 @@ test("phone: a sheet's scrim covers the whole page, Today's strip, the tab bar a
   await expect.poll(async () => (await looks()).map((shot, i) => `${parts[i]}: ${shot.equals(bare[i]!) ? 'as it was' : 'covered'}`)).toEqual(parts.map((sel) => `${sel}: covered`));
   await page.screenshot({ path: info.outputPath('capture-over-today.png') });
 });
+
+test('a tap whose click WebKit drops still counts, once, so Capture closes on Cancel', async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone', "the iPhone's WebKit");
+  // This WebKit never drops a click, so the page is told it's the iPhone's, and the tap is made as that one sends it: no
+  // mousedown after the mousemove. ShellUITests has the real thing.
+  await page.addInitScript(() => {
+    const supports = CSS.supports.bind(CSS);
+    CSS.supports = (...asked: string[]) => asked[0] === '-webkit-touch-callout' || supports(...(asked as [string]));
+  });
+  await openSeeded(page, []);
+  const capture = page.getByRole('dialog', { name: 'Capture' });
+  await page.getByRole('button', { name: 'Capture a task' }).click();
+  const cancel = capture.getByRole('button', { name: 'Cancel' });
+  await settled(page);
+  const box = (await cancel.boundingBox())!;
+  const touch = { bubbles: true, isPrimary: true, pointerType: 'touch', pointerId: 7 };
+  await cancel.dispatchEvent('pointerdown', touch);
+  await cancel.dispatchEvent('pointerup', touch);
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(capture).toHaveCount(0);
+  // The next tap, which gets its click, opens it once more.
+  await page.getByRole('button', { name: 'Capture a task' }).tap();
+  await expect(capture).toBeVisible();
+});

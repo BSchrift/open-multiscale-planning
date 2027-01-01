@@ -1,0 +1,1 @@
+On iPhone, a tap made just as the page fills in counts, such as Cancel in Capture.

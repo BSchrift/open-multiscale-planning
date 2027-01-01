@@ -12,6 +12,7 @@ import { createUpdater } from './core/updates';
 import { createPlatform } from './platform';
 import { AREAS } from './ui/app/registry';
 import { diagnosticsKept } from './ui/app/diagnostics';
+import { dropsPresses, keepPresses } from './ui/app/keptPresses';
 import { forgetScreenState } from './ui/app/screenState';
 import { Shell } from './ui/app/Shell';
 import { AppProvider } from './ui/app/store';
@@ -22,6 +23,9 @@ declare const __APP_CONFIG__: AppConfig;
 // First, so startup's own errors are kept for Settings > Export diagnostic log.
 watchErrors(diagnosticLog, window, console);
 diagnosticLog.add('info', 'app', `Started version ${__APP_CONFIG__.version ?? 'unknown'}`);
+
+// Before React listens, so a click is only ever heard once.
+if (dropsPresses()) keepPresses();
 
 const root = createRoot(document.getElementById('root')!);
 // Before anything writes: every write works out the record's expiry from it.

@@ -143,9 +143,9 @@ extension XCUIApplication {
      * Taps an element that's there once nothing is sliding, then waits up to `patience` for `came`, what the tap
      * brings. Once 5 s have passed without it, what the debug build saw of the tap tells a slow tap from a lost one
      * (TapWitness). One the page heard as a click is waited on, never made again: a second tap would undo a box's tick
-     * or seed twice. One it never heard was lost, as CI's Simulator still loses one now and then, for a cause not yet
-     * found, so it's made again while the element is there to tap. Either way the log says so, with what the tap
-     * reached, so each one is counted: "Lost tap" or "Slow tap".
+     * or seed twice. One it never heard was lost, such as to the keyboard coming up over where the element was as the
+     * tap was aimed, so it's made again while the element is there to tap. Either way the log says so, with what the
+     * tap reached, so each one is counted: "Lost tap" or "Slow tap".
      */
     func tapWitnessed(_ element: XCUIElement, until came: @escaping () -> Bool) -> Bool {
         nothingSliding()

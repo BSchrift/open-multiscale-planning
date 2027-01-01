@@ -103,8 +103,8 @@ final class PerfUITests: XCTestCase {
         control.launchLoaded()
         exists(control.captureField, timeout: launchPatience)
         for _ in 0..<slower {
-            control.tapWeb("Cancel")
-            XCTAssertTrue(control.captureField.waitForNonExistence(timeout: patience), "Capture is still open")
+            // Pressed again if it was lost to the keyboard, which may come up over where Cancel was as the press was aimed.
+            XCTAssertTrue(control.tapWitnessed(control.webButton("Cancel")) { !control.captureField.exists }, "Capture is still open")
             control.leaveForHome()
             timed("capture.control") { control.activate() }
             exists(control.captureField)

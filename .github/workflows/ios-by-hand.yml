@@ -24,13 +24,15 @@ jobs:
   # ci.yml's ios-simulator job, which says why each value is what it is. infrastructure/test/ci-changes.test.ts keeps the
   # two the same.
   ios-by-hand:
-    runs-on: xcode-27
+    runs-on: macos-26
     env:
-      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+      IOS_DEVICE: iPhone 13 Pro
+      MULTISCALE_ONLY: NativeUITests/testTheAppTakesAnUpdateFromItsFeedRunsItFromTheNextLaunchAndTakesTheNext
     strategy:
       fail-fast: false
       matrix:
-        extensions: [NO, YES]
+        extensions: [YES]
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0

@@ -48,8 +48,14 @@ async function covered(page: Page) {
   }
   await shown(true);
   const whole = await shot();
+  // What she's drawn within, with a little round it. The bar along the bottom isn't the same twice, as the blur behind it is
+  // drawn afresh in each picture, and what changes there isn't her.
+  const hers = await her.evaluate((e) => {
+    const all = [...e.querySelectorAll('path, circle, ellipse, line, rect')].map((part) => part.getBoundingClientRect()).filter((r) => r.width || r.height);
+    return { left: Math.min(...all.map((r) => r.left)) - 8, right: Math.max(...all.map((r) => r.right)) + 8, top: Math.min(...all.map((r) => r.top)) - 8, bottom: Math.max(...all.map((r) => r.bottom)) + 8 };
+  });
   await held(false);
-  const found = await page.evaluate(async ([pair, shell]) => {
+  const found = await page.evaluate(async ([pair, shell, hers]) => {
     const pixels = async (png: string) => {
       const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${png}`)).blob());
       const canvas = new OffscreenCanvas(image.width, image.height).getContext('2d')!;
@@ -82,12 +88,13 @@ async function covered(page: Page) {
     let drawn = 0;
     for (let i = 0; i < a!.data.length; i += 4) {
       if ([0, 1, 2].every((k) => Math.abs(a!.data[i + k]! - b!.data[i + k]!) < 12)) continue;
-      drawn++;
       const [x, y] = [(i / 4) % a!.width, Math.floor(i / 4 / a!.width)];
+      if (x < hers.left || x > hers.right || y < hers.top || y > hers.bottom) continue;
+      drawn++;
       for (const [name, r] of Object.entries(keep)) if (x >= r.left && x < r.right && y >= r.top && y < r.bottom) over[name] = (over[name] ?? 0) + 1;
     }
     return { drawn, over };
-  }, [[whole, without], SHELL] as const);
+  }, [[whole, without], SHELL, hers] as const);
   return found;
 }
 

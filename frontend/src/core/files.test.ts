@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fixedClock } from './clock';
+import { META } from './db';
 import type { Db } from './db';
-import { createFiles, OpenError } from './files';
+import { createFiles, OpenError, withFiles } from './files';
 import type { FilesApi } from './files';
-import { getRecord, transact } from './records';
+import { getRecord, newId, transact } from './records';
 import { openTestDb } from '../platform/node-sqlite';
 
 const NOW = '2026-11-02T15:00:00Z';
@@ -31,14 +32,14 @@ function setup(api: Partial<FilesApi> = {}) {
     ids: async () => [...kept.keys()],
   };
   const files = createFiles({ db, clock, store, api: full });
-  return { files, kept, calls };
+  return { files, kept, calls, store };
 }
 
 /** A photo added on this device, its bytes kept here, and its record synced unless said otherwise. */
-async function photo(kept: Map<string, Blob>, options: { synced?: boolean; bytes?: boolean } = {}) {
+async function photo(kept: Map<string, Blob>, options: { synced?: boolean; bytes?: boolean; id?: string } = {}) {
   const id = await transact(db, clock, async (w) => {
     const task = await w.create('task', { kind: 'inbox', title: 'Fix the gate' });
-    return w.create('attachment', { task_id: task, kind: 'photo', name: 'Gate.jpg', size: 3, type: 'image/jpeg', sha256: 'x' });
+    return w.create('attachment', { task_id: task, kind: 'photo', name: 'Gate.jpg', size: 3, type: 'image/jpeg', sha256: 'x' }, options.id);
   });
   if (options.bytes !== false) kept.set(id, new Blob(['abc']));
   if (options.synced !== false) await db.run('DELETE FROM outbox');
@@ -76,6 +77,44 @@ describe('uploads', () => {
     await photo(kept, { bytes: false });
     await files.run();
     expect(calls).toEqual([`grant ${id}`, `put https://bucket.example/u/abc/${id}`]);
+  });
+
+  it("says a photo made here is lost once its bytes are gone, and never another device's", async () => {
+    const { files, kept, calls } = setup();
+    const lost = await photo(kept, { bytes: false });
+    // Another device's, which is still to send it, though renamed here.
+    const theirs = await photo(kept, { bytes: false });
+    await db.run(`UPDATE records SET clocks = replace(clocks, (SELECT value FROM meta WHERE key = '${META.deviceId}'), 'ffffffffffffffff') WHERE id = :id`, { id: theirs });
+    await transact(db, clock, (w) => w.set('attachment', theirs, { name: 'Our gate.jpg' }));
+    await db.run('DELETE FROM outbox');
+    const here = await photo(kept);
+    await files.run();
+    expect(files.state(lost)).toEqual({ kind: 'lost' });
+    expect(files.state(theirs)).toBeNull();
+    // The rest still go.
+    expect(calls).toEqual([`grant ${here}`, `put https://bucket.example/u/abc/${here}`]);
+  });
+
+  it("doesn't call a photo lost while the store can't be read", async () => {
+    const { files, kept, calls, store } = setup();
+    const id = await photo(kept);
+    const { get } = store;
+    store.get = () => Promise.reject(new Error('closed'));
+    await files.run();
+    expect(files.state(id)).toEqual({ kind: 'waiting' });
+    // Answering again, it has the bytes, which go up once.
+    store.get = get;
+    await files.run();
+    await files.run();
+    expect(calls).toEqual([`grant ${id}`, `put https://bucket.example/u/abc/${id}`]);
+    expect(files.state(id)).toBeNull();
+    // One it did call lost isn't, once the store no longer says.
+    const other = await photo(kept, { bytes: false });
+    await files.run();
+    expect(files.state(other)).toEqual({ kind: 'lost' });
+    store.get = () => Promise.reject(new Error('closed'));
+    await files.run();
+    expect(files.state(other)).toEqual({ kind: 'waiting' });
   });
 
   it("moves on past a file the server has no record of yet, and stops at a failed or malformed grant, marking nothing uploaded", async () => {
@@ -234,6 +273,35 @@ describe('files kept on this device', () => {
     await db.run('DELETE FROM records WHERE id = :id', { id: removed });
     expect(await files.sweep()).toBe(1);
     expect([...kept.keys()]).toEqual([live]);
+  });
+
+  it('leaves one whose record is still being written, whenever it lands, and takes it if it never was', async () => {
+    const { files, kept, store } = setup();
+    const id = newId(clock);
+    const save = () => photo(kept, { id });
+    // Swept before its record is written, and with its record written as the sweep reads the list.
+    await withFiles([id], async () => {
+      kept.set(id, new Blob(['abc']));
+      expect(await files.sweep()).toBe(0);
+    });
+    const { ids } = store;
+    store.ids = async () => {
+      const all = await ids();
+      await withFiles([id], save);
+      return all;
+    };
+    expect(await files.sweep()).toBe(0);
+    store.ids = ids;
+    expect([...kept.keys()]).toEqual([id]);
+
+    await expect(
+      withFiles(['never'], async () => {
+        kept.set('never', new Blob(['abc']));
+        throw new Error('Not saved');
+      }),
+    ).rejects.toThrow('Not saved');
+    expect(await files.sweep()).toBe(1);
+    expect([...kept.keys()]).toEqual([id]);
   });
 });
 

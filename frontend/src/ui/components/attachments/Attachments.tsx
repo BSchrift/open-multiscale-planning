@@ -9,18 +9,21 @@ import type { ChangeEvent, FormEvent } from 'react';
 import { protocol } from '@multiscale/config';
 import { formatBytes, linkName, MAX_LINK, storageFull, tooLarge, usageLine, webAddress } from '../../../core/attachments';
 import { formatTime, nowInstant } from '../../../core/dates';
-import { OpenError } from '../../../core/files';
+import { OpenError, withFiles } from '../../../core/files';
 import { FILE_ACCEPT, FILE_TYPES, fileName, fileType, HEAD_BYTES } from '../../../core/fileTypes';
 import type { UploadState, Usage } from '../../../core/files';
 import { answerOffer } from '../../../core/linkOffers';
 import type { FoundLink } from '../../../core/linkOffers';
 import type { RecordWrite } from '../../../core/plan';
 import { memoAttachments, taskAttachments } from '../../../core/queries';
+import { newId } from '../../../core/records';
 import { isSignedIn, syncStatus } from '../../../core/sync';
 import type { Attachment } from '../../../core/types';
 import { recorded } from '../../../core/undo';
 import { downloadFile } from '../../../platform/download';
+import type { FileStore } from '../../../platform/types';
 import { useDrawn } from '../../app/drawn';
+import { useDrawNow } from '../../app/drawNow';
 import { useApp, useMutation, useQuery } from '../../app/store';
 import { Sheet } from '../Sheet';
 import { useToast } from '../Toast';
@@ -57,22 +60,40 @@ export function useStorage(): { offered: boolean; usage: Usage | null } {
   return { offered: signedIn && !!sync && !platform.filesBlocked && known && usage !== null, usage: usage ?? null };
 }
 
-/** A photo, file or link ready to add, from the Add choices. */
+/**
+ * A photo, file or link ready to add, from the Add choices. Its bytes are here in the page, or in this device's store under
+ * the id given, as one is that Undo took back.
+ */
 export type NewAttachment =
   | { kind: 'link'; name: string; url: string }
-  | { kind: 'photo' | 'file'; name: string; file: Blob; size: number; type: string; sha256: string };
+  | { kind: 'photo' | 'file'; name: string; bytes: ArrayBuffer | string; size: number; type: string; sha256: string };
 
 /** The record fields for a new attachment, and the bytes to keep for it. */
 export const recordOf = (a: NewAttachment): Omit<Attachment, 'id' | 'task_id' | 'memo_id'> =>
   a.kind === 'link' ? { kind: 'link', name: a.name, url: a.url } : { kind: a.kind, name: a.name, size: a.size, type: a.type, sha256: a.sha256 };
 
-type Stored = Extract<NewAttachment, { file: Blob }>;
+/** Keeps a new photo's or file's bytes on this device until they upload, inside withFiles. False if they can't be kept. */
+export async function keepBytes(files: FileStore, id: string, a: NewAttachment): Promise<boolean> {
+  if (a.kind === 'link') return true;
+  try {
+    const file = typeof a.bytes === 'string' ? await files.get(a.bytes) : new Blob([a.bytes], { type: a.type });
+    if (!file) throw new Error('Its bytes are gone');
+    await files.put(id, file);
+    return true;
+  } catch (error) {
+    console.error('Keeping a file failed', error);
+    return false;
+  }
+}
+
+type Stored = Extract<NewAttachment, { sha256: string }>;
 
 async function stored(kind: Stored['kind'], name: string, source: Blob, type: string): Promise<Stored | string> {
   if (source.size > MAX_FILE) return tooLarge(source.size, MAX_FILE);
-  // Its bytes as they are now: a file from the picker only points at one that can change, or go, before it uploads.
-  const file = new Blob([await source.arrayBuffer()], { type });
-  return { kind, name, file, size: file.size, type, sha256: await sha256Base64(file) };
+  // Its bytes as they are now, in the page: a file from the picker only points at one that can change, or go, before it
+  // uploads, and WebKit holds a Blob's outside the page, where they're lost while an iPhone sleeps.
+  const bytes = await source.arrayBuffer();
+  return { kind, name, bytes, size: bytes.byteLength, type, sha256: await sha256Base64(bytes) };
 }
 
 /** A photo from the system's picker, ready to add, or why it can't be. */
@@ -140,19 +161,28 @@ function AddAttachment(props: { count: number; on: 'task' | 'note'; onAdd(a: New
   }, [linking]);
   const btn = { size: 'compact' as const, className: 'attachadd' };
   const full = !!usage && usage.used >= usage.quota;
+  const drawNow = useDrawNow();
   const addLink = async (a: NewAttachment) => {
     if (await onAdd(a)) setLinking(false);
+    drawNow();
   };
 
+  // Photos and files that couldn't be saved, each held for Try again: one just taken may be nowhere else.
+  const [unsaved, setUnsaved] = useState<Stored[]>([]);
+  const addStored = async (a: Stored) => {
+    if (!(await onAdd(a))) setUnsaved((all) => [...all.filter((u) => u.sha256 !== a.sha256), a]);
+    drawNow();
+  };
   const choose = (read: typeof readFile) => async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = '';
     if (!file) return;
     setProblem('');
     const a = await read(file);
-    if (typeof a === 'string') return setProblem(a);
-    if (usage && usage.used + a.size > usage.quota) return setProblem(storageFull(usage.used, usage.quota));
-    await onAdd(a);
+    const why = typeof a === 'string' ? a : usage && usage.used + a.size > usage.quota ? storageFull(usage.used, usage.quota) : '';
+    if (typeof a !== 'string' && !why) return addStored(a);
+    setProblem(why);
+    drawNow();
   };
 
   /** A button that opens the system's picker, and the picker's own field, which stays hidden. */
@@ -183,6 +213,24 @@ function AddAttachment(props: { count: number; on: 'task' | 'note'; onAdd(a: New
           {problem}
         </p>
       )}
+      {unsaved.map((a) => (
+        <p key={a.sha256} className="small attachalert" role="alert">
+          Couldn't save {a.name}.{' '}
+          <button
+            className="link small"
+            type="button"
+            aria-label={`Try again to save ${a.name}`}
+            onClick={() => {
+              // Focus goes on to Add link, before the line goes.
+              linkButton.current?.focus();
+              setUnsaved((all) => all.filter((u) => u !== a));
+              void addStored(a);
+            }}
+          >
+            Try again
+          </button>
+        </p>
+      ))}
       {atLimit ? (
         <p ref={limit} className="small quiet" tabIndex={-1}>
           {`A ${props.on} can have up to ${MAX_PER_TASK} attachments.`}
@@ -250,8 +298,8 @@ export function Attachments(props: {
   // The last of a task's popup to be read, so opening one ends here.
   useDrawn('popup.open', !!read);
   const label = useId();
-  const create = useMutation((w, fields: Omit<Attachment, 'id' | 'task_id' | 'memo_id'>) =>
-    w.create('attachment', memoId ? { memo_id: memoId, ...fields } : { task_id: taskId ?? null, ...fields }),
+  const create = useMutation((w, id: string, fields: Omit<Attachment, 'id' | 'task_id' | 'memo_id'>) =>
+    w.create('attachment', memoId ? { memo_id: memoId, ...fields } : { task_id: taskId ?? null, ...fields }, id),
   );
   // Its reverse, for the undo history, is the value it replaced.
   const remove = useMutation(async (w, id: string) =>
@@ -279,14 +327,10 @@ export function Attachments(props: {
     await answer.run(await answerOffer(offer?.answered, link));
   };
 
-  // Counts the files kept here since it opened, so a row that showed before its bytes were kept looks for them again.
-  const [kept, setKept] = useState(0);
   const add = async (a: NewAttachment) => {
-    const id = await create.run(recordOf(a));
-    if (!id) return false;
+    const id = newId(clock);
+    if (!(await withFiles([id], async () => (await keepBytes(platform.files, id, a)) && (await create.run(id, recordOf(a)))))) return false;
     onWrite?.({ type: 'attachment', id, fields: { deleted_at: nowInstant(clock) } });
-    // Kept here until it uploads, which follows the record's sync.
-    if (a.kind !== 'link') await platform.files.put(id, a.file).then(() => setKept((n) => n + 1));
     return true;
   };
 
@@ -305,7 +349,6 @@ export function Attachments(props: {
             <AttachmentRow
               key={a.id}
               attachment={a}
-              kept={kept}
               focus={a.id === taken}
               onRemove={async () => {
                 const done = await remove.run(a.id);
@@ -461,12 +504,14 @@ function storedLine(a: Attachment, state: UploadState | null, local: boolean, zo
       return { text: 'Not uploaded', alert: true };
     case 'changed':
       return { text: "Couldn't upload. Try adding it again.", alert: true };
+    case 'lost':
+      return { text: `${a.kind === 'photo' ? 'Photo' : 'File'} lost before it uploaded. Add it again.`, alert: true };
     default:
       return { text: local ? 'Waiting to upload' : 'Not uploaded yet' };
   }
 }
 
-function AttachmentRow(props: { attachment: Attachment; kept: number; onRemove(): void; focus?: boolean }) {
+function AttachmentRow(props: { attachment: Attachment; onRemove(): void; focus?: boolean }) {
   const { attachment: a } = props;
   const { layout, platform, sync, clock } = useApp();
   const phone = layout === 'phone';
@@ -475,6 +520,7 @@ function AttachmentRow(props: { attachment: Attachment; kept: number; onRemove()
     (listener) => files?.subscribe(listener) ?? (() => undefined),
     () => files?.state(a.id) ?? null,
   );
+  const drawNow = useDrawNow();
   const [thumb, setThumb] = useState<string | null>(null);
   const [viewing, setViewing] = useState<string | null>(null);
   const [problem, setProblem] = useState('');
@@ -492,13 +538,17 @@ function AttachmentRow(props: { attachment: Attachment; kept: number; onRemove()
   useEffect(() => {
     if (a.kind === 'link') return;
     let live = true;
-    void platform.files.get(a.id).then((blob) => {
-      if (!live || !blob) return;
-      setLocal(true);
-      if (a.kind === 'photo') setThumb((was) => was ?? URL.createObjectURL(blob));
-    });
+    platform.files.get(a.id).then(
+      (blob) => {
+        if (!live || !blob) return;
+        setLocal(true);
+        if (a.kind === 'photo') setThumb((was) => was ?? URL.createObjectURL(blob));
+        drawNow();
+      },
+      (error: unknown) => console.error('Reading a file kept here failed', error),
+    );
     return () => void (live = false);
-  }, [a.id, a.kind, platform.files, props.kept]);
+  }, [a.id, a.kind, platform.files]);
   useEffect(() => () => void (thumb && URL.revokeObjectURL(thumb)), [thumb]);
 
   const open = async () => {
@@ -527,6 +577,7 @@ function AttachmentRow(props: { attachment: Attachment; kept: number; onRemove()
       );
     } finally {
       setOpening(false);
+      drawNow();
     }
   };
 

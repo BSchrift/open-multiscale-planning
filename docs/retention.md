@@ -160,7 +160,8 @@ across a change that then expires is reset when it next syncs, which on staging 
   server's copy gets it and goes too.
 - **Removing the files that went with them.** After each of those passes, the app deletes the photos and files it keeps
   whose attachment it no longer holds: expired, or left out of the pull of everything after a reset
-  ([files.ts](../frontend/src/core/files.ts), `sweep`). A removed attachment's record stays until it expires, and its
+  ([files.ts](../frontend/src/core/files.ts), `sweep`). A new one's file is kept before its record is written, and stays
+  meanwhile. A removed attachment's record stays until it expires, and its
   file with it, so Undo brings back both, as on the server. A Mac or an iPhone signed out by hand keeps its copy, files
   included, until another account signs in on it, unless the person chose to erase it. Signing out of a browser always
   does (Devices, below).

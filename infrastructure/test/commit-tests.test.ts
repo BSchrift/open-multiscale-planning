@@ -127,6 +127,15 @@ describe('scripts/commit-tests.sh', { concurrency: true }, () => {
     assert.equal((await check()).code, 1);
   });
 
+  it('stops a change to a line of a template string that only looks like a comment', async () => {
+    const { write, commit, check } = await branch();
+    await write({ 'frontend/src/core/a.ts': 'export const a = `\n// one\n`;\n' });
+    await commit('Begin\n\nNo new test: nothing runs yet.');
+    await write({ 'frontend/src/core/a.ts': 'export const a = `\n// two\n`;\n' });
+    await commit('Say two');
+    assert.equal((await check()).code, 1);
+  });
+
   it("passes git's own reverts, and stops a commit that only has the title of one", async () => {
     const { git, commit, check } = await branch();
     await commit('Sync sooner\n\nNo new test: to try it.', 'frontend/src/core/sync.ts');

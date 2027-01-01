@@ -20,7 +20,7 @@ max_lines=200
 # The rules agents follow. They're Markdown, but a change to them isn't only words, so rule 1 leaves them to rule 5.
 agent_rules() {
   case "$1" in
-    AGENTS.md | .claude/agents/*) return 0 ;;
+    AGENTS.md | CLAUDE.md | .claude/*) return 0 ;;
   esac
   return 1
 }
@@ -46,7 +46,9 @@ stored() {
     frontend/src/core/records.ts | frontend/src/core/types.ts | frontend/src/core/clock.ts) return 0 ;;
     frontend/src/core/undo.ts | frontend/src/ui/app/undoHistory.ts) return 0 ;;
     frontend/src/core/retention.ts | frontend/src/core/expiry.ts) return 0 ;;
-    frontend/src/core/attachments.ts | frontend/src/core/files.ts) return 0 ;;
+    frontend/src/ui/components/useUndoable.ts | frontend/src/ui/screens/settings/Retention.tsx) return 0 ;;
+    frontend/src/core/attachments.ts | frontend/src/core/files.ts | frontend/src/core/fileTypes.ts) return 0 ;;
+    frontend/src/ui/components/attachments/photo.ts) return 0 ;;
     frontend/electron/sqlite-driver.ts | frontend/electron/node-sqlite-swap.ts | frontend/electron/quitAfterSave.ts) return 0 ;;
     frontend/electron/pageCalls.ts) return 0 ;;
     backend/internal/sync/* | backend/internal/files/* | backend/internal/ddb/* | backend/cmd/retention/*) return 0 ;;
@@ -59,7 +61,9 @@ stored() {
 private() {
   case "$1" in
     frontend/src/core/auth.ts | frontend/src/core/account.ts | frontend/src/core/tokenClaims.ts) return 0 ;;
-    frontend/src/core/signOut.ts | frontend/src/ui/screens/settings/SignOut.tsx | frontend/src/core/telemetry.ts) return 0 ;;
+    frontend/src/core/signOut.ts | frontend/src/core/telemetry.ts) return 0 ;;
+    frontend/src/ui/screens/settings/SignOut.tsx | frontend/src/ui/screens/settings/AccountData.tsx) return 0 ;;
+    .gitleaks.toml) return 0 ;;
     frontend/src/core/diagnosticLog.ts | frontend/src/core/metrickit.ts) return 0 ;;
     frontend/electron/tokens.ts | frontend/electron/security.ts | frontend/electron/identity.ts) return 0 ;;
     frontend/src/ui/app/SwitchAccount.tsx | frontend/src/ui/app/SwitchSheet.tsx | frontend/src/ui/app/diagnostics.ts) return 0 ;;
@@ -153,17 +157,27 @@ first() {
   done <<<"$paths"
 }
 
-# Each of a file's lines that changes, added and removed together, without its whole-line comments. A file that isn't
-# there on one side has no lines there.
-code_at() { { git show "$1:$2" 2>/dev/null || true; } | code; }
+# Whether a file's lines count towards the limit: app or server code, without CSS, words and pictures.
+counts() { [ -n "$1" ] && is_app "$1" && ! plain "$1" && [[ "$1" != *.css ]]; }
+
+# Each of a file's lines that changes, added and removed together, without its whole-line comments. A side with no name,
+# or where the file isn't there, has no lines.
+code_at() { if [ -n "$2" ]; then git show "$1:$2" 2>/dev/null || true; fi | code; }
 changed_lines() { diff <(code_at "$from" "$1") <(code_at "$head" "$2") | grep -c '^[<>]' || true; }
 
 # Whether more lines of app or server code change than a quick look takes in. Stops counting there.
 long() {
-  local status old new total=0
+  local status old new path total=0
   while IFS=$'\t' read -r status old new; do
     new="${new:-$old}" # A file that moved has both names.
-    if ! is_app "$new" && ! is_app "$old" || [[ "$new" == *.css ]]; then continue; fi
+    if [ "$status" = R100 ] && counts "$old" && counts "$new"; then continue; fi
+    # One that moves out of the app loses all its lines there, and one that moves in gains them.
+    counts "$old" || old=""
+    counts "$new" || new=""
+    for path in "$old" "$new"; do
+      # git counts no lines in a binary file, so a changed one is over the limit.
+      if [ -n "$path" ] && [[ $'\n'"$lines"$'\n' == *$'\n-\t-\t'"$path"$'\n'* ]]; then return 0; fi
+    done
     total=$((total + $(changed_lines "$old" "$new")))
     if [ "$total" -gt "$max_lines" ]; then return 0; fi
   done <<<"$moves"
@@ -184,6 +198,7 @@ try() {
 # Into variables first, so that a git command that fails stops the script.
 from="$(git merge-base "$base" "$head")"
 paths="$(git -c core.quotePath=off diff --name-only --no-renames "$from" "$head")"
+lines="$(git -c core.quotePath=off diff --numstat --no-renames "$from" "$head")"
 moves="$(git -c core.quotePath=off diff --name-status -M "$from" "$head")"
 if [ -z "$paths" ]; then
   echo "$head has no committed change since it left $base, so there's nothing to sort." >&2
@@ -191,7 +206,7 @@ if [ -z "$paths" ]; then
 fi
 
 if [ -z "$(first other)" ]; then answer "none: rule 1, only words, pictures, tests or comments change"; fi
-if long; then answer "both: rule 2, more than $max_lines lines of app or server code change"; fi
+if long; then answer "both: rule 2, more than $max_lines lines of app or server code change, or a binary file"; fi
 try both 3 "what's stored" stored
 try both 4 "sign-in and privacy" private
 try both 5 "how we ship" shipping

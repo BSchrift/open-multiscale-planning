@@ -72,8 +72,9 @@ CI checks two things on every pull request, in its `infrastructure` job:
   message.** One that does neither, or gives no reason, fails the job. Taking a test away doesn't count as changing one.
   The app and the server are `backend`, `config` and, in `frontend`, `src`, `electron`, `ios`, `public`, `index.html`,
   `capacitor.config.json` and `vite.config.ts`, without their Markdown, What's new lines and changes to whole-line `//`
-  and `/* */` comments. Merge commits and git's own reverts are left out, and so are commits from before January 2,
-  2027, when this began ([scripts/commit-tests.sh](scripts/commit-tests.sh)).
+  and `/* */` comments. In a file with a backtick or `"""`, comments count too, since its strings can hold lines that look
+  like them. Merge commits and git's own reverts are left out, and so are commits from before January 2, 2027, when this
+  began ([scripts/commit-tests.sh](scripts/commit-tests.sh)).
 - **At least one of the pull request's new or changed unit tests fails against the code as it was before it:** Vitest,
   Go and `infrastructure/test`, where a test that can't compile counts as failing. A pull request that changes no code of
   the app or the server is left out. This one only reports, through January 8, 2027: when all of them pass, or they
@@ -174,7 +175,7 @@ the files the change touches and how much code it changes, and names the rule th
 - **A change can only move up.** Whoever builds or reads it may ask for more review than it was given, never for less. Run
   the script again when the change has grown.
 - **Each round has a fresh reviewer,** never one kept alive.
-- **A change to this file or to [.claude/agents](.claude/agents) gets both,** though it's all words, since every agent
+- **A change to this file, to CLAUDE.md or to anything in `.claude` gets both,** though it's all words, since every agent
   follows them.
 
 They read the code before its description, prove what they doubt, and report the most serious first, with file and line.

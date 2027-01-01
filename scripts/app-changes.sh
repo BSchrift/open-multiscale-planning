@@ -25,13 +25,14 @@ is_app() {
 }
 
 # comments_alone <from> <to> <path>: whether only the file's comments change between two commits, which changes nothing
-# that runs. The file is the same in both once its whole-line comments are out.
+# that runs. The file is the same in both once its whole-line comments are out. They stay in where the file has a string
+# of many lines (` or """), since a line of one can look like a comment.
 # shortcut: reads // and /* */ alone, and only where they start a line; the others when one is stopped wrongly.
 comments_alone() {
   local before after
   before="$(git show "$1:$3" 2>/dev/null | code)" && after="$(git show "$2:$3" 2>/dev/null | code)" && [ "$before" = "$after" ]
 }
-code() { perl -0pe 's{^[ \t]*//+([ \t].*)?\n}{}gm; s{^[ \t]*/\*.*?\*/[ \t]*\n?}{}gms'; }
+code() { perl -0pe 'unless (/`|"""/) { s{^[ \t]*//+([ \t].*)?\n}{}gm; s{^[ \t]*/\*.*?\*/[ \t]*\n?}{}gms }'; }
 
 # app_change <from> <to>, with paths on stdin: prints the first that changes the app or the server, if one does.
 app_change() {

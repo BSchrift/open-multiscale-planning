@@ -49,9 +49,9 @@ describe('scripts/review-sort.sh', { concurrency: 8 }, () => {
 
   // Each rule by a file or two of its own, and what it's told apart from.
   for (const [answer, rule, files] of [
-    ['both', 3, ['frontend/src/core/db.ts', 'frontend/src/core/undo.ts', 'frontend/src/platform/web.ts', 'frontend/electron/sqlite-driver.ts', 'backend/internal/sync/store.go', 'backend/internal/files/sign.go', 'frontend/src/core/clock.ts', 'frontend/src/core/types.ts', 'frontend/src/ui/app/undoHistory.ts', 'frontend/electron/pageCalls.ts', 'backend/internal/ddb/ddb.go', 'backend/cmd/retention/main.go', 'config/retention.yaml', 'config/protocol.yaml']],
-    ['both', 4, ['frontend/src/core/auth.ts', 'frontend/src/core/telemetry.ts', 'frontend/electron/tokens.ts', 'frontend/src/ui/app/SwitchAccount.tsx', 'frontend/src/ui/app/diagnostics.ts', 'backend/internal/account/token.go', 'backend/cmd/account/main.go', 'frontend/src/ui/screens/settings/SignOut.tsx']],
-    ['both', 5, ['frontend/src/core/updates.ts', 'frontend/electron/appUpdates.ts', 'scripts/pipeline.sh', 'scripts/files-key.sh', 'frontend/scripts/sign-release.mjs', '.github/workflows/mac-release.yml', '.github/workflows/testflight.yml', 'scripts/ci-changes.sh', 'scripts/app-changes.sh', 'scripts/review-sort.sh', '.github/workflows/ci.yml', '.github/workflows/author.yml', 'infrastructure/lib/pipeline-stack.ts', 'infrastructure/promote-now/index.mjs', 'frontend/scripts/shell-hash.ts', 'AGENTS.md', '.claude/agents/reviewer.md']],
+    ['both', 3, ['frontend/src/core/db.ts', 'frontend/src/core/undo.ts', 'frontend/src/platform/web.ts', 'frontend/electron/sqlite-driver.ts', 'backend/internal/sync/store.go', 'backend/internal/files/sign.go', 'frontend/src/core/clock.ts', 'frontend/src/core/types.ts', 'frontend/src/ui/app/undoHistory.ts', 'frontend/electron/pageCalls.ts', 'backend/internal/ddb/ddb.go', 'backend/cmd/retention/main.go', 'config/retention.yaml', 'config/protocol.yaml', 'frontend/src/ui/components/attachments/photo.ts', 'frontend/src/core/fileTypes.ts', 'frontend/src/ui/components/useUndoable.ts', 'frontend/src/ui/screens/settings/Retention.tsx']],
+    ['both', 4, ['frontend/src/core/auth.ts', 'frontend/src/core/telemetry.ts', 'frontend/electron/tokens.ts', 'frontend/src/ui/app/SwitchAccount.tsx', 'frontend/src/ui/app/diagnostics.ts', 'backend/internal/account/token.go', 'backend/cmd/account/main.go', 'frontend/src/ui/screens/settings/SignOut.tsx', 'frontend/src/ui/screens/settings/AccountData.tsx', '.gitleaks.toml']],
+    ['both', 5, ['frontend/src/core/updates.ts', 'frontend/electron/appUpdates.ts', 'scripts/pipeline.sh', 'scripts/files-key.sh', 'frontend/scripts/sign-release.mjs', '.github/workflows/mac-release.yml', '.github/workflows/testflight.yml', 'scripts/ci-changes.sh', 'scripts/app-changes.sh', 'scripts/review-sort.sh', '.github/workflows/ci.yml', '.github/workflows/author.yml', 'infrastructure/lib/pipeline-stack.ts', 'infrastructure/promote-now/index.mjs', 'frontend/scripts/shell-hash.ts', 'AGENTS.md', 'CLAUDE.md', '.claude/agents/reviewer.md', '.claude/skills/ponytail/SKILL.md']],
     ['ask', 6, ['backend/internal/gcal/push.go', 'infrastructure/lib/stack.ts', 'infrastructure/bin/app.ts', 'infrastructure/edge-acl/index.mjs', 'infrastructure/test-user/index.mjs', 'config/env/prod.yaml']],
     ['ask', 7, ['frontend/electron/main.ts', 'frontend/ios/App/App/AppDelegate.swift', 'frontend/capacitor.config.json']],
     ['ask', 8, ['frontend/index.html', 'frontend/public/appearance.js', 'frontend/src/main.tsx', 'frontend/src/ui/app/Shell.tsx', 'frontend/src/ui/app/store.tsx', 'frontend/src/ui/app/registry.tsx', 'frontend/src/ui/app/nav.tsx']],
@@ -94,6 +94,35 @@ describe('scripts/review-sort.sh', { concurrency: 8 }, () => {
     assert.match(await sort(), /^quick: rule 11, /);
   });
 
+  it('counts what an app file loses when it moves out of the app, and what one gains when it moves in', async () => {
+    for (const to of ['docs/old.md', 'frontend/src/ui/long.test.tsx', 'frontend/src/ui/long.css']) {
+      const { dir, commit, sort } = await branch({ 'frontend/src/ui/long.tsx': lines(300) });
+      await mkdir(dirname(join(dir, to)), { recursive: true });
+      await rename(join(dir, 'frontend/src/ui/long.tsx'), join(dir, to));
+      await commit({});
+      assert.match(await sort(), /^both: rule 2, /, to);
+    }
+    const { dir, commit, sort } = await branch({ 'docs/old.md': lines(300) });
+    await mkdir(join(dir, 'frontend/src/ui'), { recursive: true });
+    await rename(join(dir, 'docs/old.md'), join(dir, 'frontend/src/ui/long.tsx'));
+    await commit({});
+    assert.match(await sort(), /^both: rule 2, /);
+  });
+
+  it("counts a binary file of the app's as over the limit, since its lines can't be, but not a picture", async () => {
+    const font = 'frontend/src/ui/styles/font.woff2';
+    assert.match(await sorted({ [font]: 'new\0' }), /^both: rule 2, /);
+    assert.match(await sorted({ [font]: 'new\0' }, { [font]: 'old\0' }), /^both: rule 2, /);
+    assert.match(await sorted({ 'frontend/public/icon.png': 'new\0', 'frontend/src/ui/a.tsx': 'a\n' }), /^quick: rule 11, /);
+  });
+
+  it('takes no comments out of a file with a string that can hold lines like them', async () => {
+    for (const [file, quote] of [['frontend/src/ui/a.tsx', '`'], ['frontend/ios/App/App/A.swift', '"""']] as const) {
+      const text = (line: string) => `let a = ${quote}\n// ${line}\n${quote}\n`;
+      assert.doesNotMatch(await sorted({ [file]: text('two') }, { [file]: text('one') }), /^none/, file);
+    }
+  });
+
   it('leaves out a file whose comments alone change', async () => {
     const before = { 'frontend/src/core/sync.ts': '// One.\nconst a = 1;\n' };
     assert.match(await sorted({ 'frontend/src/core/sync.ts': '// Two.\nconst a = 1;\n' }, before), /^none: rule 1, /);
@@ -123,6 +152,28 @@ describe('scripts/review-sort.sh', { concurrency: 8 }, () => {
     await commit({ 'docs/a.md': 'a' });
     assert.match(await sort(), /^none: /);
     await assert.rejects(sort('nowhere'), nothing);
+  });
+
+  // The lists go stale as files are added. A name that suggests a rule gets more than a quick look, or is looked at once
+  // and put here: what Cmd+Z does is undoHistory.ts, DeleteQuestion only asks, and the rest is for tests.
+  const fine = ['frontend/src/core/sync-testing.ts', 'frontend/src/ui/app/undoKeys.ts', 'frontend/src/ui/components/ds/DeleteQuestion.tsx', 'frontend/src/ui/styles/designRules.ts'];
+  it('gives every file whose name suggests a rule more than a quick look', async () => {
+    const files = (await run('git', ['ls-files'], { cwd: repo, maxBuffer: 1 << 24 })).stdout.trim().split('\n');
+    const words = /\.(md|txt|png)$|^docs\/|^\.claude\//;
+    const tests = /\.(test|spec)\.tsx?$|_test\.go$|\/testdata\/|^infrastructure\/test\/|\/(e2e|integration|UITests|Tests)\//;
+    const named = files.filter((f) => /sync|store|undo|delete|retention|auth|sign|account|secret|upload|photo/i.test(f) && !words.test(f) && !tests.test(f));
+    const { git, commit } = await branch();
+    const quick: string[] = [];
+    for (const file of named) await commit({ [file]: 'new\n' });
+    const commits = (await git('rev-list', '--reverse', 'main..work')).stdout.trim().split('\n');
+    const dir = (await git('rev-parse', '--show-toplevel')).stdout.trim();
+    for (let i = 0; i < named.length; i += 8) {
+      await Promise.all(named.slice(i, i + 8).map(async (file, n) => {
+        const { stdout } = await run('bash', [script, `${commits[i + n]}^`, commits[i + n]!], { cwd: dir });
+        if (/^(quick|none)/.test(stdout)) quick.push(file);
+      }));
+    }
+    assert.deepEqual(quick.sort(), fine);
   });
 
   // A file renamed away from a rule would quietly get less review.

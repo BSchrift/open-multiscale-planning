@@ -1,10 +1,10 @@
-// Adds or edits a milestone: a popover on desktop, a sheet on phone. Adding stays open with the last one named.
+// Adds or edits a milestone: a popover on desktop, a sheet on phone. Adding stays open for the next one.
 // Editing previews what a new date does to the project's status, and holds Mark done, Mark not done and Drop. Its fields
 // wait for Save, and Esc or a click outside keeps any changes rather than dropping them.
 
 import { useId, useState } from 'react';
 import type { FormEvent } from 'react';
-import { formatDate, isDay, today } from '../../../core/dates';
+import { formatDate, isDay, nowInstant, today } from '../../../core/dates';
 import {
   applyPlanChange,
   doneInPlan,
@@ -23,10 +23,12 @@ import {
 import type { PlanChange, PlanContext, ProjectPlan } from '../../../core/plan';
 import { status, withStatusLine } from '../../../core/status';
 import type { Milestone } from '../../../core/types';
+import { recorded } from '../../../core/undo';
 import { useMutation } from '../../app/store';
 import { MilestoneDiamond } from '../MilestoneDiamond';
 import type { DiamondState } from '../MilestoneDiamond';
 import { Popover } from '../Popover';
+import { useToast } from '../Toast';
 import { DropMilestone } from './DropMilestone';
 import { UNSAVED, useLeave } from './useLeave';
 import { usePlanChange } from './usePlanChange';
@@ -105,13 +107,14 @@ function Fields(props: {
   const [error, setError] = useState('');
   const phone = useApp().layout === 'phone';
   const tie = useFieldError(error !== UNSAVED && error !== NOT_ADDED && error);
-  const [last, setLast] = useState('');
+  const toast = useToast();
+  const [added, setAdded] = useState(false);
 
   const add = useMutation(async (w, title: string) => {
-    await w.create('milestone', { project_id: plan.project.id, title, due, start: start || null, added_on: on });
+    const id = await w.create('milestone', { project_id: plan.project.id, title, due, start: start || null, added_on: on });
     // Project end stays last, so a date past the end moves it.
-    if (due > plan.project.end) await applyPlanChange(w, moveDone(plan, due, ctx));
-    return true;
+    const moved = due > plan.project.end ? (await applyPlanChange(w, moveDone(plan, due, ctx))).writes : [];
+    return { id, step: await recorded(w.sql, { writes: [...moved, { type: 'milestone', id, fields: { deleted_at: nowInstant(ctx.clock) } }] }) };
   });
 
   const met = !!m && msReached(plan, m);
@@ -123,7 +126,7 @@ function Fields(props: {
   const draft: Milestone = m ?? { id: 'new', project_id: plan.project.id, title: name, due };
   const warnings = dateValid && (!m || dateChanged) ? milestoneWarnings({ ...plan, milestones: m ? plan.milestones : [...plan.milestones, draft] }, draft.id, due, ctx) : [];
   const { saveRef } = useLeave(m ? name !== m.title || dateChanged || start !== (m.start ?? '') : !!name.trim(), onClose, setError, m ? UNSAVED : NOT_ADDED);
-  const idle = !!last && !name.trim();
+  const idle = added && !name.trim();
 
   const save = async (event: FormEvent) => {
     event.preventDefault();
@@ -133,12 +136,14 @@ function Fields(props: {
     if (start && start > (due || (m ? effectiveDue(plan, m, ctx) : ''))) return setError('A start date has to be on or before the due date.');
     // A failed save keeps the form as it was, and has said so.
     if (!m) {
-      if (!(await add.run(title))) return;
+      const done = await add.run(title);
+      if (!done) return;
       setName('');
       setDue('');
       setStart('');
       setStartOpen(false);
-      setLast(title);
+      setAdded(true);
+      toast.show(`Added ${title}.`, { step: { name: 'Add milestone', subject: { type: 'milestone', id: done.id }, ...done.step } });
       return;
     }
     const writes = [{ type: 'milestone' as const, id: m.id, fields: { title, start: start || null } }, ...(moved?.writes ?? [])];
@@ -148,11 +153,12 @@ function Fields(props: {
   const togglePlan = async () => {
     if (!m) return;
     const change = withStatusLine(plan, toggleInPlan(plan, m.id, stretch, ctx), ctx);
-    if (await apply(() => change)) setDue(withChange(plan, change).milestones.find((x) => x.id === m.id)?.due ?? '');
+    const words = msInPlan(plan, m, stretch) ? `Removed ${m.title} from this plan.` : `Added ${m.title} to this plan.`;
+    if (await apply(() => change, { message: words, name: 'In this plan', subject: { type: 'milestone', id: m.id } })) setDue(withChange(plan, change).milestones.find((x) => x.id === m.id)?.due ?? '');
   };
 
-  const after = (make: () => PlanChange) => async () => {
-    if (await apply(make)) onClose();
+  const mark = (as: 'done' | 'not done', make: typeof markMilestoneNotMet) => async () => {
+    if (await apply(() => withStatusLine(plan, make(plan, m!.id, ctx), ctx), { message: `Marked ${m!.title} ${as}.`, name: `Mark ${as}`, subject: { type: 'milestone', id: m!.id } })) onClose();
   };
 
   return (
@@ -215,9 +221,6 @@ function Fields(props: {
           {w}
         </div>
       ))}
-      <div className="small quiet" role="status">
-        {last && `Added ${last}.`}
-      </div>
       <div className="row">
         <Button ref={saveRef} variant="primary" size="compact" className="grow" type="submit">
           {m ? 'Save' : 'Add'}
@@ -240,12 +243,12 @@ function Fields(props: {
           )}
           <div className="row">
             {!met && live.length === 0 && (
-              <Button size="compact" type="button" onClick={after(() => withStatusLine(plan, markMilestoneDone(plan, m.id, {}, ctx), ctx))}>
+              <Button size="compact" type="button" onClick={mark('done', (p, id, c) => markMilestoneDone(p, id, {}, c))}>
                 Mark done
               </Button>
             )}
             {!!m.met_at && live.length === 0 && (
-              <Button size="compact" type="button" onClick={after(() => withStatusLine(plan, markMilestoneNotMet(plan, m.id, ctx), ctx))}>
+              <Button size="compact" type="button" onClick={mark('not done', markMilestoneNotMet)}>
                 Mark not done
               </Button>
             )}

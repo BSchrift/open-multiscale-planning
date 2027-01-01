@@ -71,6 +71,9 @@ describe.each(['desktop', 'phone'] as const)('A project’s popup on %s', (layou
     await userEvent.click(await within(dialog).findByRole('button', { name: 'Resume' }));
     expect(await screen.findByText('Resumed Paint the shed.')).toBeVisible();
     expect(await state(t)).toBe('active');
+    // Each replan is kept with the project, and the popup doesn't list them.
+    expect((await getRecord(t.db, 'project', 'p1'))?.slip_log).toHaveLength(2);
+    expect(within(dialog).queryByText(/: Paused\./)).toBeNull();
   });
 
   it('a done project keeps its fields, and a new end date is saved without counting as replanning', async () => {

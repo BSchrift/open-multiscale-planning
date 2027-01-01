@@ -503,6 +503,38 @@ describe('the Now card', () => {
 
 describe("Capture's attachments", () => {
   for (const layout of ['desktop', 'phone'] as const) {
+    it(`are said to be left out before a project, a practice or a goal is made, and Back has them still (${layout})`, async () => {
+      const t = await renderScreen('capture', {
+        layout,
+        sync: server().sync,
+        presentation: 'overlay',
+        seed: (w) => setMeta(w.sql, META.lastSyncAt, '2026-11-02T19:00:00Z'),
+      });
+      const capture = await screen.findByRole('dialog', { name: 'Capture' });
+      await userEvent.type(within(capture).getByRole('combobox', { name: /^Capture to/ }), 'Fix the gate');
+      await userEvent.click(within(capture).getByRole('button', { name: 'Add details' }));
+      const section = () => within(capture).getByRole('region', { name: 'Attachments' });
+      await within(section()).findByRole('button', { name: 'Add file' });
+      fireEvent.change(within(section()).getByLabelText('Add file', { selector: 'input' }), { target: { files: [pdfFile()] } });
+      await within(section()).findByText('Uploads when you save');
+      // A press within half a second of a list opening does nothing, so a second goes by before each.
+      let skew = 0;
+      const real = performance.now.bind(performance);
+      vi.spyOn(performance, 'now').mockImplementation(() => real() + skew);
+      const settled = () => void (skew += 1000);
+      for (const kind of ['Project', 'Practice', 'Goal']) {
+        settled();
+        await userEvent.click(within(capture).getByRole('button', { name: /^Make it a…/ }));
+        settled();
+        await userEvent.click(within(screen.queryByRole('menu') ?? screen.getByRole('dialog', { name: 'Make it a' })).getByText(kind));
+        expect(within(capture).getByText('Leaves out 1 attachment')).toBeVisible();
+        settled();
+        await userEvent.click(within(capture).getByRole('button', { name: 'Back' }));
+        expect(within(section()).getByRole('button', { name: 'Remove Lease.pdf' })).toBeVisible();
+      }
+      expect(await listRecords(t.db, 'project')).toEqual([]);
+    });
+
     it(`wait until the task is saved, then go in with it, a photo and a file kept to upload (${layout})`, async () => {
       const { sync } = server();
       const t = await renderScreen('capture', {

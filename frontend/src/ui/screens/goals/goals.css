@@ -34,10 +34,6 @@
   margin-top: var(--space-1);
 }
 
-[data-layout] .changeline:empty {
-  display: none;
-}
-
 /* A project's own page. Its name takes focus as it opens, so a screen reader starts there, and there's nothing to press. */
 [data-layout] .projectpage h1:focus,
 [data-layout] .ppnotes h2:focus {
@@ -167,8 +163,8 @@
   box-shadow: var(--shadow-1);
 }
 
-/* A late milestone's question, at the foot of its card, and what its answer did, in its place. */
-[data-layout] .msgroup > :is(.fixpanel, .changeline) {
+/* A late milestone's question, at the foot of its card. */
+[data-layout] .msgroup > .fixpanel {
   padding: var(--space-3);
   border: 0;
   border-top: var(--border-hairline) solid var(--hairline);

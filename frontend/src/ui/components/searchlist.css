@@ -241,11 +241,39 @@
   color: var(--danger);
 }
 
-/* A group kept at the foot, under a rule. */
+/* A closing project's Mark done, set apart from the places under it by more than its colour. */
+[data-layout] .pkopt.did {
+  font-weight: var(--fw-strong);
+}
+
+/* A group kept at the head over a rule, or at the foot under one, while the others scroll between. */
 [data-layout] .pkpinned {
+  flex: none;
+}
+
+[data-layout] .pkpinned.head {
+  margin-bottom: var(--space-1);
+  padding-bottom: var(--space-1);
+  border-bottom: 1px solid var(--hairline);
+}
+
+[data-layout] .pkpinned.foot {
   margin-top: var(--space-1);
   padding-top: var(--space-1);
   border-top: 1px solid var(--hairline);
+}
+
+/* In a phone's sheet too: the list as a whole scrolled there, and took what was pinned off the screen with it. */
+[data-layout='phone'] .pksheet:not(.whole) .pkopts.haspinned {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+[data-layout='phone'] .pksheet:not(.whole) .pkscroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
 }
 
 /* A row's second cell (SearchList's grid), such as Pick's week chip, with a ring while the arrows have it. */

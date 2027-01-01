@@ -76,6 +76,8 @@ async function tagAndSave(page: Page, phone: boolean, form: Locator, field: Loca
   const fill = form.locator('.tagfillslayer .tagfill');
   await expect(fill).toHaveText('#errands');
   await expect(field).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  // The layer's own letters are see-through whatever the form colors its fields, or a long title shows twice.
+  await expect(form.locator('.tagfillslayer')).toHaveCSS('-webkit-text-fill-color', 'rgba(0, 0, 0, 0)');
   const [at, drawn] = await Promise.all([field.boundingBox(), fill.boundingBox()]);
   expect(drawn!.y).toBeGreaterThan(at!.y);
   expect(drawn!.y + drawn!.height).toBeLessThan(at!.y + at!.height);
@@ -86,6 +88,30 @@ async function tagAndSave(page: Page, phone: boolean, form: Locator, field: Loca
 }
 
 const TITLE = 'Order rye flour';
+
+test("phone: a project's Add task has nothing under its docked buttons with the keyboard up", async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone', 'Only the phone docks them.');
+  await open(page);
+  const scope = await openProject(page, true, 'Learn to bake bread', 'Rye bread');
+  await scope.getByRole('button', { name: 'Add task to First loaf' }).click();
+  const form = page.getByRole('dialog', { name: 'Add task' });
+  await expect(form.getByLabel('Title')).toBeFocused();
+  // As the keyboard leaves it: the sheet ends above it, with more in the form than there's room for.
+  await page.evaluate((px) => {
+    document.documentElement.style.setProperty('--keyboard', `${px}px`);
+    document.documentElement.style.setProperty('--viewport', `${innerHeight - px}px`);
+  }, 376);
+  await screenStill(page);
+  await shoot(page, 'add-task-docked-phone');
+  // Their row's shadow, in the sheet's color, reaches the sheet's bottom edge, and there's more of the form to hide.
+  const { uncovered, hidden } = await form.evaluate((sheet) => {
+    const row = sheet.querySelector('form > .row:last-child')!;
+    const [, y, , spread] = getComputedStyle(row).boxShadow.match(/-?[\d.]+px/g)!.map(parseFloat);
+    return { uncovered: sheet.getBoundingClientRect().bottom - (row.getBoundingClientRect().bottom + y! + spread!), hidden: sheet.scrollHeight - sheet.clientHeight };
+  });
+  expect(hidden).toBeGreaterThan(0);
+  expect(uncovered).toBeLessThanOrEqual(0.5);
+});
 
 test("a project's Add task takes a tag typed in its title", async ({ page }, info) => {
   const phone = info.project.name === 'phone';

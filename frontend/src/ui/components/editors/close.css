@@ -318,7 +318,7 @@
   align-items: flex-start;
 }
 
-/* The list of places (PlacePicker.tsx): fixed under its row on desktop, the places scrolling over Mark done and
+/* The list of places (PlacePicker.tsx): fixed under its row on desktop, the places scrolling between Mark done and
    Delete. */
 [data-layout='desktop'] .plpop {
   position: fixed;

@@ -1,0 +1,1 @@
+On the phone, a long title in a project's Add task is no longer drawn twice.

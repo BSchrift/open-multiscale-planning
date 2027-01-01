@@ -393,7 +393,7 @@ jobs:
       matrix:
         extensions: [NO, YES]
     # About 80 minutes each on the Xcode 27 image, its build about 13 of them: each test runs in one build only, a
-    # file's tests with the extensions off where it says so, to even the two out. With them off, 5 of them rehearse the
+    # file's tests with the extensions off where it says so, to even the two out. With them off, 6 of them rehearse the
     # nightly performance test. Plus up to 11 when a test on the real clock reaches its seed in the last ten minutes of
     # a day (UTC), which it waits out, and more on a slow runner.
     timeout-minutes: 120

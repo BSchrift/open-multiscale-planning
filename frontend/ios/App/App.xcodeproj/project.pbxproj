@@ -52,6 +52,7 @@
 		A1B2C3D4E5F6000000000323 /* TodayBlocksUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000303 /* TodayBlocksUITests.swift */; };
 		A1B2C3D4E5F6000000000324 /* WeekUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000304 /* WeekUITests.swift */; };
 		A1B2C3D4E5F6000000000325 /* PlanningUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000305 /* PlanningUITests.swift */; };
+		A1B2C3D4E5F60000000003F7 /* ScrollUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60000000003F6 /* ScrollUITests.swift */; };
 		A1B2C3D4E5F6000000000326 /* GoalsUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000306 /* GoalsUITests.swift */; };
 		A1B2C3D4E5F6000000000327 /* TaskUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000307 /* TaskUITests.swift */; };
 		A1B2C3D4E5F6000000000328 /* SettingsUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000308 /* SettingsUITests.swift */; };
@@ -133,6 +134,7 @@
 		A1B2C3D4E5F6000000000303 /* TodayBlocksUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayBlocksUITests.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F6000000000304 /* WeekUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeekUITests.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F6000000000305 /* PlanningUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanningUITests.swift; sourceTree = "<group>"; };
+		A1B2C3D4E5F60000000003F6 /* ScrollUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScrollUITests.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F6000000000306 /* GoalsUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoalsUITests.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F6000000000307 /* TaskUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaskUITests.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F6000000000308 /* SettingsUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsUITests.swift; sourceTree = "<group>"; };
@@ -255,6 +257,7 @@
 				A1B2C3D4E5F6000000000303 /* TodayBlocksUITests.swift */,
 				A1B2C3D4E5F6000000000304 /* WeekUITests.swift */,
 				A1B2C3D4E5F6000000000305 /* PlanningUITests.swift */,
+				A1B2C3D4E5F60000000003F6 /* ScrollUITests.swift */,
 				A1B2C3D4E5F6000000000306 /* GoalsUITests.swift */,
 				A1B2C3D4E5F6000000000307 /* TaskUITests.swift */,
 				A1B2C3D4E5F6000000000308 /* SettingsUITests.swift */,
@@ -481,6 +484,7 @@
 				A1B2C3D4E5F6000000000323 /* TodayBlocksUITests.swift in Sources */,
 				A1B2C3D4E5F6000000000324 /* WeekUITests.swift in Sources */,
 				A1B2C3D4E5F6000000000325 /* PlanningUITests.swift in Sources */,
+				A1B2C3D4E5F60000000003F7 /* ScrollUITests.swift in Sources */,
 				A1B2C3D4E5F6000000000326 /* GoalsUITests.swift in Sources */,
 				A1B2C3D4E5F6000000000327 /* TaskUITests.swift in Sources */,
 				A1B2C3D4E5F6000000000328 /* SettingsUITests.swift in Sources */,

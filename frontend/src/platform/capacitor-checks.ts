@@ -15,7 +15,7 @@ import { nextStretch } from '../core/plan';
 import { weekPlanningId, weekPlanningTitle } from '../core/planning';
 import { applyAsLaunched, historyChanges } from '../core/history-testing';
 import { KEEP, KEPT } from '../core/perf';
-import { applyRemote, getSettings, outcomeId, setWeekPick, transact, updateSettings, weekPlanId } from '../core/records';
+import { applyRemote, getRecord, getSettings, outcomeId, setWeekPick, transact, updateSettings, weekPlanId } from '../core/records';
 import type { Writer } from '../core/records';
 import type { Retention } from '../core/retention';
 import type { Fields, LocalDate, Reminder } from '../core/types';
@@ -486,6 +486,42 @@ button('Seed goals overdue', () =>
     },
   }),
 );
+// Pages longer than the screen, to scroll (ScrollUITests.swift): a project with seven tasks to do and twelve done, and
+// one past its end date with one task, whose page is only a little too long.
+button('Seed long project', () =>
+  seed(platform.db, [], [], [], {
+    more: async (w, s) => {
+      await w.set('project', s.project, { start: addDays(s.on, -30) });
+      for (let i = 1; i <= 7; i++) await w.create('task', { kind: 'project', project_id: s.project, milestone_id: null, title: `Shape loaf ${i}`, estimate_min: 30 });
+      for (let i = 1; i <= 12; i++)
+        await w.create('task', { kind: 'project', project_id: s.project, milestone_id: null, title: `Weigh loaf ${i}`, estimate_min: 30, done_at: toInstant(s.now - (40 - i) * 24 * 60 * MINUTE_MS) });
+      const goal = (await getRecord(w.sql, 'project', s.project))?.objective_id ?? null;
+      const late = await w.create('project', { objective_id: goal, title: 'Build a proofing box', state: 'active', start: addDays(s.on, -30), end: addDays(s.on, -2) });
+      await w.create('task', { kind: 'project', project_id: late, milestone_id: null, title: 'Cut the plywood', estimate_min: 60 });
+    },
+  }),
+);
+button('Seed long goal', () =>
+  seed(platform.db, [], [], [], {
+    more: async (w, s) => {
+      const goal = (await getRecord(w.sql, 'project', s.project))?.objective_id ?? null;
+      for (let i = 1; i <= 12; i++) await w.create('project', { objective_id: goal, title: `Oven project ${i}`, state: 'active', start: addDays(s.on, -3), end: addDays(s.on, 20 + i) });
+    },
+  }),
+);
+// PROBE
+button('Hold a row that goes', async () => {
+  for (const [text, ms] of [['Hold me', 300], ['Tap me', 0]] as const) {
+    const row = document.createElement('p');
+    row.textContent = text;
+    row.style.cssText = 'height: 90px; background: #ddd';
+    row.addEventListener('pointerdown', () => void setTimeout(() => row.remove(), ms));
+    for (const k of ['touchmove', 'touchend', 'touchcancel', 'pointerup', 'pointercancel']) row.addEventListener(k, () => log(`heard ${text} row ${k}`));
+    document.body.prepend(row);
+  }
+  for (const k of ['pointerdown', 'pointerup', 'pointercancel', 'touchstart', 'touchend', 'touchcancel', 'lostpointercapture']) window.addEventListener(k, () => log(`heard window ${k}`));
+  return 'holding';
+});
 // A practice with no goal, Stretch, 15 minutes every day around 7am, and a goal with nothing under it to link it to
 // (GoalsUITests.swift).
 button('Seed goals practice', () =>

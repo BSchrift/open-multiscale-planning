@@ -212,7 +212,7 @@ the wait for a runner, from `gh run list --workflow ci.yml --status success` and
 | e2e-browser | yes | `scripts/e2e.sh browser`: the motion spec on a production build in phone WebKit, then screens and journeys, desktop Chromium and phone WebKit, now as three shards (see below) | 32.2 min on one runner | 41.0 min on one runner |
 | e2e-stack | yes | `scripts/e2e.sh stack`: two signed-in browsers, and the five-year journey | 7.8 min | 8.7 min |
 | e2e-compat | yes | `scripts/e2e.sh compat`: the last release's web bundle beside this one, then on a PR this one beside itself on one device, about 3.5 minutes more than the times here | 4.0 min | 4.3 min |
-| e2e-staging-retention | yes | `RETENTION=staging scripts/e2e.sh stack compat`: both with staging's retention of minutes | 10.5 min | 11.8 min |
+| e2e-staging-retention | yes | `RETENTION=staging scripts/e2e.sh stack compat`: both with staging's retention of minutes, and on a PR this bundle beside itself as above, about 3.5 minutes more | 10.5 min | 11.8 min |
 | e2e-electron | yes | `scripts/e2e.sh electron`: the Mac app's own specs and the journeys, under xvfb | 4.3 min | 4.5 min |
 | e2e-electron-screens | no | `scripts/e2e.sh electron-screens`: the desktop screen specs in the Mac app, under xvfb, in four shards of one app at a time | 4.7 min, its longest shard on 21 December | — |
 | ios-simulator (NO) | no | `make test-ios` with the extensions off, on macOS | 30.4 min | 33.5 min |

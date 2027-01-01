@@ -849,7 +849,9 @@ test.describe('one device', () => {
     let page = await launch(context, 'new', errors);
     await openSeeded(page, [
       ...week,
-      ...keptSample('2026-10-26'),
+      // Its sessions stay as long as prod keeps them, two years, and Look back reads eight weeks. Built for staging, both
+      // bundles keep one 14 minutes (config/retention.yaml), so the relaunch's expiry pass took them, and the step went too.
+      ...keptSample('2026-10-26').map((r) => (r.type === 'time_block' || r.type === 'block_outcome' ? { ...r, old: true as const, fields: { ...r.fields, expires_at: '2028-10-26T00:00:00Z' } } : r)),
       { type: 'week_plan', id: `week:${WEEK}`, fields: { finished_at: null } },
       { type: 'task', id: 'look-inbox', fields: { kind: 'inbox', title: 'Ring the dentist' } },
     ]);

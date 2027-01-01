@@ -37,17 +37,17 @@ async function branch(date = '2027-01-02T08:00:01Z') {
   await commit('Begin', 'README.md');
   await git('switch', '-q', '-c', 'work');
   /** The script's exit code and what it printed, for the branch's commits. */
-  const check = async () => {
+  const check = async (base = 'main', head = 'work', cwd = dir) => {
     const summary = join(dir, '.git/summary');
     await writeFile(summary, '');
     const env = { PATH: process.env.PATH, GITHUB_STEP_SUMMARY: summary };
-    const { code, stdout } = await run('bash', [script, 'main', 'work'], { cwd: dir, env }).then(
+    const { code, stdout } = await run('bash', [script, base, head], { cwd, env }).then(
       (r) => ({ code: 0, stdout: r.stdout }),
       (e: { code: number; stdout: string }) => ({ code: e.code, stdout: e.stdout }),
     );
     return { code, stdout, summary: await readFile(summary, 'utf8') };
   };
-  return { git, write, commit, check };
+  return { dir, git, write, commit, check };
 }
 
 describe('scripts/commit-tests.sh', { concurrency: true }, () => {
@@ -94,7 +94,7 @@ describe('scripts/commit-tests.sh', { concurrency: true }, () => {
     await commit('Tidy up', 'docs/testing.md', 'scripts/e2e.sh', 'backend/README.md', 'frontend/src/whatsNew/202701011200.txt');
     const { code, stdout } = await check();
     assert.equal(code, 0);
-    assert.match(stdout, /Looked at 1 commits/);
+    assert.match(stdout, /Looked at 1\./);
   });
 
   it('passes one that changes comments alone, and stops one that changes the code beside them', async () => {
@@ -112,6 +112,38 @@ describe('scripts/commit-tests.sh', { concurrency: true }, () => {
     assert.equal(code, 1);
     assert.match(stdout, /Move it/);
     assert.doesNotMatch(stdout, /Say it better/);
+  });
+
+  it('stops a change to the code under an empty comment line', async () => {
+    const { write, commit, check } = await branch();
+    await write({ 'backend/a.go': 'package a\n\n// One.\n//\nvar a = 1\n' });
+    await commit('Begin\n\nNo new test: nothing runs yet.');
+    await write({ 'backend/a.go': 'package a\n\n// One.\n//\nvar a = 2\n' });
+    await commit('Count from two');
+    assert.equal((await check()).code, 1);
+  });
+
+  it("passes git's own revert of a commit, and stops one that only has its title", async () => {
+    const { git, commit, check } = await branch();
+    await commit('Sync sooner\n\nNo new test: to try it.', 'frontend/src/core/sync.ts');
+    await git('revert', '--no-edit', 'HEAD');
+    assert.equal((await check()).code, 0);
+    await commit('Revert "Sync sooner"', 'frontend/src/core/sync.ts');
+    assert.equal((await check()).code, 1);
+  });
+
+  it("fails when it can't see the commits: a base that isn't there, or a clone without the whole history", async () => {
+    const { dir, commit, check } = await branch();
+    await commit('Sync sooner', 'frontend/src/core/sync.ts');
+    await commit('Write it down', 'docs/sync.md');
+    const missing = await check('nowhere');
+    assert.notEqual(missing.code, 0);
+    assert.equal(missing.summary, '');
+    const shallow = join(dir, '.git/shallow-clone');
+    await run('git', ['clone', '-q', '--depth', '1', '--no-single-branch', `file://${dir}`, shallow]);
+    const cut = await check('origin/main', 'origin/work', shallow);
+    assert.equal(cut.code, 2);
+    assert.match(cut.summary, /whole history/);
   });
 
   it('passes one that says why it needs no new test, and stops one whose reason is empty', async () => {
@@ -148,7 +180,7 @@ describe('scripts/commit-tests.sh', { concurrency: true }, () => {
     await commit('Sync sooner', 'frontend/src/core/sync.ts');
     const { code, stdout } = await check();
     assert.equal(code, 0);
-    assert.match(stdout, /Looked at 0 commits/);
+    assert.match(stdout, /^This pull request has no commit to look at/);
   });
 
   it("runs in the infrastructure job, which has to pass, on a pull request's own commits", async () => {

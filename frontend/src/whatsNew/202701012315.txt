@@ -1,0 +1,1 @@
+Two photos picked one after the other in Capture, or just before Save, both go in now.

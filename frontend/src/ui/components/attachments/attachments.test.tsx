@@ -504,6 +504,22 @@ describe('attachments in the popup', () => {
     expect(said).toHaveBeenCalledWith('Reading a file kept here failed', expect.any(Error));
   });
 
+  it('adds two files picked close together, whichever is kept first', async () => {
+    const { t, section } = await open({ sync: server().sync });
+    const input = () => within(section).getByLabelText('Add file', { selector: 'input' });
+    await within(section).findByRole('button', { name: 'Add file' });
+    const { put } = t.platform.files;
+    const keep: (() => void)[] = [];
+    t.platform.files.put = (id, file) => new Promise((resolve) => keep.push(() => void put(id, file).then(resolve)));
+    fireEvent.change(input(), { target: { files: [pdfFile('First.pdf')] } });
+    fireEvent.change(input(), { target: { files: [pdfFile('Second.pdf')] } });
+    await waitFor(() => expect(keep).toHaveLength(2));
+    await act(async () => keep[1]!());
+    await act(async () => keep[0]!());
+    await waitFor(async () => expect((await listRecords(t.db, 'attachment')).map((a) => a.name).sort()).toEqual(['First.pdf', 'Second.pdf']));
+    expect(t.platform.files.kept.size).toBe(2);
+  });
+
   it('looks whether a file added here is lost as its row shows, and not while the store cannot say', async () => {
     const missing = vi.fn(async () => undefined);
     const s = server();

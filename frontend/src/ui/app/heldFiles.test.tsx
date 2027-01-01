@@ -7,7 +7,8 @@ import { fixedClock } from '../../core/clock';
 import { noteId, saveAsNote, toTask } from '../../core/memos';
 import { applyPlanChange } from '../../core/plan';
 import { transact } from '../../core/records';
-import { followUnsaved, forgetHeldFiles, forgetUnsaved, fromCapture, holdInCapture, holdUnsaved, loadHeldFiles, unsavedOf, useHeldFiles } from './heldFiles';
+import type { Writer } from '../../core/records';
+import { followUnsaved, forgetHeldFiles, forgetUnsaved, fromCapture, holdInCapture, holdUnsaved, loadHeldFiles, tryUnsaved, unsavedOf, useHeldFiles } from './heldFiles';
 import { forgetScreenState } from './screenState';
 import { AppProvider } from './store';
 import { ToastProvider } from '../components/Toast';
@@ -109,6 +110,43 @@ describe('the names of files not saved', () => {
     expect(names(note)).toEqual([]);
     await act(() => transact(db, clock, (w) => applyPlanChange(w, redo)));
     await waitFor(() => expect(names(note)).toEqual(['Hinge.jpg']));
+  });
+
+  it('are found however often a note and a task become each other, and however far Undo goes back', async () => {
+    const db = await shell();
+    const change = <T,>(run: (w: Writer) => Promise<T>) => act(() => transact(db, clock, run));
+    const makeTask = (note: string) =>
+      change(async (w) => {
+        const done = await toTask(w, note, { title: 'The hinge', body: null }, clock);
+        followUnsaved(note, done.taskId);
+        return done;
+      });
+    // A note made a task, then saved as a note again.
+    act(() => hold('m1', 'Hinge.jpg'));
+    const first = await makeTask('m1');
+    await waitFor(() => expect(names(first.taskId)).toEqual(['Hinge.jpg']));
+    await change((w) => saveAsNote(w, first.taskId, clock));
+    await waitFor(() => expect(names(noteId(first.taskId))).toEqual(['Hinge.jpg']));
+    // A task saved as a note, made a task, then Undo twice.
+    act(() => hold('t1', 'Gate.jpg'));
+    const saved = await change((w) => saveAsNote(w, 't1', clock));
+    await waitFor(() => expect(names(noteId('t1'))).toEqual(['Gate.jpg']));
+    const again = await makeTask(noteId('t1'));
+    await waitFor(() => expect(names(again.taskId)).toEqual(['Gate.jpg']));
+    await change((w) => applyPlanChange(w, again.reverse));
+    await waitFor(() => expect(names(noteId('t1'))).toEqual(['Gate.jpg']));
+    await change((w) => applyPlanChange(w, saved));
+    await waitFor(() => expect(names('t1')).toEqual(['Gate.jpg']));
+  });
+
+  it('on a note that was a task, go back to it with Undo, and may be tried again wherever they go', async () => {
+    const db = await shell();
+    const saved = await act(() => transact(db, clock, (w) => saveAsNote(w, 't1', clock)));
+    act(() => (hold(noteId('t1'), 'Hinge.jpg'), tryUnsaved(noteId('t1'), 'Hinge.jpg=')));
+    expect(unsavedOf(noteId('t1'))[0]!.trying).toBe(true);
+    await act(() => transact(db, clock, (w) => applyPlanChange(w, saved)));
+    await waitFor(() => expect(names('t1')).toEqual(['Hinge.jpg']));
+    expect(unsavedOf('t1')[0]!.trying).toBeFalsy();
   });
 
   it('go with a note made a task again, and back with Undo', async () => {

@@ -64,7 +64,7 @@ import type { Fields, LocalDate, Minutes } from '../../../core/types';
 import { recorded } from '../../../core/undo';
 import { plural } from '../../../core/words';
 import { useDrawNow } from '../../app/drawNow';
-import { fromCapture, holdInCapture, holdOnlyInCapture } from '../../app/heldFiles';
+import { addAgain, fromCapture, holdInCapture, holdOnlyInCapture } from '../../app/heldFiles';
 import type { KeptFile } from '../../app/heldFiles';
 import { useOptionalNav } from '../../app/nav';
 import type { Nav } from '../../app/nav';
@@ -312,15 +312,23 @@ export function Capture(props: {
   list?: boolean | undefined;
 }) {
   const { layout, slot } = props;
-  // While the files it saves are being kept, only Cancel closes it: one that can't be kept stays here to try again.
-  const filing = useRef(false);
+  // While a file picked is being read, or what it saves being kept, only Cancel closes it, as the file would go with it.
+  // Anything else says so, and it closes once what was being read is in. Each by its name.
+  const reading = useRef(new Map<Promise<boolean>, string>());
+  const filing = useRef('');
+  const closing = useRef(false);
   const closeNow = props.close;
   const close = useCallback(() => {
-    if (!filing.current) closeNow();
+    const [read] = reading.current.values();
+    if (!filing.current && !read) return closeNow();
+    closing.current = !filing.current;
+    tell.current(filing.current ? `Still saving ${filing.current}.` : `Still adding ${read}.`);
   }, [closeNow]);
   const nav = useOptionalNav();
   const today = useToday();
   const toast = useToast();
+  const tell = useRef(toast.show);
+  tell.current = toast.show;
   const { platform, clock } = useApp();
   const allProjects = useQuery((sql) => listRecords(sql, 'project'), []).data;
   const allGoals = useQuery((sql) => listRecords(sql, 'objective'), []).data;
@@ -420,9 +428,14 @@ export function Capture(props: {
   /** Opened with files, they come first, in view on a phone too, and stay there, as in a task's popup. */
   const [filesFirst] = useState(filesWere.length + missingWere.length > 0);
   const [drafts, setDrafts] = useState(filesWere);
+  const [saving, setSaving] = useState(false);
   // Those only said to be missing, until they're picked again or dismissed.
   const [missing, setMissing] = useState(missingWere);
-  const putDrafts = (next: NewAttachment[]) => {
+  // As they are now, for a save that waited for one: what it began with was drawn before.
+  const draftsNow = useRef(drafts);
+  const putDrafts = (change: (all: readonly NewAttachment[]) => NewAttachment[]) => {
+    if (cancelled.current) return;
+    const next = (draftsNow.current = change(draftsNow.current));
     setDrafts(next);
     setMissing((all) => all.filter((m) => !next.some((a) => a.kind !== 'link' && m.kind !== 'link' && a.sha256 === m.sha256)));
   };
@@ -451,6 +464,22 @@ export function Capture(props: {
     if (whole || notes.trim() || files.length) keep({ ...keeping, text: whole, ...(files.length ? { files } : {}), ...(aside ? { before: aside } : {}) });
     else if (kept !== aside) keep(aside);
   }, [whole, notes, where, milestone, links, step, fields, drafts, missing]);
+  // After the files just read are in the draft, above.
+  const [readIn, setReadIn] = useState(false);
+  useEffect(() => {
+    if (readIn) closeNow();
+  }, [readIn, closeNow]);
+  const onReading = (name: string, added: Promise<boolean>) => {
+    reading.current.set(added, name);
+    void added.then((done) => {
+      reading.current.delete(added);
+      // Something else took Capture's place meanwhile, so there's nowhere for it to go.
+      if (done && closed.current && !cancelled.current) return tell.current(addAgain(name));
+      // One that couldn't be added says why, here.
+      if (!done) closing.current = false;
+      if (closing.current && !reading.current.size) setReadIn(true);
+    });
+  };
   /** Saved, cancelled, or a task picked in its place: what was put aside for it is what's kept. */
   const letGo = () => keep(aside);
   // Closes it whatever is under way, as the files it saves may never be kept: then nothing is saved.
@@ -843,8 +872,8 @@ export function Capture(props: {
     });
   };
   /** Undo takes it away and opens Capture as it was just before it saved, with the estimate, the days and the files too. */
-  const sayMade = (message: string, made: Omit<ToastStep, 'after'>, files = drafts) => {
-    const was: Whole = { ...keeping, details, estimate, rowSetTime, sched, due, taken, timeDismissed, week, drafts: files, tags: tagged.extra };
+  const sayMade = (message: string, made: Omit<ToastStep, 'after'>, files: readonly NewAttachment[] = draftsNow.current) => {
+    const was: Whole = { ...keeping, details, estimate, rowSetTime, sched, due, taken, timeDismissed, week, drafts: [...files], tags: tagged.extra };
     toast.show(message, { step: { ...made, after: reopen(nav, was) }, focusUndo: true, stay: true });
   };
   const makeIt = async (kind: MakeKind, title: string) => {
@@ -868,6 +897,9 @@ export function Capture(props: {
       if (making) setMakeError(NAME_IT);
       return nameRef.current?.focus();
     }
+    // What's still being read goes in too, and one that can't be says so first.
+    while (reading.current.size) if (!(await Promise.all(reading.current.keys())).every(Boolean)) return perf.cancel('capture.save');
+    if (cancelled.current) return;
     if (making) return makeIt(making, title);
     // A range that ends before it starts waits, the line under it saying why.
     if (rangeError) return void refs.end.current?.focus();
@@ -882,11 +914,12 @@ export function Capture(props: {
     // One kept from before may be done since.
     const into = openMilestones ? (ms ? milestone : null) : milestone;
     const task = { ...fieldsFor(title, where, into, est, notes, today, at, day, dueDate), ...tagged.fields };
-    const attached = [...drafts, ...taken].map((a) => [newId(clock), a] as const);
+    const files = draftsNow.current;
+    const attached = [...files, ...taken].map((a) => [newId(clock), a] as const);
     const done = await withFiles(attached.map(([id]) => id), async () => {
-      filing.current = true;
       try {
         for (const [id, a] of attached) {
+          filing.current = a.name;
           const why = await keepBytes(platform.files, id, a);
           if (cancelled.current) return undefined;
           if (!why) continue;
@@ -894,7 +927,7 @@ export function Capture(props: {
           return undefined;
         }
       } finally {
-        filing.current = false;
+        filing.current = '';
       }
       return save.run(answered.length ? { ...task, link_offers_answered: answered.slice(-MAX_ANSWERED) } : task, attached, at, chosenWeek);
     });
@@ -913,7 +946,7 @@ export function Capture(props: {
       const saving = { name: 'Save', subject: { type: 'task' as const, id }, ...undo };
       if (slot) toast.show(message, { step: saving });
       // The files are in this device's store now, so Undo needs only where.
-      else if (step) sayMade(message, { ...saving, name: 'Add task' }, attached.slice(0, drafts.length).map(([kept, a]) => (a.kind === 'link' ? a : { ...a, bytes: kept })));
+      else if (step) sayMade(message, { ...saving, name: 'Add task' }, attached.slice(0, files.length).map(([kept, a]) => (a.kind === 'link' ? a : { ...a, bytes: kept })));
       else {
         // The control that saved goes with Capture, so focus moves to Undo, which holds the toast until the next tap,
         // and a screen reader hears what was placed, and beside what. Opened for a day, focus goes back to what opened it,
@@ -935,7 +968,7 @@ export function Capture(props: {
       if (closed.current) sayUnsaid.current();
       setText('');
       setNotes('');
-      putDrafts([]);
+      putDrafts(() => []);
       setMissing([]);
       setLinks([]);
       setTimeDismissed(null);
@@ -953,10 +986,13 @@ export function Capture(props: {
     event.preventDefault();
     if (submitting.current) return;
     submitting.current = true;
+    // No other is picked while those there are are read and kept, as it would be left out.
+    if (draftsNow.current.length || reading.current.size) setSaving(true);
     try {
       await saveIt();
     } finally {
       submitting.current = false;
+      setSaving(false);
       // Left on the screen with its task saved, it would be saved again.
       drawNow();
     }
@@ -1251,7 +1287,7 @@ export function Capture(props: {
       />
     </div>
   );
-  const attachments = <DraftAttachments drafts={drafts} onChange={putDrafts} missing={missing} onDismiss={(file) => setMissing((all) => all.filter((m) => m !== file))} />;
+  const attachments = <DraftAttachments drafts={drafts} onChange={putDrafts} missing={missing} onDismiss={(file) => setMissing((all) => all.filter((m) => m !== file))} off={saving} onReading={onReading} />;
   const onKeys = (event: KeyboardEvent<HTMLInputElement>) => {
     // Held down, it's the Enter that chose what's here, not one to save it.
     if (event.key === 'Enter' && event.repeat) return event.preventDefault();

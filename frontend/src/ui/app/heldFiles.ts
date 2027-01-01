@@ -40,8 +40,8 @@ const withNames = (use: (names: Storage) => void) => {
 const unsaved = new Map<string, readonly Unsaved[]>();
 /** Those whose task or note is deleted: nothing says or asks about them, and Undo brings them back. */
 const away = new Set<string>();
-/** A task and the note it became, or a note and its task, by either id: what's held for one goes with whichever is there. */
-const became = new Map<string, string>();
+/** The tasks that notes became and the notes that tasks did, each by every other it has been. */
+const became = new Map<string, Set<string>>();
 /** The bytes of those in Capture, by hash. */
 const inCapture = new Map<string, ArrayBuffer>();
 const listeners = new Set<() => void>();
@@ -125,14 +125,19 @@ export function forgetUnsaved(subject: string, sha256: string): void {
 
 /** A note has become this task, whose id says nothing of it. A task's note is known by its own. */
 export function followUnsaved(from: string, to: string): void {
-  became.set(from, to);
-  became.set(to, from);
+  for (const [one, other] of [[from, to], [to, from]] as const) became.set(one, (became.get(one) ?? new Set()).add(other));
   listeners.forEach((listener) => listener());
 }
 
-const other = (subject: string) => became.get(subject) ?? noteId(subject);
+const NOTE = noteId('');
+/** All it may have become or been, the nearest first, however often it went between a note and a task. */
+function others(subject: string): string[] {
+  const found = new Set([subject]);
+  for (const id of found) for (const next of [...(became.get(id) ?? []), id.startsWith(NOTE) ? id.slice(NOTE.length) : noteId(id)]) found.add(next);
+  return [...found].slice(1);
+}
 /** The tasks and notes to look for: those with something held, and what each may have become. */
-const wanted = () => JSON.stringify([...unsaved.keys()].flatMap((subject) => [subject, other(subject)]));
+const wanted = () => JSON.stringify([...unsaved.keys()].flatMap((subject) => [subject, ...others(subject)]));
 
 /**
  * In the shell, as the app opens and after any change: what's held for a task or note goes with it when it becomes the
@@ -155,15 +160,15 @@ export function useHeldFiles(): void {
     if (!found) return;
     for (const subject of [...unsaved.keys()].filter((id) => found.asked.has(id))) {
       const live = found.rows.get(subject);
-      const next = other(subject);
+      const next = others(subject).find((id) => found.rows.get(id));
       if (live) {
         if (away.delete(subject)) keep(subject);
-      } else if (found.rows.get(next)) {
-        const files = unsavedOf(subject);
+      } else if (next !== undefined) {
+        // One being tried again was for what it was, so it's to be tried for this.
+        const files = unsavedOf(subject).map(({ trying: _, ...file }) => file);
         unsaved.delete(subject);
         away.delete(subject);
         unsaved.set(next, [...unsavedOf(next).filter((u) => !files.some((f) => f.sha256 === u.sha256)), ...files]);
-        followUnsaved(subject, next);
         keep(subject);
         keep(next);
       } else if (live === undefined) {

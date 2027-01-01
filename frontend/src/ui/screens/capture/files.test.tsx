@@ -12,8 +12,13 @@ import { forgetHeldFiles, loadHeldFiles } from '../../app/heldFiles';
 import type { Layout, RouteParams } from '../../app/registry';
 import { fakeSync, renderApp, renderScreen } from '../../app/testing';
 
+// A photo takes a while to shrink, until the test says: by its name, what lets each go on.
+const slow = vi.hoisted(() => new Map<string, () => void>());
 vi.mock('../../components/attachments/photo', () => ({
-  shrinkPhoto: async (file: Blob) => new Blob([await file.arrayBuffer()], { type: 'image/jpeg' }),
+  shrinkPhoto: async (file: File) => {
+    if (slow.has(file.name)) await new Promise<void>((done) => slow.set(file.name, done));
+    return new Blob([await file.arrayBuffer()], { type: 'image/jpeg' });
+  },
   sha256Base64: async (bytes: ArrayBuffer) => btoa(String.fromCharCode(...new Uint8Array(bytes))),
   photoName: (file: File) => file.name.replace(/\.[^.]*$/, '.jpg'),
 }));
@@ -34,10 +39,21 @@ async function pick(name: string) {
   fireEvent.change(input, { target: { files: [new File([name], name.replace('.jpg', '.png'), { type: 'image/png' })] } });
   await waitFor(() => expect(shows(name)).toBe(true));
 }
+/** Picked, and still being read. What it answers lets it finish. */
+async function pickSlowly(name: string) {
+  if (!within(sheet()).queryByRole('button', { name: 'Hide details' })) await press(/details$/);
+  slow.set(name, () => {});
+  const waiting = slow.get(name);
+  const input = await waitFor(() => within(sheet()).getByLabelText('Add photo', { selector: 'input' }));
+  fireEvent.change(input, { target: { files: [new File([name], name, { type: 'image/png' })] } });
+  await waitFor(() => expect(slow.get(name)).not.toBe(waiting));
+  return () => act(async () => slow.get(name)!());
+}
 const esc = () => userEvent.keyboard('{Escape}');
 const asksToStay = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
 
 beforeEach(() => {
+  slow.clear();
   localStorage.clear();
   forgetHeldFiles();
 });
@@ -140,6 +156,85 @@ describe.each(['desktop', 'phone'] as const)('a photo picked in Capture, on %s',
     expect(field()).toHaveValue('');
     expect(shows('Hinge.jpg')).toBe(false);
   });
+
+  it('still being read as Capture is closed, is waited for, said, and there when it opens again', async () => {
+    const t = await open();
+    await userEvent.type(field(), 'Fix the gate');
+    const finish = await pickSlowly('Hinge.png');
+    await esc();
+    expect(t.close).not.toHaveBeenCalled();
+    expect(await screen.findByText('Still adding Hinge.png.')).toBeVisible();
+    await finish();
+    await waitFor(() => expect(t.close).toHaveBeenCalledOnce());
+    await open();
+    await waitFor(() => expect(shows('Hinge.jpg')).toBe(true));
+  });
+
+  it('still being read as Save is pressed, goes in with the task, and no other can be picked meanwhile', async () => {
+    const t = await open();
+    await userEvent.type(field(), 'Fix the gate');
+    const finish = await pickSlowly('Hinge.png');
+    await press('Save to Inbox');
+    expect(await listRecords(t.db, 'task')).toEqual([]);
+    for (const name of ['Add photo', 'Add file']) expect(within(sheet()).getByRole('button', { name })).toBeDisabled();
+    await finish();
+    await waitFor(async () => expect((await listRecords(t.db, 'attachment')).map((a) => a.name)).toEqual(['Hinge.jpg']));
+    expect(await listRecords(t.db, 'task')).toHaveLength(1);
+  });
+
+  it('still being read as Cancel is pressed, is let go of with the rest', async () => {
+    const t = await open();
+    const finish = await pickSlowly('Hinge.png');
+    await press('Cancel');
+    expect(t.close).toHaveBeenCalled();
+    await finish();
+    await open();
+    expect(shows('Hinge.jpg')).toBe(false);
+  });
+
+  it('beside another, whichever is read first, leaves both', async () => {
+    await open();
+    const first = await pickSlowly('Hinge.png');
+    const second = await pickSlowly('Latch.png');
+    await second();
+    await first();
+    await waitFor(() => expect(['Hinge.jpg', 'Latch.jpg'].map(shows)).toEqual([true, true]));
+  });
+
+  it('being kept as Capture is closed, is said to be', async () => {
+    const t = await open();
+    await userEvent.type(field(), 'Fix the gate');
+    await pick('Hinge.jpg');
+    t.platform.files.put = () => new Promise(() => {});
+    await press('Save to Inbox');
+    await esc();
+    expect(await screen.findByText('Still saving Hinge.jpg.')).toBeVisible();
+    expect(t.close).not.toHaveBeenCalled();
+  });
+});
+
+it('a photo still being read as Undo takes Capture’s place is said to be lost, never gone without a word', async () => {
+  let skew = 0;
+  const real = performance.now.bind(performance);
+  vi.spyOn(performance, 'now').mockImplementation(() => real() + (skew += 600));
+  const t = await renderApp({ layout: 'desktop', sync: sync(), seed });
+  const openCapture = async () => {
+    await userEvent.click(within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('button', { name: /^Capture/ }));
+    await screen.findByRole('dialog', { name: 'Capture' });
+  };
+  await openCapture();
+  await userEvent.type(field(), 'Repaint the hallway');
+  await press(/^Make it a…/);
+  await userEvent.click(within(screen.getByRole('menu')).getByText('Goal'));
+  await press('Add goal');
+  await screen.findByRole('button', { name: 'Undo' });
+  await openCapture();
+  await userEvent.type(field(), 'Call the bank');
+  const finish = await pickSlowly('Letter.png');
+  await act(async () => void (await t.history.undo()));
+  await waitFor(() => expect(field()).toHaveValue('Repaint the hallway'));
+  await finish();
+  expect(await screen.findByText("Couldn't save Letter.png. Add it again.")).toBeVisible();
 });
 
 it('Undo opens Capture with the photo its words had, and what was put aside for it comes back with its own', async () => {

@@ -117,11 +117,6 @@ async function readFile(file: File): Promise<PickedFile | string> {
   }
 }
 
-/**
- * Add link, which opens its fields at once, and Add photo and Add file, which open the system's pickers at once, with
- * the storage used under them. It checks a photo or file against the file cap and the quota before it's added, and says
- * why when it isn't.
- */
 /** A file that isn't saved, with Try again, or once only its name is left, Dismiss. */
 function NotSaved(props: { name: string; why: string; act(): void; again?: boolean | 'later' | 'now' }) {
   const { name, why, act, again = false } = props;
@@ -137,8 +132,24 @@ function NotSaved(props: { name: string; why: string; act(): void; again?: boole
   );
 }
 
-/** `subject` is the id of the task or note they go on at once. Capture's, which has none yet, go on as it saves. */
-function AddAttachment(props: { count: number; on: 'task' | 'note'; subject?: string; onAdd(a: NewAttachment): Promise<unknown>; start?: 'link' | 'photo' | 'file' | undefined }) {
+/**
+ * Add link, which opens its fields at once, and Add photo and Add file, which open the system's pickers at once, with
+ * the storage used under them. It checks a photo or file against the file cap and the quota before it's added, and says
+ * why when it isn't.
+ *
+ * `subject` is the id of the task or note they go on at once. Capture's, which has none yet, go on as it saves.
+ */
+function AddAttachment(props: {
+  count: number;
+  on: 'task' | 'note';
+  subject?: string;
+  onAdd(a: NewAttachment): Promise<unknown>;
+  start?: 'link' | 'photo' | 'file' | undefined;
+  /** No photo or file can be picked now, as while what's here is saved. */
+  off?: boolean;
+  /** One has been picked, and is being read, as a large photo takes a moment to shrink. Resolves to whether it was added. */
+  onReading?(name: string, added: Promise<boolean>): void;
+}) {
   const { layout } = useApp();
   const { subject = '' } = props;
   const { offered, usage } = useStorage();
@@ -186,19 +197,25 @@ function AddAttachment(props: { count: number; on: 'task' | 'note'; subject?: st
 
   const unsaved = useSyncExternalStore(onUnsaved, () => unsavedOf(subject));
   const addStored = async (a: PickedFile) => {
-    await onAdd(a);
+    const done = await onAdd(a);
     drawNow();
+    return done;
   };
-  const choose = (read: typeof readFile) => async (event: ChangeEvent<HTMLInputElement>) => {
+  const choose = (read: typeof readFile) => (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = '';
     if (!file) return;
+    const added = take(file, read);
+    props.onReading?.(file.name, added);
+  };
+  const take = async (file: File, read: typeof readFile): Promise<boolean> => {
     setProblem('');
     const a = await read(file);
     const why = typeof a === 'string' ? a : usage && usage.used + a.size > usage.quota ? storageFull(usage.used, usage.quota) : '';
     if (typeof a !== 'string' && !why) return addStored(a);
     setProblem(why);
     drawNow();
+    return false;
   };
 
   /** A button that opens the system's picker, and the picker's own field, which stays hidden. */
@@ -208,7 +225,7 @@ function AddAttachment(props: { count: number; on: 'task' | 'note'; subject?: st
         ref={props.start === kind ? startButton : undefined}
         {...btn}
         type="button"
-        disabled={full}
+        disabled={full || props.off}
         aria-describedby={problem ? problemId : undefined}
         onClick={() => pickers[kind].current?.click()}
       >
@@ -396,10 +413,12 @@ export function Attachments(props: {
  */
 export function DraftAttachments(props: {
   drafts: readonly NewAttachment[];
-  onChange(drafts: NewAttachment[]): void;
+  onChange(change: (drafts: readonly NewAttachment[]) => NewAttachment[]): void;
   /** Those of which only the name is left, as the page has loaded again since. */
   missing: readonly KeptFile[];
   onDismiss(file: KeptFile): void;
+  off: boolean;
+  onReading(name: string, added: Promise<boolean>): void;
 }) {
   const { layout } = useApp();
   const label = useId();
@@ -432,7 +451,7 @@ export function DraftAttachments(props: {
                 aria-label={`Remove ${a.name}`}
                 onClick={() => {
                   setRemoved(`Removed ${a.name}.`);
-                  onChange(drafts.filter((d) => d !== a));
+                  onChange((all) => all.filter((d) => d !== a));
                 }}
               >
                 {layout === 'phone' ? <Icon name="close" /> : 'Remove'}
@@ -458,9 +477,12 @@ export function DraftAttachments(props: {
       <AddAttachment
         count={drafts.length}
         on="task"
+        off={props.off}
+        onReading={props.onReading}
         onAdd={async (a) => {
           setRemoved('');
-          onChange([...drafts, a]);
+          // To those there are now, not as it was picked: another may have been read since.
+          onChange((all) => [...all, a]);
         }}
       />
     </section>

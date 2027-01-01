@@ -95,9 +95,9 @@ export function pageShown(tour: { id: Id; pages: readonly { id: string; setup?: 
 
 export const tourOver = (id: Id, over: 'finished' | 'skipped') => write(id, { ...progressOf(id), over });
 
-/** That one from its first page, whatever has been seen of it. Settings opens where it starts. */
-export function showAgain(id: Id) {
-  again = { id, pages: [], round: ++rounds };
+/** That one from its first page, whatever has been seen of it, or from after the pages given. Settings opens where it starts. */
+export function showAgain(id: Id, pages: string[] = []) {
+  again = { id, pages, round: ++rounds };
   tell();
 }
 

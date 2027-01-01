@@ -2,6 +2,10 @@
    so it goes with whichever colours are chosen. Her coat never does. */
 
 .tour {
+  /* The light's edge has the page dimmed on one side of it and a gap as light as a card on the other, and the accent alone
+     is too near the first. */
+  --tour-edge: color-mix(in srgb, var(--accent-text) 80%, var(--ink));
+
   /* Hers. Ink for an outline would be lost on dark, so the line has its own. */
   --m-fur: light-dark(#fffdf9, #f6f1e8);
   --m-shade: light-dark(#e6ddd1, #ded5c8);

@@ -214,7 +214,7 @@ export function NowCard(props: { blocks: readonly BlockRow[]; layout: Layout }) 
         </Button>
       ) : null;
     return (
-      <section className={`now stack${started ? ' timed' : ''}`} data-tour="today-now" aria-label="Current block">
+      <section className={`now stack${started ? ' timed' : ''}`} data-tour={started ? undefined : 'today-now'} aria-label="Current block">
         <div className="small quiet">{`Now, ${formatRange(cur.start, cur.end, zone)}`}</div>
         <h2 ref={head} tabIndex={-1}>
           <BlockName block={cur} />

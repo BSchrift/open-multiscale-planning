@@ -139,8 +139,21 @@ export function screenMotion(was: NavState, now: NavState, tabs: readonly TabId[
   return place(now.tab) > place(was.tab) ? 'next' : 'previous';
 }
 
-/** Where the app opens as setup makes way for it (screens/setup): planning the week, with what was typed, or Plan. Otherwise Today. */
-export const start: { route?: Route | undefined; flow?: Overlay | undefined } = {};
+/** There while somebody is away connecting a calendar from setup's pages, open again from Settings (screens/setup/Again.tsx). */
+export const AWAY = 'multiscale.setup.away';
+function away() {
+  try {
+    return !!sessionStorage.getItem(AWAY);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Where the app opens as setup makes way for it (screens/setup): planning the week, with what was typed, or Plan. Back from
+ * connecting a calendar, where that was. Otherwise Today.
+ */
+export const start: { route?: Route | undefined; flow?: Overlay | undefined } = away() ? { route: { area: 'settings', params: {} }, flow: { area: 'setup', params: { again: 'yes' } } } : {};
 
 export function NavProvider(props: { layout: Layout; initial?: Route; children: ReactNode }) {
   const { layout, initial, children } = props;

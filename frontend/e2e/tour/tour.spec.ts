@@ -1,7 +1,7 @@
 // The guided tour: what it lights and says, the keyboard and focus, where it goes, and when it's shown at all. Every step
 // at every size of screen is in sizes.spec.ts.
 
-import { expect, test } from '../platform';
+import { expect, onMac, test } from '../platform';
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { seed } from '../seed';
@@ -254,7 +254,8 @@ for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme });
     await mind(page);
     await page.waitForFunction(() => document.getAnimations().every((a) => a.playState === 'finished'));
-    const check = async () => (await new AxeBuilder({ page }).include('.tour').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()).violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.html)}`);
+    // The Mac app can't open the page of its own that axe finishes in (a11y.spec.ts).
+    const check = async () => (await new AxeBuilder({ page }).include('.tour').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).setLegacyMode(onMac).analyze()).violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.html)}`);
     expect(await check()).toEqual([]);
     await skip(page).click();
     await at(page, 'skip');
@@ -262,6 +263,39 @@ for (const scheme of ['light', 'dark'] as const) {
     expect(await check()).toEqual([]);
   });
 }
+
+/** How far apart two colors are, each painted over the ones before it, as the page has them in the tour. */
+const contrast = (page: Page, a: string[], b: string[]) =>
+  page.evaluate(([a, b]) => {
+    const canvas = new OffscreenCanvas(1, 1).getContext('2d')!;
+    const probe = document.querySelector('.tour')!.appendChild(document.createElement('i'));
+    const light = (layers: string[]) => {
+      for (const layer of layers) {
+        probe.style.color = layer;
+        canvas.fillStyle = getComputedStyle(probe).color;
+        canvas.fillRect(0, 0, 1, 1);
+      }
+      const [r, g, b] = [...canvas.getImageData(0, 0, 1, 1).data].map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * r! + 0.7152 * g! + 0.0722 * b! + 0.05;
+    };
+    const both = [light(a!), light(b!)];
+    probe.remove();
+    return Math.max(...both) / Math.min(...both);
+  }, [a, b] as const);
+
+test("the light's edge, and the card's rings, stand out on both of their sides in every set of colors", async ({ page }) => {
+  await mind(page);
+  for (const scheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    for (const colors of ['brown', 'orange', 'blue']) {
+      await page.evaluate((set) => void (document.documentElement.dataset.colors = set), colors);
+      const sides = { 'the gap inside it': ['var(--raised)'], 'the page dimmed': ['var(--ground)', 'var(--scrim)'], 'a card dimmed': ['var(--raised)', 'var(--scrim)'] };
+      for (const [name, side] of Object.entries(sides)) expect(await contrast(page, ['var(--tour-edge)'], side), `${colors} ${scheme}: the edge by ${name}`).toBeGreaterThanOrEqual(3);
+      expect(await contrast(page, ['var(--focus)'], ['var(--raised)']), `${colors} ${scheme}: focus on the card`).toBeGreaterThanOrEqual(3);
+      expect(await contrast(page, ['var(--accent)'], ['var(--raised)']), `${colors} ${scheme}: how far along it is`).toBeGreaterThanOrEqual(3);
+    }
+  }
+});
 
 test('at the largest text its buttons stay on screen, and its words scroll', async ({ page }, info) => {
   test.skip(info.project.name === 'desktop', "The phone's text size");
@@ -394,6 +428,7 @@ test("asks at Back as at Escape, goes on at the next, and is over if it's closed
 });
 
 test("the browser's Back asks as Escape does, goes on at the next, and is only the app's own once it has gone", async ({ page }) => {
+  test.skip(onMac, 'The Mac app has no browser around it');
   await planning(page);
   await page.waitForTimeout(400);
   await page.goBack();
@@ -417,6 +452,7 @@ test("the browser's Back asks as Escape does, goes on at the next, and is only t
 });
 
 test("in setup, the browser's Back asks while a step is up, then goes back a page, with what was typed still there", async ({ page }) => {
+  test.skip(onMac, 'The Mac app has no browser around it');
   await mind(page);
   await page.waitForTimeout(400);
   await page.goBack();

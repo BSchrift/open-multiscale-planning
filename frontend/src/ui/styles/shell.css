@@ -594,7 +594,11 @@ p {
   position: sticky;
   bottom: 0;
   background: var(--raised);
-  box-shadow: 0 var(--foot, var(--space-3)) 0 var(--foot, var(--space-3)) var(--raised);
+  box-shadow: 0 var(--foot) 0 var(--foot) var(--raised);
+}
+
+[data-layout='phone'] .sheet form {
+  --foot: var(--space-3);
 }
 
 /* Where the form ends its sheet, their shadow fills all of the sheet's padding under them, as Capture's does: the form

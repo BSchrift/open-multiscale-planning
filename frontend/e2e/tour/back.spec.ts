@@ -198,7 +198,24 @@ test("passes over the cards whose thing isn't there any more, to the nearest tha
   await at(page, 'pick-list');
 });
 
-test('closed after going back, is picked up at the card that was showing', async ({ page }) => {
+test('closed by the browser after going back, leaves the page to the person, and is picked up at the card that was showing', async ({ page }) => {
+  await processing(page);
+  await back(page).click();
+  await at(page, 'inbox-process');
+  await page.waitForTimeout(400);
+  // As Chrome on Android does at a second Back.
+  await page.evaluate(() => document.querySelector<HTMLDialogElement>('dialog.tour')!.close());
+  await gone(page);
+  // Not back at once over what they closed it for.
+  await page.waitForTimeout(1200);
+  await gone(page);
+  await page.goto('/');
+  await startPlanningOnToday(page);
+  await at(page, 'inbox-process');
+  await expect(back(page)).toBeVisible();
+});
+
+test('opened again after going back, is picked up at the card that was showing', async ({ page }) => {
   await processing(page);
   await page.keyboard.press('Escape');
   await at(page, 'skip');

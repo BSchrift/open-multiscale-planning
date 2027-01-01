@@ -87,6 +87,9 @@ let left: { run: Run; by: HTMLElement | null } | null = null;
 /** Which time round those are from: started over or shown again, a tutorial has nothing left from the last. */
 let known = 0;
 
+/** The page the browser closed the tour on, once it had gone back there. It waits till that's been left, or it would be back at once. */
+let closedOn: Page | null = null;
+
 /** What opens a menu that was closed with nothing chosen, and how often it was. Another thing to put away has its own. */
 let shut: { opener: HTMLElement; times: number } | null = null;
 /** What opens the menu a page is beside, once it has been shown, and how often the menu was closed there with nothing chosen. */
@@ -118,7 +121,7 @@ function tellRows(now: Run | null) {
 
 /** The page on show that a tour has yet to show. */
 function waiting(setup: boolean): { run: Run; el: HTMLElement } | null {
-  if (known !== round()) [left, shut, known] = [null, null, round()];
+  if (known !== round()) [left, shut, closedOn, known] = [null, null, null, round()];
   const again = shownAgain();
   // Here only for what was typed.
   if (!again && !setup && !begun('first-week')) return null;
@@ -142,6 +145,10 @@ function waiting(setup: boolean): { run: Run; el: HTMLElement } | null {
       // Closed twice with nothing chosen, it's left alone, so the rest of the card can be reached.
       if (times > 1) continue;
       const el = onShow(asked || (page.at ?? page.steps[0]!.id));
+      if (page === closedOn) {
+        if (el) continue;
+        closedOn = null;
+      }
       if (el) return { run: runOf(tour, page, at), el };
       // Closed once, what opens it is shown again.
       if (times && back && opener && onShow(back.step.id)) return { run: runOf(tour, back.page, back.step.id), el: opener };
@@ -411,21 +418,33 @@ function Running(props: { run: Run; onEnd(): void }) {
   const overlayNow = useRef(overlay);
   overlayNow.current = overlay;
   useEffect(() => {
-    if (led.current) began.current = overlay;
-    else if (overlay && overlay !== began.current) drop(true);
+    if (!led.current && overlay && overlay !== began.current) drop(true);
   }, [overlay, drop]);
 
   /** Which page the tour is on. */
   const where = useRef(steps[start]!.page);
   /** To where a page is, a press at a time. Says whether it got there, or that what it's in was opened for it, which takes longer to draw. */
   const lead = useCallback(async (page: Page, turn: number) => {
-    led.current = true;
     const from = performance.now();
     let since = from;
     let opened = false;
+    led.current = true;
+    /** What's open is as the tour left it: anything else that opens from here on isn't the tour's. */
+    const done = <T,>(there: T) => {
+      led.current = false;
+      inFlow.current = latest.current?.flow;
+      began.current = overlayNow.current;
+      return there;
+    };
     for (let pressed = ''; turn === seeking.current; await frame()) {
+      // Nor is what opens on the way, as a link from outside the app or the capture shortcut does.
+      const [over, flow] = [overlayNow.current, latest.current?.flow];
+      if ((over && over !== began.current && over.area !== page.over) || (flow !== inFlow.current && flow?.area !== page.in)) {
+        drop(!!over);
+        break;
+      }
       const way = toward(page, latest.current, overlayNow.current);
-      if (way === 'there') return opened ? 'opened' : true;
+      if (way === 'there') return done(opened ? 'opened' : true);
       const now = performance.now();
       if (now - from > LONG) setLong(true);
       if (typeof way === 'object' && way.name !== pressed) {
@@ -433,10 +452,10 @@ function Running(props: { run: Run; onEnd(): void }) {
         opened ||= pressed === page.in;
         since = now;
         way.press();
-      } else if (now - since > (way === 'nowhere' ? LONG : MOVING)) return false;
+      } else if (now - since > (way === 'nowhere' ? LONG : MOVING)) break;
     }
-    return false;
-  }, []);
+    return done(false);
+  }, [drop]);
 
   /** Goes to a step, or past it, the way it was going, if its component isn't there. */
   const seek = useCallback(
@@ -519,8 +538,6 @@ function Running(props: { run: Run; onEnd(): void }) {
             if (!(await left())) return;
             setMissing((m) => new Set([...m, ...passed]));
             arrive();
-            led.current = false;
-            inFlow.current = latest.current?.flow;
             // Left there, it's picked up there.
             if (i < far.current) returned.current = true;
             far.current = Math.max(far.current, i);
@@ -759,7 +776,9 @@ function Running(props: { run: Run; onEnd(): void }) {
         if (closed.current) return;
         closed.current = true;
         seeking.current++;
-        if (remember(() => (asking || tour.travels ? tourOver(tour.id, 'skipped') : pageShown(tour, own.id, shown)))) left = null;
+        // Gone back to a card, it's remembered there already, and is picked up there another time.
+        const before = at === null ? returned.current : seen;
+        if (remember(() => (asking || tour.travels ? tourOver(tour.id, 'skipped') : before ? (closedOn = where.current) : pageShown(tour, own.id, shown)))) left = null;
         putBack();
         onEnd();
       }}

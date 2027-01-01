@@ -1,6 +1,6 @@
 // What the tour says of a step, and its buttons. TourHost.tsx places it, names it, and gives it the keyboard and focus.
 
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { useApp } from '../app/store';
 import { useWholeWords } from '../components/wholeWords';
 import { Button } from '../components/ds/Button';
@@ -21,6 +21,9 @@ export interface CardProps {
   other: { label: string; press(): void } | null;
 }
 
+/** One is above the other, and not beside it. */
+const apart = (a: HTMLElement | null, b: HTMLElement | null) => !!a && !!b && (a.offsetTop >= b.offsetTop + b.offsetHeight || b.offsetTop >= a.offsetTop + a.offsetHeight);
+
 export function Card({ title, body, titleId, bodyId, at, back, main, other }: CardProps) {
   const words = useRef<HTMLDivElement>(null);
   useWholeWords(words, useApp().layout === 'phone');
@@ -37,6 +40,45 @@ export function Card({ title, body, titleId, bodyId, at, back, main, other }: Ca
       sized?.disconnect();
     };
   }, []);
+  // The buttons are in the order they're seen in, which Tab and a screen reader go by: the way out first, along a line.
+  // Where they don't all fit on one, it's under the others, and where those don't either, the way on is over the way back.
+  const foot = useRef<HTMLDivElement>(null);
+  const [under, setUnder] = useState(false);
+  const [stacked, setStacked] = useState(false);
+  useLayoutEffect(() => {
+    const el = foot.current!;
+    const find = (name: string) => el.querySelector<HTMLElement>(`.tour-${name}`);
+    const look = () => {
+      setUnder(apart(find('other'), find('back') ?? find('main')));
+      setStacked(apart(find('back'), find('main')));
+    };
+    look();
+    const sized = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(look);
+    sized?.observe(el);
+    return () => sized?.disconnect();
+  }, []);
+  const out = other && (
+    <Button key="other" variant="quiet" className="tour-other" type="button" onClick={other.press}>
+      {other.label}
+    </Button>
+  );
+  const ways = [
+    back && (
+      <Button key="back" className="tour-back" type="button" onClick={back.press}>
+        {back.label}
+      </Button>
+    ),
+    main && (
+      <Button key="main" variant="primary" className="tour-main" type="button" onClick={main.press}>
+        {main.label}
+      </Button>
+    ),
+  ];
+  const go = (
+    <span key="go" className="tour-go">
+      {stacked ? ways.reverse() : ways}
+    </span>
+  );
   return (
     <>
       <span className="tour-arrow" aria-hidden="true" />
@@ -58,24 +100,8 @@ export function Card({ title, body, titleId, bodyId, at, back, main, other }: Ca
           ))}
         </p>
       </div>
-      <div className="tour-foot">
-        {other && (
-          <Button variant="quiet" className="tour-other" type="button" onClick={other.press}>
-            {other.label}
-          </Button>
-        )}
-        <span className="tour-go">
-          {back && (
-            <Button className="tour-back" type="button" onClick={back.press}>
-              {back.label}
-            </Button>
-          )}
-          {main && (
-            <Button variant="primary" className="tour-main" type="button" onClick={main.press}>
-              {main.label}
-            </Button>
-          )}
-        </span>
+      <div ref={foot} className="tour-foot">
+        {under ? [go, out] : [out, go]}
       </div>
     </>
   );

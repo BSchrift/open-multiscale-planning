@@ -7,7 +7,7 @@ import { HISTORY } from '../../src/core/history-testing';
 import { account, addTo, openGoal, planStretch, readRecord } from '../seed';
 import type { Seed } from '../seed';
 import { backend, openSignedIn } from '../sign-out';
-import { AROUND, at, firstStretch, gone, kept, nav, next, press, rows, settings, show, skip, startOver, through, tip, used } from './tutorials';
+import { AROUND, at, firstStretch, gone, kept, nav, next, press, rows, settings, show, skip, startOver, step, through, tip, used } from './tutorials';
 
 test.use({ timezoneId: HISTORY.zone });
 
@@ -119,6 +119,29 @@ test('Capture, opened from outside over a card, takes what is typed', async ({ p
   await page.keyboard.type('Ask about the gutter');
   await page.keyboard.press('Enter');
   await expect(nav(page).getByRole('button', { name: /^Inbox,? 1/ })).toBeVisible();
+});
+
+test('Capture, opened from outside as the tutorial goes back to a page, is what they have, and the tutorial goes', async ({ page }, info) => {
+  test.skip(onMac, "The Mac app's pages are its own, so the shortcut can't be stood in for");
+  await links(page);
+  await used(page, info.project.name === 'phone');
+  await show(page, 'first-week');
+  await through(page);
+  for (const on of ['Continue', 'Start planning']) {
+    await press(page, on);
+    await through(page);
+  }
+  await step(page, 'Pick');
+  await at(page, 'pick-list');
+  // Nothing's in the Inbox, so its second card is looked for a while before the first.
+  await tip(page).getByRole('button', { name: 'Back', exact: true }).click();
+  await expect(page.getByRole('navigation', { name: 'Planning steps' }).locator('[aria-current]')).toContainText('Inbox');
+  await page.evaluate(() => (window as unknown as { capture(): void }).capture());
+  await expect(page.getByRole('combobox', { name: 'Capture to Inbox' })).toBeVisible();
+  await gone(page);
+  await page.waitForTimeout(1500);
+  await gone(page);
+  await expect(page.getByRole('combobox', { name: 'Capture to Inbox' })).toBeFocused();
 });
 
 test("goes round the app from each page's start, and leaves what was open as it was, what's typed in it too", async ({ page }, info) => {

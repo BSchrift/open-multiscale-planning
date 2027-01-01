@@ -74,7 +74,7 @@ async function covered(page: Page) {
     const [right, bottom] = there ? [light.right - 6, light.bottom - 6] : [Math.min(light.right, part.right), Math.min(light.bottom, part.bottom)];
     keep.lit = new DOMRect(left, top, Math.max(0, right - left), Math.max(0, bottom - top));
     const box = (find: string) => document.querySelector(find)!.getBoundingClientRect();
-    for (const [name, find] of [['next', '.tour-main'], ['skip', '.tour-other']] as const) if (document.querySelector(find)) keep[name] = box(find);
+    for (const [name, find] of [['next', '.tour-main'], ['back', '.tour-back'], ['skip', '.tour-other']] as const) if (document.querySelector(find)) keep[name] = box(find);
     // The first card says to press this next.
     const start = document.querySelector('.tour-tip[data-step="mind-add"]') && [...document.querySelectorAll('button')].find((b) => b.textContent === 'Start planning');
     if (start) keep.start = start.getBoundingClientRect();
@@ -165,6 +165,10 @@ async function sized(page: Page, info: { phone: boolean; width: number; height: 
   const whole = async (step: string, foot = height) => {
     const card = (await tip(page).boundingBox())!;
     for (const b of [card, ...(await Promise.all((await tip(page).getByRole('button').all()).map(async (l) => (await l.boundingBox())!)))]) if (b.x < 0 || b.y < 0 || b.x + b.width > width || b.y + b.height > foot || b.y + b.height > card.y + card.height + 1) found.push(`${step}: some of the card is off the screen`);
+    // Tab and a screen reader go through the buttons as they're seen: along a line, then down to the next.
+    const buttons = await tip(page).getByRole('button').evaluateAll((all) => all.map((b) => ({ name: b.textContent!, ...b.getBoundingClientRect().toJSON() }) as { name: string; x: number; y: number; height: number }));
+    const seen = [...buttons].sort((a, b) => (Math.abs(a.y - b.y) < Math.min(a.height, b.height) / 2 ? a.x - b.x : a.y - b.y));
+    if (seen.some((b, i) => b !== buttons[i])) found.push(`${step}: its buttons are seen as ${seen.map((b) => b.name).join(', ')}, and read as ${buttons.map((b) => b.name).join(', ')}`);
   };
   /** The open menu: every row can be read and pressed, with nothing of the tour over it, and the card is there with it. */
   const menu = async () => {

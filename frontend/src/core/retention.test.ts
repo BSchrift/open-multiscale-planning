@@ -4,6 +4,7 @@ import { parse } from 'yaml';
 import { loadRetention, parsePeriod } from '../../../config/retention';
 import { fixedClock, formatClock } from './clock';
 import type { Db } from './db';
+import { KEPT } from './kept';
 import { getRecord, outcomeId, transact, updateSettings } from './records';
 import { addPeriod, configureRetention, expiryDiffers, expiryFor, trimmedLists } from './retention';
 import type { Retention, StoredRecord } from './retention';
@@ -28,6 +29,13 @@ describe('the committed policy', () => {
     expect(staging.cleanupReadUnitsPerSecond).toBe(500);
     expect(loadRetention('local', io)).toEqual(prod);
     expect(() => loadRetention('test', io)).toThrow(/prod, staging and local/);
+  });
+
+  // Gone before then, they'd take planning's Look back with them between two openings of one plan, as staging's minutes do.
+  it('keeps sessions in prod for longer than Look back reads them', () => {
+    const oldest = Date.parse(NOW) - (KEPT.weeksRead + 1) * 7 * 86_400_000;
+    expect(addPeriod(oldest, loadRetention('prod', io).scheduling)).toBeGreaterThan(Date.parse(NOW));
+    expect(addPeriod(oldest, loadRetention('staging', io).scheduling)).toBeLessThan(Date.parse(NOW));
   });
 
   it('fails on a bad value anywhere in the file', () => {

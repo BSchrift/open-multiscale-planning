@@ -76,9 +76,9 @@ COMPAT_OLD="$work/old" COMPAT_NEW="$work/new" npx playwright test -c e2e/compat/
 
 # Once merged and released, this bundle is the one before, and a test may expect of the bundle before what only an older
 # one does. So the tests on one device, which need no stack, run again with this bundle as both, about 3.5 minutes on CI.
-# Not when the checkout is BASE, as on main, where the run above was that already. Once is enough, so the run with
-# staging's retention, beside CI's own, leaves it out, as does the one on staging.
-if [ "$env_name" = local ] && [ -z "${RETENTION:-}" ] && ! git -C "$root" diff --quiet "$BASE" -- frontend config; then
+# With staging's retention too, where what the first opening had can be gone by the second. Not when the checkout is BASE,
+# as on main, where the run above was that already, nor on staging.
+if [ "$env_name" = local ] && ! git -C "$root" diff --quiet "$BASE" -- frontend config; then
   echo "Again on one device, with this checkout's bundle as the old one too."
   COMPAT_OLD="$work/new" COMPAT_NEW="$work/new" npx playwright test -c e2e/compat/playwright.config.ts -g "one device"
 fi

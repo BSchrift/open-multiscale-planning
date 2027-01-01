@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { META, setMeta } from '../../../core/db';
 import { OpenError } from '../../../core/files';
 import type { Files, UploadState, Usage } from '../../../core/files';
-import { listRecords } from '../../../core/records';
+import { listRecords, transact } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import { noFiles } from '../../../core/sync-testing';
 import type { AppSync } from '../../../core/syncRunner';
@@ -14,7 +14,7 @@ import type { HarnessOptions } from '../../app/testing';
 
 vi.mock('./photo', () => ({
   shrinkPhoto: async (file: Blob) => new Blob([await file.arrayBuffer()], { type: 'image/jpeg' }),
-  sha256Base64: async () => 'c2hhMjU2',
+  sha256Base64: async (bytes: ArrayBuffer) => btoa(`sha256 of ${bytes.byteLength}`),
   photoName: (file: File) => file.name.replace(/\.[^.]*$/, '.jpg'),
 }));
 
@@ -164,7 +164,7 @@ describe('attachments in the popup', () => {
       expect(await within(section).findByRole('button', { name: 'Open Whiteboard.jpg' })).toBeVisible();
       expect(within(section).getByText('Waiting to upload')).toBeVisible();
       const [record] = await listRecords(t.db, 'attachment');
-      expect(record).toMatchObject({ task_id: 't1', kind: 'photo', name: 'Whiteboard.jpg', size: 3, type: 'image/jpeg', sha256: 'c2hhMjU2' });
+      expect(record).toMatchObject({ task_id: 't1', kind: 'photo', name: 'Whiteboard.jpg', size: 3, type: 'image/jpeg', sha256: btoa('sha256 of 3') });
       expect(t.platform.files.kept.get(record!.id)?.type).toBe('image/jpeg');
     });
   }
@@ -266,7 +266,7 @@ describe('attachments in the popup', () => {
       expect(await within(section).findByRole('button', { name: 'Download Lease.pdf' })).toBeVisible();
       expect(within(section).getByText('Waiting to upload')).toBeVisible();
       const [record] = await listRecords(t.db, 'attachment');
-      expect(record).toMatchObject({ task_id: 't1', kind: 'file', name: 'Lease.pdf', size: 8, type: 'application/pdf', sha256: 'c2hhMjU2' });
+      expect(record).toMatchObject({ task_id: 't1', kind: 'file', name: 'Lease.pdf', size: 8, type: 'application/pdf', sha256: btoa('sha256 of 8') });
       expect(await t.platform.files.kept.get(record!.id)!.text()).toBe('%PDF-1.7');
 
       await userEvent.click(within(section).getByRole('button', { name: 'Remove Lease.pdf' }));
@@ -276,16 +276,79 @@ describe('attachments in the popup', () => {
     });
   }
 
-  it('says a file is waiting to upload once its bytes are kept, however long after its row shows', async () => {
+  it('shows a file only once its bytes are kept, and then that it is waiting to upload', async () => {
     const { t, section } = await open({ sync: server().sync });
     await within(section).findByRole('button', { name: 'Add file' });
     let keep = () => {};
     const { put } = t.platform.files;
-    t.platform.files.put = (id, file) => new Promise((resolve) => (keep = () => void put(id, file).then(resolve)));
+    const asked = vi.fn();
+    t.platform.files.put = (id, file) => (asked(), new Promise((resolve) => (keep = () => void put(id, file).then(resolve))));
     fireEvent.change(within(section).getByLabelText('Add file', { selector: 'input' }), { target: { files: [pdfFile()] } });
-    expect(await within(section).findByText('Not uploaded yet')).toBeVisible();
+    await waitFor(() => expect(asked).toHaveBeenCalled());
+    // Nothing that could reach another device without them.
+    expect(await listRecords(t.db, 'attachment')).toEqual([]);
     await act(async () => keep());
     expect(await within(section).findByText('Waiting to upload')).toBeVisible();
+    const [file] = await listRecords(t.db, 'attachment');
+    expect([...t.platform.files.kept.keys()]).toEqual([file!.id]);
+  });
+
+  for (const layout of ['desktop', 'phone'] as const) {
+    it(`says a photo and a file couldn't be saved, writes nothing, and keeps each for Try again (${layout})`, async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      const { t, section } = await open({ sync: server().sync, layout });
+      await within(section).findByRole('button', { name: 'Add file' });
+      const { put } = t.platform.files;
+      const broken = vi.fn(() => Promise.reject(new Error('The file store closed')));
+      t.platform.files.put = broken;
+      fireEvent.change(within(section).getByLabelText('Add photo', { selector: 'input' }), { target: { files: [photoFile()] } });
+      expect(await within(section).findByRole('alert')).toHaveTextContent("Couldn't save Whiteboard.jpg.");
+      // Another chosen next doesn't take the first's place.
+      fireEvent.change(within(section).getByLabelText('Add file', { selector: 'input' }), { target: { files: [pdfFile()] } });
+      await waitFor(() => expect(within(section).getAllByRole('alert')).toHaveLength(2));
+      expect(await listRecords(t.db, 'attachment')).toEqual([]);
+
+      // Still broken, it's said again.
+      await userEvent.click(within(section).getByRole('button', { name: 'Try again to save Whiteboard.jpg' }));
+      await waitFor(() => expect(broken).toHaveBeenCalledTimes(3));
+      await waitFor(() => expect(within(section).getAllByRole('alert')).toHaveLength(2));
+
+      t.platform.files.put = put;
+      await userEvent.click(within(section).getByRole('button', { name: 'Try again to save Whiteboard.jpg' }));
+      expect(await within(section).findByText('Added Whiteboard.jpg.')).toBeInTheDocument();
+      expect(within(section).getByRole('button', { name: 'Add link' })).toHaveFocus();
+      await userEvent.click(within(section).getByRole('button', { name: 'Try again to save Lease.pdf' }));
+      await waitFor(async () => expect(await listRecords(t.db, 'attachment')).toHaveLength(2));
+      expect(within(section).queryByRole('alert')).toBeNull();
+      const made = await listRecords(t.db, 'attachment');
+      expect([...t.platform.files.kept.keys()].sort()).toEqual(made.map((a) => a.id).sort());
+    });
+  }
+
+  it("says a file isn't uploaded yet while this device's store can't be read", async () => {
+    const said = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { sync, setState } = server();
+    const { t, section } = await open({ sync });
+    await within(section).findByRole('button', { name: 'Add file' });
+    t.platform.files.get = () => Promise.reject(new Error('The store closed'));
+    await act(() => transact(t.db, t.clock, (w) => w.create('attachment', { task_id: 't1', kind: 'file', name: 'Lease.pdf', size: 3, type: 'application/pdf', sha256: 'x' }, 'a1')));
+    act(() => setState('a1', { kind: 'waiting' }));
+    expect(await within(section).findByText('Not uploaded yet')).toBeVisible();
+    expect(within(section).queryByText(/lost/)).toBeNull();
+    expect(said).toHaveBeenCalledWith('Reading a file kept here failed', expect.any(Error));
+  });
+
+  it('says a photo and a file are lost, with nothing to retry', async () => {
+    const { section } = await open({
+      sync: server({ states: { a1: { kind: 'lost' }, a2: { kind: 'lost' } } }).sync,
+      seed: async (w) => {
+        await w.create('attachment', { task_id: 't1', kind: 'photo', name: 'Gate.jpg', size: 3, type: 'image/jpeg', sha256: 'x' }, 'a1');
+        await w.create('attachment', { task_id: 't1', kind: 'file', name: 'Lease.pdf', size: 3, type: 'application/pdf', sha256: 'x' }, 'a2');
+      },
+    });
+    expect(await within(section).findByText('Photo lost before it uploaded. Add it again.')).toBeVisible();
+    expect(within(section).getByText('File lost before it uploaded. Add it again.')).toBeVisible();
+    expect(within(section).queryByRole('button', { name: /^Retry/ })).toBeNull();
   });
 
   it('adds an image chosen as a file as a photo', async () => {
@@ -478,6 +541,45 @@ describe("Capture's attachments", () => {
       expect(link).toMatchObject({ task_id: task!.id, kind: 'link', url: 'https://example.com/hinges' });
       expect(file).toMatchObject({ task_id: task!.id, kind: 'file', name: 'Lease.pdf', type: 'application/pdf' });
       expect([...t.platform.files.kept.keys()].sort()).toEqual([photo!.id, file!.id].sort());
+    });
+
+    it(`a photo that can't be kept stays in Capture with the task, which Save then saves once (${layout})`, async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      const t = await renderScreen('capture', {
+        layout,
+        sync: server().sync,
+        presentation: 'overlay',
+        seed: (w) => setMeta(w.sql, META.lastSyncAt, '2026-11-02T19:00:00Z'),
+      });
+      const capture = await screen.findByRole('dialog', { name: 'Capture' });
+      await userEvent.type(within(capture).getByRole('combobox', { name: /^Capture to/ }), 'Fix the gate');
+      await userEvent.click(within(capture).getByRole('button', { name: 'Add details' }));
+      const section = within(capture).getByRole('region', { name: 'Attachments' });
+      await within(section).findByRole('button', { name: 'Add photo' });
+      fireEvent.change(within(section).getByLabelText('Add photo', { selector: 'input' }), { target: { files: [photoFile('Hinge.png')] } });
+      await within(section).findByText('Uploads when you save');
+      const { put } = t.platform.files;
+      t.platform.files.put = () => Promise.reject(new Error('The file store closed'));
+      const save = within(capture).getByRole('button', { name: 'Save to Inbox' });
+      await userEvent.click(save);
+      expect(await screen.findByText("Couldn't save Hinge.jpg. Try again.")).toBeVisible();
+      expect(await listRecords(t.db, 'task')).toEqual([]);
+      expect(await listRecords(t.db, 'attachment')).toEqual([]);
+      expect(within(section).getByRole('button', { name: 'Remove Hinge.jpg' })).toBeVisible();
+
+      // Pressed twice while the photo is still being kept, it saves one task.
+      let keep = () => {};
+      const asked = vi.fn();
+      t.platform.files.put = (id, file) => (asked(), new Promise((resolve) => (keep = () => void put(id, file).then(resolve))));
+      await userEvent.click(save);
+      await waitFor(() => expect(asked).toHaveBeenCalledTimes(1));
+      fireEvent.click(save);
+      await act(async () => keep());
+      await waitFor(async () => expect(await listRecords(t.db, 'task')).toHaveLength(1));
+      const [photo, ...others] = await listRecords(t.db, 'attachment');
+      expect(others).toEqual([]);
+      expect([...t.platform.files.kept.keys()]).toEqual([photo!.id]);
+      expect(asked).toHaveBeenCalledTimes(1);
     });
   }
 });

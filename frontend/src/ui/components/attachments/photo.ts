@@ -16,8 +16,8 @@ export async function shrinkPhoto(file: Blob): Promise<Blob> {
 }
 
 /** The SHA-256 of a file's bytes in base64, as the upload signs it. */
-export async function sha256Base64(file: Blob): Promise<string> {
-  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', await file.arrayBuffer()));
+export async function sha256Base64(bytes: ArrayBuffer): Promise<string> {
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
   return btoa(String.fromCharCode(...digest));
 }
 

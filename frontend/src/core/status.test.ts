@@ -202,11 +202,12 @@ describe('an overdue milestone asks one question', () => {
   it('words a milestone with no tasks, or nowhere for them to go', () => {
     const p = reportPlan();
     p.milestones = [p.milestones[0]!];
+    expect(fixSummary(p, 'm1', ctx).keepLabel).toBe('Keep it in the project');
     p.tasks = [];
     expect(fixSummary(p, 'm1', ctx)).toMatchObject({
       sub: 'No tasks under this milestone.',
       markLabel: 'Mark done',
-      keepLabel: 'Move to Project end, Dec 15',
+      keepLabel: 'Keep them in the project',
     });
   });
 

@@ -116,7 +116,7 @@ export function TaskEditor(props: {
     setNotes('');
     setMilestone(props.milestoneId ?? null);
     setAdded((n) => n + 1);
-    setLast(`${name} to ${options.find((m) => m.id === milestone)?.title ?? 'Project end'}`);
+    setLast(`${name} to ${options.find((m) => m.id === milestone)?.title ?? (plan && !options.length ? plan.project.title : 'Project end')}`);
     // Ready for the next one, however this one was added.
     tagged.line.input.current?.focus();
   };

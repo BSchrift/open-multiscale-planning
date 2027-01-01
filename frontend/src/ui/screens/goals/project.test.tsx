@@ -779,7 +779,7 @@ describe('A project’s page', () => {
       expect(screen.getAllByText('Buy flour')).toHaveLength(1);
     });
 
-    it('with no milestones, Add task still puts the task under Project end', async () => {
+    it('with no milestones, its tasks are in a card with Add task and nothing over them, and the page says when it ends', async () => {
       const t = await project(layout, async (w) => {
         await w.create('project', { title: 'Bake a sourdough loaf', state: 'active', start: '2026-10-01', end: '2026-12-15' }, 'p1');
       });
@@ -787,8 +787,42 @@ describe('A project’s page', () => {
       expect(screen.queryByRole('button', { name: 'Add to milestone' })).toBeNull();
       await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
       await addOutsideMilestones('Buy flour');
-      expect(await within(screen.getByRole('group', { name: 'Project end, due Dec 15' })).findByText('Buy flour')).toBeVisible();
+      const row = (await screen.findByText('Buy flour')).closest<HTMLElement>('.dllist')!;
+      expect(within(row).getByRole('button', { name: 'Add task' })).toBeVisible();
       expect(await t.db.all("SELECT milestone_id FROM task WHERE title = 'Buy flour'")).toEqual([{ milestone_id: null }]);
+      expect(screen.queryByText(/Project end/)).toBeNull();
+      expect(screen.queryByRole('heading', { level: 2 })).toBeNull();
+      expect(screen.queryByRole('button', { name: /tasks$/ })).toBeNull();
+      expect(screen.getByText(/\. Ends Dec 15$/)).toBeVisible();
+      await userEvent.click(screen.getByRole('checkbox', { name: 'Buy flour done' }));
+      expect(await within(row).findByRole('button', { name: 'Show 1 done in Bake a sourdough loaf' })).toBeVisible();
+
+      // The first milestone brings the groups back, Project end last with the tasks it had.
+      await t.write((w) => w.create('milestone', { project_id: 'p1', title: 'Make a starter', due: '2026-11-20' }, 'm1'));
+      expect(await screen.findByRole('group', { name: 'Project end, due Dec 15' })).toBeVisible();
+      expect(screen.queryByText(/Ends Dec 15/)).toBeNull();
+    });
+
+    it('with every milestone dropped, has its tasks first with nothing over them, then the dropped ones folded', async () => {
+      await project(layout, async (w) => {
+        await oneMilestone(w);
+        await w.set('milestone', 'm1', { dropped_at: '2026-10-20T15:00:00Z' });
+        await w.create('task', { kind: 'project', project_id: 'p1', title: 'Buy flour', estimate_min: 15 }, 't1');
+      });
+      const dropped = await screen.findByRole('group', { name: 'Milestone: Make a starter' });
+      expect(screen.getByText('Buy flour').compareDocumentPosition(dropped) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(within(dropped).getByRole('button', { name: 'Make a starter tasks' })).toHaveAttribute('aria-expanded', 'false');
+      expect(screen.queryByText(/Project end/)).toBeNull();
+    });
+
+    it('with every milestone done, keeps the groups, and Project end for what is left', async () => {
+      await project(layout, async (w) => {
+        await oneMilestone(w);
+        await w.set('milestone', 'm1', { met_at: '2026-10-20T15:00:00Z' });
+        await w.create('task', { kind: 'project', project_id: 'p1', title: 'Buy flour', estimate_min: 15 }, 't1');
+      });
+      expect(within(await screen.findByRole('group', { name: 'Project end, due Dec 15' })).getByText('Buy flour')).toBeVisible();
+      expect(screen.getByRole('group', { name: 'Milestone: Make a starter' })).toBeVisible();
     });
 
     it('Project end is not a stored milestone: nothing edits, drops or deletes it', async () => {

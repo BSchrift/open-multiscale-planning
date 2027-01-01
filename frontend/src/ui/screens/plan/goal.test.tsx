@@ -441,6 +441,68 @@ it('on desktop, a project open in place stays where it was opened as a change pu
   expect(await row(await section('Future'))).toBeVisible();
 });
 
+describe('on desktop, a project open in place', () => {
+  const stall = async (w: Writer) => {
+    await bread(w);
+    await w.create('project', { objective_id: 'g1', title: 'Open a stall', state: 'active', start: '2027-02-01', end: '2027-06-30' }, 'stall');
+  };
+  /** Opens it where it's listed, and gives its details. */
+  const open = async (params: RouteParams, name: string) => {
+    const t = await plan('desktop', { seed: stall, params });
+    const row = await screen.findByRole('button', { name: new RegExp(`^${name}, `) });
+    await userEvent.click(row);
+    return { t, details: document.getElementById(row.getAttribute('aria-controls')!)! };
+  };
+  const popup = () => screen.findByRole('dialog', { name: 'Add note' });
+
+  it.each([
+    ['in the stretch, in its goal', { show: 'g1' }, 'Bake a sourdough loaf', 'p1', 'Learn to bake bread'],
+    ['that starts later, in its goal', { show: 'g1' }, 'Open a stall', 'stall', 'Learn to bake bread'],
+    ['in the current plan', { show: 'plan' }, 'Bake a sourdough loaf', 'p1', 'Learn to bake bread'],
+  ])('%s has Add note beside Add milestone, and shows the note there, with Undo', async (_, params, name, id, goal) => {
+    const { t, details } = await open(params, name);
+    const add = within(details).getByRole('button', { name: 'Add note' });
+    expect(add.closest('.row')).toContainElement(within(details).getByRole('button', { name: 'Add milestone' }));
+    expect(within(details).queryByRole('region', { name: 'Notes' })).toBeNull();
+
+    await userEvent.click(add);
+    const belongs = within(await popup()).getByRole('button', { name: /^Belongs to/ });
+    expect(belongs).toHaveAccessibleName(`Belongs to ${name} · Project · ${goal}`);
+    await userEvent.type(within(await popup()).getByLabelText('Name'), 'Hydration');
+    await userEvent.click(within(await popup()).getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Added Hydration.')).toBeVisible();
+    const notes = await within(details).findByRole('region', { name: 'Notes' });
+    expect(within(notes).getByRole('button', { name: /^Hydration/ })).toBeVisible();
+    const [note] = await t.db.all<{ id: string }>('SELECT id FROM memo');
+    expect(await getRecord(t.db, 'memo', note!.id)).toMatchObject({ title: 'Hydration', home: { type: 'project', id } });
+    // The button stays where it was, for the next one.
+    await waitFor(() => expect(within(details).getByRole('button', { name: 'Add note' })).toHaveFocus());
+
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(within(details).queryByRole('region', { name: 'Notes' })).toBeNull());
+  });
+
+  it('with no milestones has its tasks and Add task with no heading, and says when it ends where its row does not', async () => {
+    const { t, details } = await open({ show: 'g1' }, 'Open a stall');
+    expect(details).not.toHaveTextContent('Project end');
+    expect(within(details).queryByRole('heading')).toBeNull();
+    // Its row says when it starts, so the end is here.
+    expect(within(details).getByText('Starts Feb 1. Ends Jun 30')).toBeVisible();
+    await userEvent.click(within(details).getByRole('button', { name: 'Add task' }));
+    const form = await screen.findByRole('dialog', { name: 'Add task' });
+    await userEvent.type(within(form).getByLabelText('Title'), 'Ask the market');
+    await userEvent.click(within(form).getByRole('button', { name: 'Add' }));
+    expect(await within(form).findByText('Added Ask the market to Open a stall.')).toBeVisible();
+    await userEvent.keyboard('{Escape}');
+    expect(within(details).getByText('Ask the market')).toBeVisible();
+
+    await t.write((w) => w.create('milestone', { project_id: 'stall', title: 'Find a pitch', due: '2027-03-01' }, 'pitch'));
+    const end = await within(details).findByRole('group', { name: 'Project end, due Jun 30' });
+    expect(within(end).getByText('Ask the market')).toBeVisible();
+    expect(within(details).getByText('Starts Feb 1')).toBeVisible();
+  });
+});
+
 it('on desktop, a project moved to another goal goes from this one, and focus to its title', async () => {
   const t = await plan('desktop', { params: { show: 'g1' } });
   await openLoaf();

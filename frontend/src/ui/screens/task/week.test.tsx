@@ -78,9 +78,9 @@ describe('the week in the task popup', () => {
     await userEvent.click(pill(popup, 'next'));
     expect(pressed(popup)).toEqual(['next']);
     fireEvent.change(within(popup).getByRole('slider', { name: 'Time estimate' }), { target: { value: String(EST_STEPS.indexOf(30)) } });
-    await pickFrom(within(popup).getByLabelText('Belongs to'), 'Garden, Project end');
+    await pickFrom(within(popup).getByLabelText('Belongs to'), 'Garden');
     await save(popup);
-    expect(await screen.findByText('Moved Order the seeds to Garden, Project end. Moved to next week.')).toBeVisible();
+    expect(await screen.findByText('Moved Order the seeds to Garden. Moved to next week.')).toBeVisible();
     expect(await picks()).toEqual([null, 30]);
     expect(await getRecord(t.db, 'task', 't')).toMatchObject({ kind: 'project', project_id: 'p1', estimate_min: 30 });
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));

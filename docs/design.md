@@ -737,7 +737,9 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   notes" at the end of the goal's line to go down to it. With no notes there's no heading, and Add note is beside Add
   milestone. Done or dropped, the page keeps the milestones, the tasks and the notes, to read. The page takes focus on
   the project's name as it opens. In place, in the current plan or a goal on desktop, a project is still folded but for
-  what's next, its question and its notes at its foot. `e2e/project-page.spec.ts` measures where it all sits.
+  what's next, its question and its notes at its foot, and Add note stays beside Add milestone. With no milestones, a
+  project's tasks are in one card with Add task and nothing over them, and nothing in the app says Project end of it: the
+  page's first line says when it ends. Dropped milestones are folded after them. `e2e/project-page.spec.ts` measures where it all sits.
 - **A count's badge**, such as the Inbox's in the tab bar and the sidebar or a planning step's: `--radius-pill`, as wide
   as it's tall with one digit, so a circle, and a pill with more, its number in the middle. `e2e/inbox.spec.ts` measures
   each.

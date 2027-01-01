@@ -919,12 +919,12 @@ describe('replanning a project', () => {
       expect(tk(back, 't2')).toMatchObject({ milestone_id: 'm1', moved_from: null });
     });
 
-    it('with no later milestone, moves open tasks to Project end', () => {
+    it('with no other milestone, keeps open tasks in the project', () => {
       const p = reportPlan();
       p.milestones = [ms(p, 'm1')];
       const after = withChange(p, dropMilestone(p, 'm1', { cancelOpen: false }, ctx));
       expect(tk(after, 't2').milestone_id).toBeNull();
-      expect(log(after)[0]?.text).toBe('Oct 30: Dropped Gather notes. Moved 1 task to Project end.');
+      expect(log(after)[0]?.text).toBe('Oct 30: Dropped Gather notes. Kept 1 task.');
     });
 
     it('can cancel open tasks, along with what is scheduled and picked for them', () => {
@@ -1041,6 +1041,7 @@ describe('replanning a project', () => {
       const q = reportPlan({ end: '2027-01-15' });
       q.milestones = [milestone('u', 'Undated', null, { stretch: NEXT.start })];
       expect(doneDateError(q, '2026-09-01')).toBe('Project end stays last. Pick Oct 1 or later.');
+      expect(doneDateError({ ...q, milestones: [] }, '2026-09-01')).toBe('Pick Oct 1 or later.');
       const pulled = withChange(q, moveDone(q, '2026-12-20', ctx));
       expect(effectiveDue(pulled, ms(pulled, 'u'), ctx)).toBe('2026-12-20');
     });

@@ -48,11 +48,13 @@ body:has(.tour) :is(.toast, .toastgone, .pktoast) {
   visibility: hidden;
 }
 
-/* A shadow as wide as any window is the dim, so what's lit has no layer over it at all. */
+/* A shadow as wide as any window is the dim, so what's lit has no layer over it at all. The gap inside the edge is an outline
+   over where they begin, as a shadow's would let a hair of the edge through at the corners. */
 .tour-light {
   position: absolute;
+  outline: 3px solid var(--raised);
+  outline-offset: -1px;
   box-shadow:
-    0 0 0 2px var(--raised),
     0 0 0 4px var(--tour-edge),
     0 0 0 9999px var(--scrim);
 }

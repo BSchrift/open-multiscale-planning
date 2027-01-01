@@ -399,6 +399,14 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
       requestAnimationFrame(() => el.isConnected && document.activeElement === was && el.focus({ preventScroll: true }));
     } else el.focus();
   });
+  // On phone the card has focus first, and asks for no scroll with it: WebKit puts one off until after the next frame, then
+  // goes to whatever has the focus, which is the place field by then, and the item was scrolled away. On desktop the field
+  // has it from the start.
+  useLayoutEffect(() => {
+    if (phone) ref.current?.focus({ preventScroll: true });
+    // As it opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   useLayoutEffect(() => {
     const scroll = phone && ref.current?.querySelector('.pxscroll');
     if (scroll) scroll.scrollTop = 0;

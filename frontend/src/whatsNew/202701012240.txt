@@ -1,1 +1,1 @@
-Capture keeps a photo or file you've picked if you close it before saving.
+While the app is open, Capture keeps a photo or file you've picked if you close it.

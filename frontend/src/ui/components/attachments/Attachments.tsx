@@ -24,8 +24,8 @@ import { downloadFile } from '../../../platform/download';
 import type { FileStore } from '../../../platform/types';
 import { useDrawn } from '../../app/drawn';
 import { useDrawNow } from '../../app/drawNow';
-import { forgetUnsaved, holdUnsaved, onUnsaved, unsavedOf } from '../../app/heldFiles';
-import type { PickedFile } from '../../app/heldFiles';
+import { addAgain, forgetUnsaved, holdUnsaved, onUnsaved, tryUnsaved, unsavedOf } from '../../app/heldFiles';
+import type { KeptFile, PickedFile } from '../../app/heldFiles';
 import { useApp, useMutation, useQuery } from '../../app/store';
 import { Sheet } from '../Sheet';
 import { useToast } from '../Toast';
@@ -122,6 +122,21 @@ async function readFile(file: File): Promise<PickedFile | string> {
  * the storage used under them. It checks a photo or file against the file cap and the quota before it's added, and says
  * why when it isn't.
  */
+/** A file that isn't saved, with Try again, or once only its name is left, Dismiss. */
+function NotSaved(props: { name: string; why: string; act(): void; again?: boolean | 'later' | 'now' }) {
+  const { name, why, act, again = false } = props;
+  return (
+    <p className="small attachalert" role="alert">
+      {why}{' '}
+      {again !== 'later' && (
+        <button className="link small" type="button" aria-label={again ? `Try again to save ${name}` : `Dismiss ${name}`} disabled={again === 'now'} onClick={act}>
+          {again ? 'Try again' : 'Dismiss'}
+        </button>
+      )}
+    </p>
+  );
+}
+
 /** `subject` is the id of the task or note they go on at once. Capture's, which has none yet, go on as it saves. */
 function AddAttachment(props: { count: number; on: 'task' | 'note'; subject?: string; onAdd(a: NewAttachment): Promise<unknown>; start?: 'link' | 'photo' | 'file' | undefined }) {
   const { layout } = useApp();
@@ -214,26 +229,22 @@ function AddAttachment(props: { count: number; on: 'task' | 'note'; subject?: st
           {problem}
         </p>
       )}
-      {unsaved.map(({ file, name, sha256, why }) => (
-        <p key={sha256} className="small attachalert" role="alert">
-          {why}{' '}
-          {/* At the limit, Try again waits for room, which the line under it says. */}
-          {(!file || !atLimit) && (
-            <button
-              className="link small"
-              type="button"
-              aria-label={file ? `Try again to save ${name}` : `Dismiss ${name}`}
-              onClick={() => {
-                // Focus goes on to Add link, before the line goes.
-                linkButton.current?.focus();
-                forgetUnsaved(subject, sha256);
-                if (file) void addStored(file);
-              }}
-            >
-              {file ? 'Try again' : 'Dismiss'}
-            </button>
-          )}
-        </p>
+      {unsaved.map(({ file, name, sha256, why, tries, trying }) => (
+        <NotSaved
+          key={`${sha256} ${tries}`}
+          name={name}
+          why={why}
+          act={() => {
+            // Focus goes on to Add link, before the line goes.
+            linkButton.current?.focus();
+            if (!file) return forgetUnsaved(subject, sha256);
+            // It's held until it's saved.
+            tryUnsaved(subject, sha256);
+            void addStored(file);
+          }}
+          // At the limit, Try again waits for room, which the line under it says.
+          again={!!file && (atLimit ? 'later' : trying ? 'now' : true)}
+        />
       ))}
       {atLimit ? (
         <p ref={limit} className="small quiet" tabIndex={-1}>
@@ -383,7 +394,13 @@ export function Attachments(props: {
  * Attachments for a task that isn't saved yet, as in Capture: each waits here, and goes in with the task, a photo or
  * file uploading once it's saved.
  */
-export function DraftAttachments(props: { drafts: readonly NewAttachment[]; onChange(drafts: NewAttachment[]): void }) {
+export function DraftAttachments(props: {
+  drafts: readonly NewAttachment[];
+  onChange(drafts: NewAttachment[]): void;
+  /** Those of which only the name is left, as the page has loaded again since. */
+  missing: readonly KeptFile[];
+  onDismiss(file: KeptFile): void;
+}) {
   const { layout } = useApp();
   const label = useId();
   const { drafts, onChange } = props;
@@ -424,6 +441,17 @@ export function DraftAttachments(props: { drafts: readonly NewAttachment[]; onCh
           ))}
         </ul>
       )}
+      {props.missing.map((file) => (
+        <NotSaved
+          key={file.name}
+          name={file.name}
+          why={addAgain(file.name)}
+          act={() => {
+            section.current?.querySelector<HTMLElement>('.attachadds button')?.focus();
+            props.onDismiss(file);
+          }}
+        />
+      ))}
       <p className="sr attachsaid" aria-live="polite">
         {removed}
       </p>

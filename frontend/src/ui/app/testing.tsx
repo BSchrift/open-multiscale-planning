@@ -60,6 +60,8 @@ export interface HarnessOptions {
   filesBlocked?: true;
   /** As on an iPhone, which shows a file in the system's viewer rather than downloading it. */
   openFile?: Platform['openFile'];
+  /** What the device's store of files does instead, such as failing. */
+  files?: Partial<Platform['files']>;
   /** As in the Mac app, where macOS draws a block's menu. */
   showMenu?: Platform['showMenu'];
   /** As in the Mac app, whose Edit › Undo asks the page first. */
@@ -111,6 +113,7 @@ async function prepare(options: HarnessOptions) {
     options.setUndoItem ? { setUndoItem: options.setUndoItem } : {},
     options.widgets ? { widgets: options.widgets } : {},
   );
+  Object.assign(platform.files, options.files);
   if (options.notificationPermission) Object.assign(platform.notifications, { permission: options.notificationPermission });
   const write = <R,>(fn: (w: Writer) => Promise<R>) => transact(platform.db, clock, fn);
   if (!options.firstRun) await write((w) => updateSettings(w, { setup_done_at: '2026-11-01T00:00:00Z' }));

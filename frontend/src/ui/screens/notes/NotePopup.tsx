@@ -15,6 +15,7 @@ import { colourOf, setTags, tagsOf } from '../../../core/tags';
 import type { TagChange } from '../../../core/tags';
 import type { Memo, Settings } from '../../../core/types';
 import { recorded } from '../../../core/undo';
+import { followUnsaved } from '../../app/heldFiles';
 import { useApp, useMutation, useQuery, useToday } from '../../app/store';
 import { Attachments } from '../../components/attachments/Attachments';
 import { useLeave } from '../../components/editors/useLeave';
@@ -96,6 +97,7 @@ function Popup(props: { memo: Memo; settings: Settings; close(refocus?: boolean)
   const makeTask = useMutation(async (w, fields: { title: string; body: string | null }, change: TagChange | null) => {
     const tagged = await retag(w, change);
     const made = await toTask(w, memo.id, fields, clock);
+    followUnsaved(memo.id, made.taskId);
     return recorded(w.sql, { writes: [...made.reverse.writes, ...tagged] });
   });
   const remove = useMutation(async (w) => recorded(w.sql, await deleteNote(w, memo.id, clock)));

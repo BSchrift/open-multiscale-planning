@@ -378,6 +378,36 @@ test('Undo of a task saved with a file opens Capture with the file, which saves 
   await expect.poll(() => server.uploaded).toEqual([{ type: 'application/pdf', body: PDF }]);
 });
 
+test('a file picked in Capture is in sight when it opens again after closing, and said to be missing once the page has loaded again', async ({ page, baseURL }, info) => {
+  const phone = info.project.name === 'phone';
+  // The browser asks before a page goes that holds one.
+  page.on('dialog', (dialog) => void dialog.accept());
+  await openSignedIn(page, baseURL!, phone);
+  const { capture, file } = await captureWithFile(page, phone);
+  const open = async () => {
+    await (phone ? page.getByRole('button', { name: 'Capture a task' }) : page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /Capture/ })).click();
+    await expect(capture).toBeVisible();
+  };
+  const shut = async () => {
+    await page.clock.runFor(SETTLED_MS);
+    await page.keyboard.press('Escape');
+    // Once for what Make it a… chose, and once for Capture.
+    if (await capture.count()) await (await page.clock.runFor(SETTLED_MS), page.keyboard.press('Escape'));
+    await expect(capture).toHaveCount(0);
+  };
+  await shut();
+  await open();
+  await expect(file).toBeInViewport();
+  await shut();
+  await page.reload();
+  await open();
+  await expect(capture.getByText(`Couldn't save ${LEASE.name}. Add it again.`)).toBeInViewport();
+  await page.screenshot({ path: info.outputPath(`missing-${info.project.name}.png`) });
+  await choose(capture.getByRole('region', { name: 'Attachments' }), LEASE);
+  await expect(file).toBeVisible();
+  await expect(capture.getByText(/Add it again/)).toHaveCount(0);
+});
+
 test('a file whose bytes this device lost before it was sent says so', async ({ page, baseURL }, info) => {
   const server = await openSignedIn(page, baseURL!, info.project.name === 'phone');
   await pane(page, 'Inbox').getByRole('button', { name: 'Fix the gate', exact: true }).click();

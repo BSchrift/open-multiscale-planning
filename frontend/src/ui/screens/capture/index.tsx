@@ -64,7 +64,8 @@ import type { Fields, LocalDate, Minutes } from '../../../core/types';
 import { recorded } from '../../../core/undo';
 import { plural } from '../../../core/words';
 import { useDrawNow } from '../../app/drawNow';
-import { captureFiles, holdCaptureFiles } from '../../app/heldFiles';
+import { fromCapture, holdInCapture, holdOnlyInCapture } from '../../app/heldFiles';
+import type { KeptFile } from '../../app/heldFiles';
 import { useOptionalNav } from '../../app/nav';
 import type { Nav } from '../../app/nav';
 import type { Layout, ScreenProps } from '../../app/registry';
@@ -243,9 +244,13 @@ interface Kept {
   /** What Make it a… chose, and a kind's fields. Kept by no app from before them. */
   step?: Step | null;
   making?: MakeFields;
+  /** Its links, photos and files, which stay with its words. */
+  files?: KeptFile[];
   /** What was kept when Undo or the Mac's one line window opened Capture with other words, which comes back after them. */
   before?: Kept;
 }
+/** Every file a draft keeps, those put aside under it too. */
+const filesIn = (draft: Kept | null | undefined): KeptFile[] => (draft ? [...(Array.isArray(draft.files) ? draft.files : []), ...filesIn(draft.before)] : []);
 
 /** What Make it a… chose: a kind, or null for a task in a project, with the place Back puts back. */
 interface Step {
@@ -307,7 +312,7 @@ export function Capture(props: {
   list?: boolean | undefined;
 }) {
   const { layout, slot } = props;
-  // While the files it saves are being kept, nothing closes it: one that can't be kept stays here to try again.
+  // While the files it saves are being kept, only Cancel closes it: one that can't be kept stays here to try again.
   const filing = useRef(false);
   const closeNow = props.close;
   const close = useCallback(() => {
@@ -321,14 +326,14 @@ export function Capture(props: {
   const allGoals = useQuery((sql) => listRecords(sql, 'objective'), []).data;
   const projects = allProjects?.filter((p) => p.state === 'active' && !isBacklog(p)) ?? [];
   const goals = allGoals?.filter((g) => g.state !== 'archived') ?? [];
-  // shortcut: the estimate and the day and time aren't kept, and attachments only until the page loads again (heldFiles.ts);
-  // keep them too if people miss them.
+  // shortcut: the estimate and the day and time aren't kept, and a photo's or file's bytes only until the page loads again
+  // (heldFiles.ts), when Capture says which to add again; keep them too if people miss them.
   const [kept, setKept] = useStickyState<Kept | null>('captureDraft', null);
-  const [{ was, aside, files: filesWere, filesAside }] = useState((): { was: (Kept & Partial<Whole>) | null; aside: Kept | null; files: NewAttachment[]; filesAside: NewAttachment[] } => {
+  const [{ was, aside, files: filesWere, missing: missingWere }] = useState((): { was: (Kept & Partial<Whole>) | null; aside: Kept | null } & ReturnType<typeof fromCapture> => {
     const back = undone && undone.id === props.opened ? undone.was : null;
-    if (back) return { was: back, aside: kept, files: back.drafts, filesAside: captureFiles() };
-    if (props.words) return { was: { text: props.words, notes: '', where: '', milestone: null, links: [] }, aside: kept, files: [], filesAside: captureFiles() };
-    return { was: kept, aside: kept?.before ?? null, files: captureFiles(), filesAside: [] };
+    if (back) return { was: back, aside: kept, files: back.drafts, missing: [] };
+    if (props.words) return { was: { text: props.words, notes: '', where: '', milestone: null, links: [] }, aside: kept, files: [], missing: [] };
+    return { was: kept, aside: kept?.before ?? null, ...fromCapture(kept?.files) };
   });
   const [text, setText] = useState(was?.text ?? '');
   const finder = slot ? slot.finder : props.finder;
@@ -355,7 +360,8 @@ export function Capture(props: {
   const [makeList, setMakeList] = useState<'kinds' | 'projects' | null>(null);
   const [listAt, setListAt] = useState({ x: 0, y: 0 });
   // Send to's place opens the details, but one Make it a… chose is said in its own button.
-  const [details, setDetails] = useState(was?.details ?? !!(was?.notes || (was?.where && !was.step)));
+  // So do files that come back, which would go with the next task unseen.
+  const [details, setDetails] = useState(filesWere.length + missingWere.length > 0 || (was?.details ?? !!(was?.notes || (was?.where && !was.step))));
   const whens = useProjectWhens(details || makeList === 'projects');
   const [where, setWhere] = useState(was?.where ?? '');
   const [milestone, setMilestone] = useState<string | null>(was?.milestone ?? null);
@@ -411,8 +417,15 @@ export function Capture(props: {
     if (sched) say(SAY_WHEN_MS);
   };
   const [notes, setNotes] = useState(was?.notes ?? '');
+  /** Opened with files, they come first, in view on a phone too, and stay there, as in a task's popup. */
+  const [filesFirst] = useState(filesWere.length + missingWere.length > 0);
   const [drafts, setDrafts] = useState(filesWere);
-  useEffect(() => holdCaptureFiles(drafts.length ? drafts : filesAside), [drafts, filesAside]);
+  // Those only said to be missing, until they're picked again or dismissed.
+  const [missing, setMissing] = useState(missingWere);
+  const putDrafts = (next: NewAttachment[]) => {
+    setDrafts(next);
+    setMissing((all) => all.filter((m) => !next.some((a) => a.kind !== 'link' && m.kind !== 'link' && a.sha256 === m.sha256)));
+  };
   // Web addresses in the name or description, offered as links one at a time, each taken or dismissed here: one taken
   // has the name as it was and as the site's name left it. Saved with the task, the links taken and every one answered.
   const [links, setLinks] = useState<Kept['links']>(was?.links ?? []);
@@ -429,19 +442,23 @@ export function Capture(props: {
   // which isn't kept, goes back into it as words.
   const keeping: Kept = { text, notes, where, milestone, links, step: canMake ? step : (was?.step ?? null), making: fields };
   const whole = text.trim() && [taken.due, taken.when].reduce((name, words) => (words ? withWords(name, words) : name), text);
-  useEffect(() => {
-    if (whole || notes.trim()) setKept({ ...keeping, text: whole, ...(aside ? { before: aside } : {}) });
-    else if (kept !== aside) setKept(aside);
-  }, [whole, notes, where, milestone, links, step, fields]);
-  /** Saved, cancelled, or a task picked in its place: what was put aside for it is what's kept. */
-  const letGo = () => {
-    setKept(aside);
-    holdCaptureFiles(filesAside);
+  const keep = (draft: Kept | null) => {
+    setKept(draft);
+    holdOnlyInCapture(filesIn(draft));
   };
+  useEffect(() => {
+    const files = [...holdInCapture(drafts), ...missing];
+    if (whole || notes.trim() || files.length) keep({ ...keeping, text: whole, ...(files.length ? { files } : {}), ...(aside ? { before: aside } : {}) });
+    else if (kept !== aside) keep(aside);
+  }, [whole, notes, where, milestone, links, step, fields, drafts, missing]);
+  /** Saved, cancelled, or a task picked in its place: what was put aside for it is what's kept. */
+  const letGo = () => keep(aside);
+  // Closes it whatever is under way, as the files it saves may never be kept: then nothing is saved.
+  const cancelled = useRef(false);
   const cancel = () => {
-    if (filing.current) return;
+    cancelled.current = true;
     letGo();
-    close();
+    closeNow();
   };
   const nameRef = useRef<HTMLInputElement>(null);
   const linkRef = useRef<HTMLButtonElement>(null);
@@ -871,6 +888,7 @@ export function Capture(props: {
       try {
         for (const [id, a] of attached) {
           const why = await keepBytes(platform.files, id, a);
+          if (cancelled.current) return undefined;
           if (!why) continue;
           toast.show(`${why} Try again.`);
           return undefined;
@@ -917,7 +935,8 @@ export function Capture(props: {
       if (closed.current) sayUnsaid.current();
       setText('');
       setNotes('');
-      setDrafts([]);
+      putDrafts([]);
+      setMissing([]);
       setLinks([]);
       setTimeDismissed(null);
       setSched(null);
@@ -1232,7 +1251,7 @@ export function Capture(props: {
       />
     </div>
   );
-  const attachments = <DraftAttachments drafts={drafts} onChange={setDrafts} />;
+  const attachments = <DraftAttachments drafts={drafts} onChange={putDrafts} missing={missing} onDismiss={(file) => setMissing((all) => all.filter((m) => m !== file))} />;
   const onKeys = (event: KeyboardEvent<HTMLInputElement>) => {
     // Held down, it's the Enter that chose what's here, not one to save it.
     if (event.key === 'Enter' && event.repeat) return event.preventDefault();
@@ -1411,13 +1430,14 @@ export function Capture(props: {
               {makeButton('link')}
             </div>
             <Fold open={details && !making} className="stack">
+              {filesFirst && attachments}
               {detailsTime}
               {dueInDetails && addDueButton('link')}
               {sendTo}
               {weekPills}
               {tagged.field}
               {description}
-              {attachments}
+              {!filesFirst && attachments}
             </Fold>
             {/* Cancel clears what was typed and closes it, and takes away a draft waiting on the calendar. Back only undoes
                 what Make it a… chose. */}
@@ -1485,12 +1505,13 @@ export function Capture(props: {
           )}
           {!making && rowLines}
           <Fold open={details && !saved && !making} className="capdetails">
+            {filesFirst && attachments}
             {detailsTime}
             {sendTo}
             {weekPills}
             {tagged.field}
             {description}
-            {attachments}
+            {!filesFirst && attachments}
           </Fold>
           <div className="capfoot">
             {/* Mounted empty from the start: screen readers skip a live region that arrives already filled. */}

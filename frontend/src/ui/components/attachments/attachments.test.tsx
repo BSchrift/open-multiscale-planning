@@ -370,6 +370,33 @@ describe('attachments in the popup', () => {
       expect(screen.queryByRole('alert')).toBeNull();
     });
 
+    it('is held until it is saved, however long Try again takes, which is pressed once, and said again if it fails', async () => {
+      const first = await show();
+      const { put } = first.t.platform.files;
+      first.t.platform.files.put = broken;
+      choosePhoto(first.section);
+      const before = await within(first.section).findByRole('alert');
+      let settle: { keep(): void; fail(): void };
+      const asked = vi.fn();
+      first.t.platform.files.put = (id, file) => (asked(), new Promise((resolve, reject) => (settle = { keep: () => void put(id, file).then(resolve), fail: () => reject(new Error('The store closed')) })));
+      const again = () => within(first.section).getByRole('button', { name: 'Try again to save Whiteboard.jpg' });
+      await userEvent.click(again());
+      await waitFor(() => expect(asked).toHaveBeenCalledOnce());
+      expect(localStorage.getItem('multiscale.unsavedFiles')).toContain('Whiteboard.jpg');
+      expect(again()).toBeDisabled();
+      await userEvent.click(again());
+      expect(asked).toHaveBeenCalledOnce();
+      await act(async () => settle.fail());
+      // A new line, so a screen reader says it.
+      await waitFor(() => expect(again()).toBeEnabled());
+      expect(within(first.section).getByRole('alert')).not.toBe(before);
+      await userEvent.click(again());
+      await waitFor(() => expect(asked).toHaveBeenCalledTimes(2));
+      await act(async () => settle.keep());
+      await waitFor(() => expect(within(first.section).queryByRole('alert')).toBeNull());
+      expect(localStorage.getItem('multiscale.unsavedFiles')).toBeNull();
+    });
+
     it('is held too when the popup closed before it failed', async () => {
       const { t, section } = await show();
       let fail = () => {};
@@ -488,6 +515,14 @@ describe('attachments in the popup', () => {
     cleanup();
     await open({ sync: s.sync, seed: (w) => w.create('attachment', { task_id: 't1', kind: 'file', name: 'Lease.pdf', size: 3, type: 'application/pdf', sha256: 'x', uploaded_at: '2026-11-02T19:00:00Z' }, 'a1') });
     await screen.findByText(/^PDF/);
+    expect(missing).not.toHaveBeenCalled();
+    cleanup();
+    // The store fails rather than answering that it has none.
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const get = vi.fn(() => Promise.reject(new Error('The store closed')));
+    await open({ sync: s.sync, seed: row, files: { get } });
+    await waitFor(() => expect(get).toHaveBeenCalledWith('a1'));
+    expect(await screen.findByText('Not uploaded yet')).toBeVisible();
     expect(missing).not.toHaveBeenCalled();
   });
 
@@ -735,7 +770,7 @@ describe("Capture's attachments", () => {
       expect(asked).toHaveBeenCalledTimes(1);
     });
 
-    it(`Capture stays open while its file is being kept, and after that fails, whatever closes it (${layout})`, async () => {
+    it(`Capture stays open while its file is being kept, and after that fails, for all but Cancel (${layout})`, async () => {
       vi.spyOn(console, 'error').mockImplementation(() => undefined);
       const close = vi.fn();
       const t = await renderScreen('capture', {
@@ -762,7 +797,6 @@ describe("Capture's attachments", () => {
       await waitFor(() => expect(asked).toHaveBeenCalledTimes(1));
       await userEvent.keyboard('{Escape}');
       if (layout === 'phone') await userEvent.click(within(capture).getByRole('button', { name: 'Close' }));
-      await userEvent.click(within(capture).getByRole('button', { name: 'Cancel' }));
       expect(close).not.toHaveBeenCalled();
       await act(async () => settle.fail());
       expect(await screen.findByText("Couldn't save Hinge.jpg: this device is out of space. Try again.")).toBeVisible();

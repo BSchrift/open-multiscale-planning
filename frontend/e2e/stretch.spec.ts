@@ -1,4 +1,4 @@
-import { expect, test } from './platform';
+import { expect, onMac, test } from './platform';
 import type { Page } from '@playwright/test';
 import { historyChanges } from '../src/core/history-testing';
 import { expectTapTarget, openCurrentPlan, openSeeded, openWithHistory, pane, readRecord } from './seed';
@@ -204,6 +204,30 @@ test("Finish and plan the week sets the plan and opens weekly planning at its In
   await expect(head(page).getByRole('button', { name: 'Keep planning the stretch' })).toBeVisible();
   await expect(page.getByRole('region', { name: /^Next stretch,/ })).toHaveCount(0);
   expect((await readRecord(page, 'settings', 'settings'))?.plan_stretch).toEqual({ last_planned: '2026-10-01' });
+  expect(errors).toEqual([]);
+});
+
+// Planning is out of reach behind Process from when it's asked for, so there has to be a way back from one that never comes.
+test('Process whose code never comes, over planning, has a way back to it, and another go', async ({ page }, info) => {
+  test.skip(onMac, 'The Mac app has its code with it');
+  let answers = false;
+  await page.route(/\/src\/ui\/screens\/process\/index\.tsx(\?.*)?$/, (route) => (answers ? route.continue() : undefined));
+  const errors = await open(page, [...records, planned, { type: 'task', id: 'i1', fields: { kind: 'inbox', title: 'Rake the leaves' } }]);
+  await fromMenu(page, 'Plan the next stretch early');
+  await steps(page).getByRole('button', { name: /Inbox/ }).click();
+  await page.getByRole('button', { name: 'Process 1 item' }).click();
+  await expect(page.getByText('Loading…').last()).toBeVisible();
+  await page.getByRole('button', { name: 'Go back' }).click();
+  await page.getByRole('button', { name: 'Process 1 item' }).click();
+  await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
+  if (process.env.SHOTS_DIR) await page.screenshot({ path: `${process.env.SHOTS_DIR}/process-waits-${info.project.name}.png` });
+  answers = true;
+  await page.getByRole('button', { name: 'Try again' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Process Inbox' });
+  await expect(dialog).toContainText('Rake the leaves');
+  await dialog.getByRole('button', { name: 'Back to planning' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(steps(page)).toBeVisible();
   expect(errors).toEqual([]);
 });
 

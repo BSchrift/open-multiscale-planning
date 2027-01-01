@@ -13,6 +13,8 @@ import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useSt
 import type { ReactNode, RefObject } from 'react';
 import { areaOn, DESKTOP_TABS, PHONE_TABS, tabForArea, tabLabel } from './registry';
 import type { AreaId, Layout, RouteParams, TabId } from './registry';
+import { kept } from './again';
+import type { Kept } from './again';
 import { screenMoves } from './motion';
 import type { ScreenMotion } from './motion';
 
@@ -153,9 +155,9 @@ function away() {
 
 /**
  * Where the app opens as setup makes way for it (screens/setup): planning the week, with what was typed, or Plan. Back from
- * connecting a calendar, where that was. Otherwise Today.
+ * connecting a calendar, where that was, or as it was to try again what never drew (again.ts). Otherwise Today.
  */
-export const start: { route?: Route | undefined; flow?: Overlay | undefined } = away() ? { route: { area: 'settings', params: {} }, flow: { area: 'setup', params: { again: 'yes' } } } : {};
+export const start: Kept = away() ? { route: { area: 'settings', params: {} }, flow: { area: 'setup', params: { again: 'yes' } } } : kept;
 
 export function NavProvider(props: { layout: Layout; initial?: Route; children: ReactNode }) {
   const { layout, initial, children } = props;
@@ -180,7 +182,7 @@ export function NavProvider(props: { layout: Layout; initial?: Route; children: 
     });
   }, [layout]);
   useLayoutEffect(() => screenMoves(null));
-  const [overlay, setOverlay] = useState<Overlay | null>(null);
+  const [overlay, setOverlay] = useState<Overlay | null>(start.overlay ?? null);
   const openOverlay = useCallback((area: AreaId, params: RouteParams = {}) => setOverlay({ area, params }), []);
   const closeOverlay = useCallback(() => setOverlay(null), []);
 

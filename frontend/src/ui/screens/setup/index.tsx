@@ -127,7 +127,7 @@ function FirstRun(props: { layout: Layout }) {
     return true;
   });
   // The app after this one opens where this says, once.
-  useEffect(() => void (start.flow = start.route = undefined), []);
+  useEffect(() => void (start.flow = start.route = start.overlay = undefined), []);
   const saving = useRef(false);
   const done = async (then: Then) => {
     if (saving.current) return;

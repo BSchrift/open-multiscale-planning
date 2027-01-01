@@ -21,6 +21,8 @@ export interface LazyScreen<P = ScreenProps> {
 
 // React.lazy keeps a failed load for good, so each screen that failed swaps in a fresh one to try again.
 const failed = new Set<() => void>();
+/** Those whose code has been asked for, and hasn't come. */
+const waiting = new Set<() => void>();
 
 export function lazyScreen<P extends object = ScreenProps>(load: () => Promise<ScreenModule<P>>): LazyScreen<P> {
   let loading: Promise<ScreenModule<P>> | undefined;
@@ -38,12 +40,15 @@ export function lazyScreen<P extends object = ScreenProps>(load: () => Promise<S
     // shortcut: one that fails while the browser says it's online, such as behind a captive portal, can stay failed
     // like that until a reload; reload on Try again if that shows up.
     if (!navigator.onLine && /^https?:$/.test(location.protocol)) return Promise.reject(fail('offline'));
+    waiting.add(reset);
     return (loading = load().then(
       (module) => {
+        waiting.delete(reset);
         loaded = module.default;
         return module;
       },
       (error: unknown) => {
+        waiting.delete(reset);
         loading = undefined;
         throw fail(error);
       },
@@ -51,6 +56,7 @@ export function lazyScreen<P extends object = ScreenProps>(load: () => Promise<S
   };
   let Lazy = lazy(get);
   const reset = () => {
+    loading = undefined;
     Lazy = lazy(get);
   };
   const Screen = (props: P) => {
@@ -65,6 +71,13 @@ export function lazyScreen<P extends object = ScreenProps>(load: () => Promise<S
 function retryFailedScreens() {
   for (const reset of failed) reset();
   failed.clear();
+}
+
+/** Another go at every screen that isn't here, whether its code failed or was only never heard from. */
+export function askAgain() {
+  for (const reset of waiting) reset();
+  waiting.clear();
+  retryFailedScreens();
 }
 
 // Back online, a screen that failed offline loads afresh, even one whose page has closed since.
@@ -109,11 +122,28 @@ export function preloadScreens(screens: readonly { preload?: () => Promise<boole
   };
 }
 
+/** From a screen that isn't there: another go, and out of a flow, which covers the tab bar. */
+export const Ways = (props: { again?(event: MouseEvent<HTMLButtonElement>): void; back?: (() => void) | undefined }) => (
+  <div className="row">
+    {props.again && (
+      <Button type="button" onClick={props.again}>
+        Try again
+      </Button>
+    )}
+    {props.back && (
+      <Button type="button" onClick={props.back}>
+        Go back
+      </Button>
+    )}
+  </div>
+);
+
 /**
  * Catches a screen that fails. One whose code didn't arrive tries again when asked, and once back online. `quiet` is for
- * what the app does without: it shows nothing, and tries again the next time it's drawn.
+ * what the app does without: it shows nothing, and tries again the next time it's drawn. `back` is out of
+ * a flow, which covers the tab bar.
  */
-export class ScreenBoundary extends Component<{ children: ReactNode; quiet?: boolean }, { failed: 'load' | 'draw' | null }> {
+export class ScreenBoundary extends Component<{ children: ReactNode; quiet?: boolean; back?: (() => void) | undefined }, { failed: 'load' | 'draw' | null }> {
   override state: { failed: 'load' | 'draw' | null } = { failed: null };
   static getDerivedStateFromError(error: unknown) {
     return { failed: error instanceof ScreenLoadError ? 'load' : 'draw' };
@@ -143,16 +173,13 @@ export class ScreenBoundary extends Component<{ children: ReactNode; quiet?: boo
   override render() {
     if (!this.state.failed) return this.props.children;
     if (this.props.quiet) return null;
+    const { back } = this.props;
     if (this.state.failed === 'load') {
       return (
         <div role="alert" className="stack8">
           <h1>Couldn't open this screen</h1>
           <p className="quiet">It will try again when you're back online.</p>
-          <div>
-            <Button type="button" onClick={this.onTryAgain}>
-              Try again
-            </Button>
-          </div>
+          <Ways again={this.onTryAgain} back={back} />
         </div>
       );
     }
@@ -160,6 +187,7 @@ export class ScreenBoundary extends Component<{ children: ReactNode; quiet?: boo
       <div role="alert" className="stack8">
         <h1>Something went wrong</h1>
         <p className="quiet">Your data is safe. Restart the app to try again.</p>
+        {back && <Ways back={back} />}
       </div>
     );
   }

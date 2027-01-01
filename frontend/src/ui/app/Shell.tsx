@@ -1,6 +1,6 @@
 // The frame around every screen: navigation for each layout, panes that keep their state, flows and overlays.
 
-import { lazy, memo, Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { Fragment, lazy, memo, Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
 import { inputTime, perf } from '../../core/perf';
 import type { Updater } from '../../core/updates';
@@ -22,6 +22,7 @@ import { useShareImport } from './shareImport';
 import { useUndoKeys } from './undoKeys';
 import { SwitchAccount } from './SwitchAccount';
 import type { AreaId, Presentation, RouteParams, TabId } from './registry';
+import { FlowWait } from './FlowWait';
 import { lazyScreen, preloadScreens, ScreenBoundary } from './screenLoad';
 import { useApp, useMedia, useQuery } from './store';
 import { useTextScale } from './textSize';
@@ -59,16 +60,27 @@ export const MorePage = lazyScreen<object>(() => import('./MorePage').then((m) =
 /** What's new shows in the iPhone app only, for now. */
 const showsWhatsNew = (platform: Platform) => platform.kind === 'ios' || (import.meta.env.DEV && window.multiscaleWhatsNew === true);
 
-/** An area's screen, loaded when first drawn. Search draws a task's popup over itself with it. */
-export function AreaScreen(props: { area: AreaId; params: RouteParams; presentation: Presentation; close(): void }) {
+/**
+ * An area's screen, loaded when first drawn. Search draws a task's popup over itself with it. What covers the app, or opens
+ * over it, has the way out where it doesn't come, if there's anywhere to go.
+ */
+export function AreaScreen(props: { area: AreaId; params: RouteParams; presentation: Presentation; close?(): void }) {
   const { layout } = useApp();
-  const { Screen } = AREAS[props.area];
+  const { area, presentation, close } = props;
+  const { Screen } = AREAS[area];
+  const [turn, setTurn] = useState(0);
+  const over = presentation === 'overlay';
+  const back = presentation === 'page' ? undefined : close;
+  const wait = presentation !== 'page' && <FlowWait area={area} over={over} back={back} redraw={() => setTurn(turn + 1)} />;
   return (
-    <ScreenBoundary>
-      <Suspense fallback={null}>
-        <Screen params={props.params} layout={layout} presentation={props.presentation} close={props.close} />
-      </Suspense>
-    </ScreenBoundary>
+    <Fragment key={`${area} ${turn}`}>
+      <ScreenBoundary back={back}>
+        <Suspense fallback={over && wait}>
+          <Screen params={props.params} layout={layout} presentation={presentation} close={close ?? (() => undefined)} />
+        </Suspense>
+      </ScreenBoundary>
+      {!over && wait}
+    </Fragment>
   );
 }
 
@@ -721,7 +733,7 @@ export function Shell(props: { initial?: Route }) {
         ) : (
           <main className="mainarea">
             <div className="pane">
-              <AreaScreen area="setup" params={{}} presentation="flow" close={() => undefined} />
+              <AreaScreen area="setup" params={{}} presentation="flow" />
             </div>
           </main>
         )}

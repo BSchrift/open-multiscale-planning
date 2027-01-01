@@ -3,7 +3,7 @@
 // shortcut: on this device only, so one begun here doesn't go on on another; keep it in the settings record, which syncs, if
 // somebody misses the rest there.
 
-import { tourIs } from './needed';
+import { tourAgain, tourIs } from './needed';
 
 const IDS = ['first-week', 'around', 'first-stretch'] as const;
 type Id = (typeof IDS)[number];
@@ -24,8 +24,8 @@ const unsaved = new Map<string, string>();
  * One shown again. The others keep quiet meanwhile, and what was remembered of all three stays as it was: leaving it part way
  * leaves nothing to come back later. `round` tells one time from the next.
  */
-let again: { id: Id; pages: string[]; round: number } | null = null;
 let rounds = 0;
+let again = tourAgain() ? ({ ...tourAgain(), round: rounds } as { id: Id; pages: string[]; round: number }) : null;
 export const shownAgain = (): { id: Id; round: number } | null => again;
 
 function read(id: string): Partial<Progress> | null {
@@ -131,5 +131,5 @@ function tell() {
   } catch {
     unsaved.set('over', '');
   }
-  tourIs({ needed: again ? true : unsaved.size ? wanted() : undefined });
+  tourIs({ needed: again ? true : unsaved.size ? wanted() : undefined, again: again ?? undefined });
 }

@@ -3062,6 +3062,19 @@ describe('Process on phone', () => {
     expect(order().indexOf('Where it goes: Search projects or One offs')).toBeGreaterThan(order().indexOf('Time'));
   });
 
+  // WebKit puts off a scroll that a focus asks for until after the next frame, and then goes to whatever has the focus. By
+  // then that's the place field, below the item at larger text, which opened scrolled away, now and then.
+  it('asks for no scroll with any focus as it opens', async () => {
+    screenSize(390, 844);
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+    await open({ layout: 'phone' });
+    await screen.findByRole('heading', { name: 'Call the bank' });
+    await waitFor(() => expect(btn(/^Where it goes/)).toHaveFocus());
+    const inside = focus.mock.calls.filter((_, i) => card().contains(focus.mock.contexts[i] as HTMLElement));
+    expect(inside.length).toBeGreaterThan(1);
+    expect(inside).toEqual(inside.map(() => [{ preventScroll: true }]));
+  });
+
   it('keeps the list of places open with what was typed as the screen crosses the height the decision is pinned at, and moves the decision once it closes, with focus', async () => {
     screenSize(390, 844);
     await open({ layout: 'phone' });

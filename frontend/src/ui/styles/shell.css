@@ -1348,3 +1348,31 @@ input[type='range']:not(.hourtrack input)::-moz-range-track {
 [data-text='large'] .seg > button {
   flex: 1 1 auto;
 }
+
+/* What a flow shows until its screen has drawn (app/FlowWait.tsx), and where it couldn't. */
+.flowwait {
+  display: contents;
+}
+
+.flowpane > [role='alert'],
+.flowwait > .stack8 {
+  margin: auto;
+  padding: var(--space-4);
+}
+
+/* Over the page, for what opens over it. */
+[data-layout] > [role='alert'],
+[data-layout] > .flowwait > .stack8 {
+  position: fixed;
+  z-index: var(--z-overlay);
+  inset: 0;
+  width: fit-content;
+  height: fit-content;
+  max-width: calc(100vw - 2 * var(--space-4));
+  box-sizing: border-box;
+  margin: auto;
+  padding: var(--space-4);
+  border-radius: var(--radius-card);
+  background: var(--raised);
+  box-shadow: var(--shadow-3);
+}

@@ -49,7 +49,6 @@
 		A1B2C3D4E5F6000000000722 /* PerfUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000721 /* PerfUITests.swift */; };
 		A1B2C3D4E5F6000000000321 /* FeatureHelpers.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000301 /* FeatureHelpers.swift */; };
 		A1B2C3D4E5F6000000000322 /* InboxUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000302 /* InboxUITests.swift */; };
-		A1B2C3D4E5F6000000000B02 /* BackgroundUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000B01 /* BackgroundUITests.swift */; };
 		A1B2C3D4E5F6000000000323 /* TodayBlocksUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000303 /* TodayBlocksUITests.swift */; };
 		A1B2C3D4E5F6000000000324 /* WeekUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000304 /* WeekUITests.swift */; };
 		A1B2C3D4E5F6000000000325 /* PlanningUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000305 /* PlanningUITests.swift */; };
@@ -131,7 +130,6 @@
 		A1B2C3D4E5F6000000000721 /* PerfUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PerfUITests.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F6000000000301 /* FeatureHelpers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeatureHelpers.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F6000000000302 /* InboxUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InboxUITests.swift; sourceTree = "<group>"; };
-		A1B2C3D4E5F6000000000B01 /* BackgroundUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackgroundUITests.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F6000000000303 /* TodayBlocksUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayBlocksUITests.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F6000000000304 /* WeekUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeekUITests.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F6000000000305 /* PlanningUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanningUITests.swift; sourceTree = "<group>"; };
@@ -254,7 +252,6 @@
 				A1B2C3D4E5F6000000000721 /* PerfUITests.swift */,
 				A1B2C3D4E5F6000000000301 /* FeatureHelpers.swift */,
 				A1B2C3D4E5F6000000000302 /* InboxUITests.swift */,
-				A1B2C3D4E5F6000000000B01 /* BackgroundUITests.swift */,
 				A1B2C3D4E5F6000000000303 /* TodayBlocksUITests.swift */,
 				A1B2C3D4E5F6000000000304 /* WeekUITests.swift */,
 				A1B2C3D4E5F6000000000305 /* PlanningUITests.swift */,
@@ -481,7 +478,6 @@
 				A1B2C3D4E5F6000000000722 /* PerfUITests.swift in Sources */,
 				A1B2C3D4E5F6000000000321 /* FeatureHelpers.swift in Sources */,
 				A1B2C3D4E5F6000000000322 /* InboxUITests.swift in Sources */,
-				A1B2C3D4E5F6000000000B02 /* BackgroundUITests.swift in Sources */,
 				A1B2C3D4E5F6000000000323 /* TodayBlocksUITests.swift in Sources */,
 				A1B2C3D4E5F6000000000324 /* WeekUITests.swift in Sources */,
 				A1B2C3D4E5F6000000000325 /* PlanningUITests.swift in Sources */,

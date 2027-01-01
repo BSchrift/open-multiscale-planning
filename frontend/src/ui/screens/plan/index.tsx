@@ -22,7 +22,7 @@ function Planning(props: ScreenProps) {
   const { data } = useQuery((sql, clock) => loadPlan(sql, clock, flow), [flow], flow ? {} : { keep: 'plan' });
   if (!data) return null;
   return flow ? (
-    <PlanFlow data={data} layout={props.layout} close={props.close} />
+    <PlanFlow data={data} tour={!!props.params.tour} layout={props.layout} close={props.close} />
   ) : (
     <PlanPage data={data} params={props.params} />
   );

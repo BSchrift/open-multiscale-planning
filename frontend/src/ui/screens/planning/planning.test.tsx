@@ -665,6 +665,64 @@ describe('the Review step', () => {
     expect((await blocksOf(t.db, 'planning:week:2026-11-09')).map((b) => b.id)).toEqual(['p9']);
   });
 
+  describe('opened by its tutorial, to be looked at', () => {
+    const STEP = 'multiscale.planning.step.2026-11-02';
+    const look = async () => {
+      const close = vi.fn();
+      const t = await openPlanning({ seed: seedWeek, step: 3, params: { step: 'inbox', tour: 'yes' }, close });
+      expect(await screen.findByRole('button', { name: /^1\. Inbox/ })).toHaveAttribute('aria-current', 'step');
+      await userEvent.click(screen.getByRole('button', { name: '2. Pick tasks' }));
+      await screen.findByRole('button', { name: 'Add 2h to this week: Collect the sources' });
+      t.clock.set('2026-11-02T20:03:00Z');
+      return { t, close };
+    };
+
+    it('changes nothing by being opened, gone through and left', async () => {
+      const { t, close } = await look();
+      const was = await t.db.all('SELECT * FROM outbox');
+      await userEvent.click(screen.getByRole('button', { name: 'Save and exit' }));
+      await waitFor(() => expect(close).toHaveBeenCalled());
+      cleanup();
+      expect(await listRecords(t.db, 'week_pick')).toEqual([]);
+      expect(await listRecords(t.db, 'week_plan')).toEqual([]);
+      expect(await t.db.all('SELECT * FROM outbox')).toEqual(was);
+      expect(localStorage.getItem(STEP)).toBe('3');
+    });
+
+    it('goes on looking as another device, or the app itself, changes the week', async () => {
+      const { t, close } = await look();
+      const other = await openTestDb();
+      const there = fixedClock('2026-11-02T19:00:00Z', 'America/Chicago');
+      await transact(other, there, (w) => w.create('time_block', { task_id: 't1', start: '2026-11-04T16:00:00Z', end: '2026-11-04T17:00:00Z', tz: 'America/Chicago' }, 'theirs'));
+      const server = fakeSyncServer({ now: () => Date.parse('2026-11-03T00:00:00Z') });
+      await runSync(other, server.send);
+      await act(async () => void (await runSync(t.db, server.send)));
+      await act(async () => transact(t.db, t.clock, (w) => w.automatic.create('time_block', { task_id: 't2', start: '2026-11-05T16:00:00Z', end: '2026-11-05T17:00:00Z', tz: 'America/Chicago' }, 'app')));
+      // Both are in the week, which would have picked its own tasks by now.
+      await userEvent.click(screen.getByRole('button', { name: '4. Review' }));
+      await waitFor(async () => expect((await listRecords(t.db, 'time_block')).map((b) => b.id).sort()).toEqual(['app', 'theirs']));
+      await new Promise((done) => setTimeout(done, 200));
+      await userEvent.click(screen.getByRole('button', { name: 'Save and exit' }));
+      await waitFor(() => expect(close).toHaveBeenCalled());
+      cleanup();
+      expect(await listRecords(t.db, 'week_pick')).toEqual([]);
+      expect(await listRecords(t.db, 'week_plan')).toEqual([]);
+      expect(localStorage.getItem(STEP)).toBe('3');
+    });
+
+    it('is planning as ever from the first thing they change in it', async () => {
+      const { t, close } = await look();
+      await userEvent.click(screen.getByRole('button', { name: 'Add 2h to this week: Collect the sources' }));
+      // Then the one off with a day in the week is picked too.
+      await waitFor(async () => expect((await getRecord(t.db, 'week_pick', weekPickId('2026-11-02', 'o1')))?.minutes).toBe(90));
+      await userEvent.click(screen.getByRole('button', { name: 'Save and exit' }));
+      await waitFor(() => expect(close).toHaveBeenCalled());
+      expect(await getRecord(t.db, 'week_plan', weekPlanId('2026-11-02'))).toMatchObject({ planning_min: 3 });
+      cleanup();
+      expect(localStorage.getItem(STEP)).toBe('1');
+    });
+  });
+
   describe('the time spent planning', () => {
     it('counts the minutes you were active, and closing the flow adds them to the week with when it began', async () => {
       const close = vi.fn();

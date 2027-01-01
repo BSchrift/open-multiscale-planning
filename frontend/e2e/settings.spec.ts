@@ -2,6 +2,7 @@ import { downloads, expect, onMac, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { expectTapTarget, openSeeded, pane } from './seed';
 import type { Seed } from './seed';
+import { skipTutorial } from './setup';
 
 test.use({ timezoneId: 'America/Chicago' });
 
@@ -49,13 +50,13 @@ test('first run: skips sign-in, sets unavailable hours, starts with a goal', asy
   await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
   await page.getByRole('button', { name: 'Skip' }).click();
 
-  await expect(page.getByRole('heading', { name: 'Unavailable hours' })).toBeFocused();
+  await expect(page.getByRole('heading', { name: 'Calendar and hours' })).toBeVisible();
+  await skipTutorial(page);
   await page.getByRole('group', { name: 'Unavailable, 10pm to 7am' }).getByRole('slider', { name: 'To' }).fill('360');
   await expect(page.getByRole('group', { name: 'Unavailable, 10pm to 6am' })).toBeVisible();
-  await page.getByRole('button', { name: 'Next' }).click();
+  await page.getByRole('button', { name: 'Continue' }).click();
 
-  await page.getByRole('textbox', { name: 'A goal or a thought' }).fill('Learn to bake bread');
-  await page.getByRole('button', { name: 'Add goal' }).click();
+  await page.getByRole('button', { name: 'Skip', exact: true }).click();
   await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
 
   // The browser build saves its database a moment after each change.

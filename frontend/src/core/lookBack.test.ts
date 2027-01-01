@@ -120,7 +120,10 @@ describe('resting', () => {
     await t.run((w) => finishWeek(w, '2026-11-30', t.clock));
     expect(await getRecord(t.db, 'week_plan', 'week:2026-11-30')).not.toHaveProperty('passed_practices');
     await t.run((w) => finishWeek(w, '2026-11-23', t.clock, ['p']));
+    // Finished without Look back shown, what was passed by stays; shown with nothing left, it's cleared.
     await t.run((w) => finishWeek(w, '2026-11-23', t.clock));
+    expect(await read()).toEqual(['p']);
+    await t.run((w) => finishWeek(w, '2026-11-23', t.clock, []));
     expect(await read()).toEqual([]);
   });
 });

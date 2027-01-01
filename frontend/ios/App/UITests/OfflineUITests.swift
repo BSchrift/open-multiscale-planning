@@ -18,6 +18,22 @@ extension XCUIApplication {
         tap(webButton(startingWith: prefix), until: effect, file: file, line: line)
     }
 
+    /// Past first-run setup, signed out, with nothing typed and its tutorial skipped. The tutorial is over the page, so
+    /// until it's gone only its own buttons are there.
+    func pastSetup() {
+        toCalendarAndHours()
+        tapWeb("Continue")
+        // The last step's field brings the keyboard up as it opens, which moves Skip, so a tap that missed goes again.
+        tapWeb("Skip", until: webButton("More"))
+    }
+
+    /// From Welcome to setup's second page, with its tutorial skipped.
+    func toCalendarAndHours() {
+        tapWeb("Skip", until: webButton("Skip tutorial"))
+        tapWeb("Skip tutorial", until: webButton("Skip it"))
+        tapWeb("Skip it", until: webButton("Continue"))
+    }
+
     /// Captures to the Inbox from the + button. Capture closes once the item is saved.
     func capture(_ title: String, file: StaticString = #filePath, line: UInt = #line) {
         let field = captureField
@@ -212,9 +228,7 @@ extension SignedInUITests {
         // To the Home Screen within about the two seconds an edit's sync waits, so as the app leaves the screen its sync
         // is due, under way, or only just done. Whichever it was, the item reaches the server once the app is back.
         app.capture(title)
-        XCUIDevice.shared.press(.home)
-        let left = NSPredicate { _, _ in app.state != .runningForeground }
-        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: left, object: nil)], timeout: patience), .completed, "the app never left the screen")
+        app.leaveForHome()
         app.activate()
         _ = try once([title], on: other)
         openInbox(app, until: app.webButton(title))
@@ -244,9 +258,7 @@ extension SignedInUITests {
         }
         try XCTSkipIf(extensionsEnabled, "the network tests run once, with the extensions off")
         let app = launchApp()
-        app.tapWeb("Skip", until: app.webText("Unavailable hours"))
-        app.tapWeb("Next")
-        app.tapWeb("Skip", until: app.webButton("More"))
+        app.pastSetup()
         onTab("More", app.webButton(startingWith: "Settings"), in: app)
         app.tapWeb(startingWith: "Settings")
         app.tapWeb("Sign in")

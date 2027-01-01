@@ -153,10 +153,7 @@ final class SignedInUITests: XCTestCase {
         let title = "Pay the water bill \(UUID().uuidString.prefix(8))"
         let app = launchApp()
         // Signed in from Settings rather than setup, which a user who finished setup on another device skips.
-        app.tapWeb("Skip", until: app.webText("Unavailable hours"))
-        app.tapWeb("Next")
-        // The last step's field brings the keyboard up as it opens, which moves Skip, so a tap that missed goes again.
-        app.tapWeb("Skip", until: app.webButton("More"))
+        app.pastSetup()
         onTab("More", app.webButton(startingWith: "Settings"), in: app)
         app.tapWeb(startingWith: "Settings")
         app.tapWeb("Sign in")

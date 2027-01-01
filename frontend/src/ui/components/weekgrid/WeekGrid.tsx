@@ -565,6 +565,7 @@ export function WeekGrid(props: WeekGridProps) {
                       <div
                         key={b.id}
                         data-id={b.id}
+                        data-tour={b.draft ? 'schedule-block' : undefined}
                         className={`${cls}${b.draft ? '' : ' evdrag'}${drag?.id === b.id && drag.held ? ' lifted' : ''}`}
                         tabIndex={0}
                         role="group"

@@ -1,8 +1,9 @@
 // Weekly planning: Look back, once a practice has weeks behind it, then Inbox, Pick tasks, Schedule and Review, as tabs that
 // can be visited in any order. Params: week, the Monday to plan; with none, this week until it's planned, then next week.
-// step: 'schedule', to open that week on Schedule, or 'pick', to open on Pick tasks, as stretch planning does when nothing
-// new has reached the Inbox since its own Inbox step. The step is kept on this device per week, so leaving part way resumes
-// there.
+// step: 'schedule', to open that week on Schedule, 'pick', to open on Pick tasks, as stretch planning does when nothing new
+// has reached the Inbox since its own Inbox step, or 'inbox', there whatever is in it. tour: opened by its tutorial, to be
+// looked at. It then changes nothing by being opened or left, not even what it would pick or the time it took, until the
+// person changes something in the week. The step is kept on this device per week, so leaving part way resumes there.
 // A step with nothing to decide passes: Look back's, the Inbox's and Schedule's tabs count what waits, and with nothing
 // they're muted with no number. With no practice to change planning opens on the Inbox, and with that empty on Pick tasks,
 // Process filing the last item moves on to Pick tasks, and with every pick on the calendar Pick tasks continues to Review.
@@ -61,22 +62,54 @@ export default function PlanningScreen(props: ScreenProps) {
     if (!chosen && week) setChosen(week);
   }, [chosen, week]);
   if (!week) return null;
-  const start = props.params.step === 'schedule' && week === props.params.week ? 2 : props.params.step === 'pick' ? 1 : undefined;
-  return <Flow key={week} week={week} current={current} plans={plans} start={start} onWeek={setChosen} layout={props.layout} close={props.close} />;
+  const { step } = props.params;
+  const start = step === 'schedule' && week === props.params.week ? 2 : step === 'pick' ? 1 : step === 'inbox' ? 0 : undefined;
+  return <Flow key={week} week={week} tour={!!props.params.tour} current={current} plans={plans} start={start} onWeek={setChosen} layout={props.layout} close={props.close} />;
 }
 
-function Flow(props: { week: LocalDate; current: LocalDate; plans: readonly WeekPlan[] | undefined; start?: number; onWeek(week: LocalDate): void; layout: Layout; close(): void }) {
+function Flow(props: { week: LocalDate; current: LocalDate; tour: boolean; plans: readonly WeekPlan[] | undefined; start?: number; onWeek(week: LocalDate): void; layout: Layout; close(): void }) {
   const { week, layout, close } = props;
-  const { clock } = useApp();
+  const { db, clock } = useApp();
   const nav = useNav();
   const toast = useToast();
-  // How the practices went, with a step of its own once there are weeks to say.
-  const look = useLook(week, props.plans);
+  // How the practices went, with a step of its own once there are weeks to say. A change made there begins the plan.
+  const look = useLook(week, props.plans, () => begin());
   const first = look?.some ? LOOK_BACK : 0;
-  const [stored, setStep] = useStickyState<number>(`planning.step.${week}`, LOOK_BACK);
+  const [kept, keepStep] = useStickyState<number>(`planning.step.${week}`, LOOK_BACK);
+  // Opened by its tutorial, the step is only for now, and what's kept is as it was.
+  const [looking, setLooking] = useState(props.tour);
+  const [seen, setSeen] = useState(0);
+  const [stored, setStep] = looking ? [seen, setSeen] : [kept, keepStep];
   const step = Math.max(first, Math.min(STEPS.length - 1, Math.trunc(Number(stored)) || 0));
   // The week every step but the Inbox reads, read once here for all of them, and what's left to decide on each step.
   const data = useQuery((sql) => loadPlanning(sql, clock, week), [week]).data;
+  // The tutorial's look round is over once they've changed something in the week. What another device changes, or the app on
+  // its own, isn't theirs: it's only what there is to look at now.
+  const inWeek = useMemo(() => data && new Map([...data.picks.map((p) => [p.id, `${p.minutes}`] as const), ...data.blocks.map((b) => [b.id, `${b.start} ${b.end}`] as const)]), [data]);
+  const found = useRef<typeof inWeek>(undefined);
+  found.current ??= inWeek;
+  const theirs = useRef(new Set<string>());
+  const watching = useRef(looking);
+  const begin = () => {
+    if (!watching.current) return;
+    watching.current = false;
+    setLooking(false);
+    keepStep(step);
+  };
+  useEffect(
+    () =>
+      db.subscribe((change) => {
+        if (watching.current && change.source === 'local' && !change.automatic) for (const id of change.ids ?? []) theirs.current.add(id);
+      }),
+    [db],
+  );
+  useEffect(() => {
+    const was = found.current;
+    if (!inWeek || !was || inWeek === was) return;
+    if ([...inWeek.keys(), ...was.keys()].some((id) => theirs.current.has(id) && inWeek.get(id) !== was.get(id))) begin();
+    else found.current = inWeek;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [inWeek]);
   // Both read the whole history, so they're worked out only when the data changes. On a five-year account each took
   // about 200 ms.
   // Pick tasks never suggests a Later one off where this device shows Later.
@@ -163,21 +196,25 @@ function Flow(props: { week: LocalDate; current: LocalDate; plans: readonly Week
   });
   const autoPickRun = autoPick.run;
   useEffect(() => {
-    void autoPickRun();
-  }, [autoPickRun]);
+    if (!looking) void autoPickRun();
+  }, [autoPickRun, looking]);
 
-  const time = usePlanningTime((w, minutes, began) => addPlanningMinutes(w, week, minutes, began));
+  const time = usePlanningTime((w, minutes, began) => (watching.current ? Promise.resolve() : addPlanningMinutes(w, week, minutes, began)));
+  // Opened by its tutorial it starts past Look back, and nobody has passed by what they weren't shown.
+  const asked = useRef(!props.tour);
+  if (opened && step === LOOK_BACK) asked.current = true;
   // Finishing the plan finishes its planning task, frees what's left of its block, and makes the next planning that
   // Review shows, with one Undo for all of it.
   const nextPlanning = useRef<Slot | null>(null);
   const onNextPlanning = useCallback((slot: Slot | null) => void (nextPlanning.current = slot), []);
   const finish = useMutation(async (w, next: Slot | null) => {
-    const done = await finishWeek(w, week, clock, look?.left);
+    const done = await finishWeek(w, week, clock, asked.current ? look?.left : undefined);
     const made = next ? await schedulePlanning(w, addWeeks(week, 1), slotInstants(next, clock.zone()), clock) : null;
     const reverse = { writes: [...(made?.writes ?? []), ...done.reverse.writes] };
     return { ...done, ...(await recorded(w.sql, reverse)) };
   });
   const onFinish = async () => {
+    begin();
     await time.flush();
     const next = nextPlanning.current;
     const done = await finish.run(next);
@@ -194,7 +231,7 @@ function Flow(props: { week: LocalDate; current: LocalDate; plans: readonly Week
   };
   // Save and exit: a planning block under way ends now. Everything else is already saved.
   const stop = useMutation((w) => stopPlanning(w, week, clock));
-  const exit = () => void time.flush().then(() => stop.run()).then(close);
+  const exit = () => (looking ? close() : void time.flush().then(() => stop.run()).then(close));
 
   const go = (n: number) => {
     if (n !== 2) setScheduleDay(undefined);
@@ -272,7 +309,8 @@ function Flow(props: { week: LocalDate; current: LocalDate; plans: readonly Week
   // The Inbox counts its items and Schedule what's left to place; at 0 the tab is muted, with no number, so 0 never
   // reads as a score.
   const tabs = (labels: readonly string[], className: string) => (
-    <nav className={className} aria-label="Planning steps">
+    // The tutorial's first week begins at the Inbox, so it waits while Look back shows.
+    <nav className={className} aria-label="Planning steps" data-tour={step === LOOK_BACK ? undefined : 'week-steps'}>
       {(first === LOOK_BACK ? ['Look back', ...labels] : labels).map((name, at) => {
         const i = at + first;
         const label = className === 'steps' ? `${at + 1}. ${name}` : name;

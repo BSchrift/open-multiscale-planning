@@ -2,6 +2,7 @@
 # Whether this checkout's web bundle works alongside the last released one: builds both, then runs frontend/e2e/compat.
 # On one device they share a database both ways, as an update and a rollback after its failed trial do, and as two
 # devices of one user they sync with each other.
+# Then again on one device with this checkout's bundle as both, as they are once it's released.
 #   BASE is the old bundle's commit. By default it's the oldest version any of prod's surfaces serves, the web app or a
 #   feed, when the config folder ($MULTISCALE_CONFIG_DIR, or config/ in the repo) has prod's outputs, else origin/main.
 #   ENV=local (default) syncs through a local stack, which scripts/e2e.sh compat starts before running this again.
@@ -72,3 +73,12 @@ if [ "$env_name" != local ]; then
   export MULTISCALE_TARGET
 fi
 COMPAT_OLD="$work/old" COMPAT_NEW="$work/new" npx playwright test -c e2e/compat/playwright.config.ts
+
+# Once merged and released, this bundle is the one before, and a test may expect of the bundle before what only an older
+# one does. So the tests on one device, which need no stack, run again with this bundle as both, about 3.5 minutes on CI.
+# Not when the checkout is BASE, as on main, where the run above was that already. Once is enough, so the run with
+# staging's retention, beside CI's own, leaves it out, as does the one on staging.
+if [ "$env_name" = local ] && [ -z "${RETENTION:-}" ] && ! git -C "$root" diff --quiet "$BASE" -- frontend config; then
+  echo "Again on one device, with this checkout's bundle as the old one too."
+  COMPAT_OLD="$work/new" COMPAT_NEW="$work/new" npx playwright test -c e2e/compat/playwright.config.ts -g "one device"
+fi

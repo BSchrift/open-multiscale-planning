@@ -47,21 +47,23 @@ final class ShellUITests: ShellTestCase {
     func testFirstRunSetupThenItRemembersAfterARestart() {
         let app = launchApp()
         exists(app.webText("Welcome"))
-        app.tapWeb("Skip", until: app.webText("Unavailable hours"))
-        app.tapWeb("Next")
-        app.type("Learn to bake bread", into: app.page.textFields["A goal or a thought"])
-        app.tapWeb("Add goal")
+        app.toCalendarAndHours()
+        app.tapWeb("Continue")
+        app.type("Book the boiler service", into: app.page.textFields["What's on your mind?"])
+        // What was typed goes with you into planning the week.
+        app.tapWeb("Start planning", until: app.webButton("Process 1 item"))
+        app.tapWeb("Save and exit")
         for tab in ["Today", "Plan", "One offs", "More"] { exists(app.webButton(tab)) }
         // Week's day is Today's, with the week's strip over it, so there's no Week tab.
         XCTAssertFalse(app.webButton("Week").exists, "the tab bar still has Week")
         exists(app.webButton("Capture a task"))
 
-        // Setup finished in the plugin's database, so a new process goes straight to the shell, goal and all.
+        // Setup finished in the plugin's database, so a new process goes straight to the shell, with what was typed.
         app.terminate()
         app.launchLoaded()
         exists(app.webButton("Plan"), timeout: launchPatience)
         XCTAssertFalse(app.webText("Welcome").exists)
-        onTab("Plan", app.webButton(startingWith: "Learn to bake bread"), in: app)
+        onTab("Inbox", label: "Inbox, 1 to sort", app.webButton("Process 1 item"), in: app)
     }
 
     /// Text follows the phone's text-size setting, as Apple's text styles do: the tab bar's labels, and so its buttons,

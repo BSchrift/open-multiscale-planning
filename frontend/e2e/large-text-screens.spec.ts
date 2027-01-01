@@ -10,6 +10,7 @@ import { addTo, openCurrentPlan, openGoal, openInGoal, pane, planStretch, startP
 import type { Seed } from './seed';
 import { keptSample } from './kept-sample';
 import { openStrip, phoneView, pressDay } from './today';
+import { skipTutorial } from './setup';
 
 test.use({ timezoneId: 'America/Chicago' });
 test.beforeEach(({}, info) => test.skip(info.project.name !== 'phone', "the phone's layout"));
@@ -161,8 +162,10 @@ for (const [size, width] of [['largest', 390], ['largest', 320], ['usual', 390],
     await page.setViewportSize({ width, height: 844 });
     await page.goto('/');
     if (size === 'largest') await atLargest(page);
-    for (const [title, next] of [['Welcome', 'Skip'], ['Unavailable hours', 'Next'], ['Start with one thing', null]] as const) {
+    for (const [title, next] of [['Welcome', 'Skip'], ['Calendar and hours', 'Continue'], ["What's on your mind?", null]] as const) {
       await expect(page.getByRole('heading', { name: title })).toBeVisible();
+      // Its card is over the page, and is checked in tour/sizes.spec.ts.
+      if (title === 'Calendar and hours') await skipTutorial(page);
       await fits(page, title);
       if (next) await press(page, next);
     }

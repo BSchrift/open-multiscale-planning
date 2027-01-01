@@ -38,7 +38,7 @@ export const saidOnRow = (c: Change) => c.key.startsWith('edit-') && !!c.reverse
 export const practiceKey = (id: string) => `edit-${id}`;
 
 /** One that needs nothing: a line, which opens its popup. */
-function Line({ kept, onOpen }: { kept: KeptPractice; onOpen(): void }) {
+function Line({ kept, onOpen, tour }: { kept: KeptPractice; onOpen(): void; tour: string | undefined }) {
   const went = sinceChange(kept);
   const { word, tone } = VERDICT[kept.verdict];
   return (
@@ -53,16 +53,17 @@ function Line({ kept, onOpen }: { kept: KeptPractice; onOpen(): void }) {
         lines={went ? [notes(kept, KEPT.weeks).join('. ')] : []}
         end={went ? <span className="small">{`${half(went.since.done)} of ${went.since.want} since`}</span> : <Pill tone={tone}>{word}</Pill>}
         icon="chevron-right"
+        tour={tour}
       />
     </li>
   );
 }
 
-function Paused({ kept, onOpen }: { kept: KeptPractice; onOpen(): void }) {
+function Paused({ kept, onOpen, tour }: { kept: KeptPractice; onOpen(): void; tour: string | undefined }) {
   const p = kept.practice;
   const { pause } = usePracticeActions(p);
   return (
-    <li className="lkrow lkhead" data-look={p.id}>
+    <li className="lkrow lkhead" data-look={p.id} data-tour={tour}>
       <PracticeMark />
       <span className="lkname">
         <button type="button" className="kopen" aria-haspopup="dialog" onClick={onOpen}>
@@ -130,7 +131,10 @@ export function PracticesStep(props: {
     return k ? [{ kept: k, part: part === 'look' && k.verdict !== 'paused' ? part : partOf(k) }] : [];
   });
   const [look, fine, paused] = (['look', 'fine', 'paused'] as const).map((part) => rows.filter((x) => x.part === part).map((x) => x.kept)) as [KeptPractice[], KeptPractice[], KeptPractice[]];
-  const line = (k: KeptPractice, as: ReactNode) => (became.has(k.practice.id) ? <LookDone key={k.practice.id} kept={k} became={became.get(k.practice.id)!} /> : as);
+  // The tour speaks of how often and how long, which the first practice shows, and with none Add practice asks.
+  const tour = 'stretch-practices';
+  const firstOf = (k: KeptPractice) => (!look.length && k === (fine[0] ?? paused[0]) ? tour : undefined);
+  const line = (k: KeptPractice, as: ReactNode) => (became.has(k.practice.id) ? <LookDone key={k.practice.id} kept={k} became={became.get(k.practice.id)!} tour={firstOf(k)} /> : as);
   const goalOf = (k: KeptPractice) => data.objectives.find((g) => g.id === k.practice.objective_id)?.title;
   // The new one, once it's on screen.
   const added = useRef<string | null>(null);
@@ -144,26 +148,26 @@ export function PracticesStep(props: {
     <div ref={root} className={`${phone ? 'stack' : 'wrap stack'} lkpage${large ? ' big' : ''}`}>
       <StepHead head={props.head}>Your practices</StepHead>
       {list && now.length === 0 && <p className={phone ? 'small quiet' : 'quiet'}>No practices yet.</p>}
-      {list && look.length + fine.length > 0 && <p className="lksaid">{hoursLine(list)}</p>}
+      {list && look.length + fine.length > 0 && <p className="lksaid" data-tour="stretch-fit">{hoursLine(list)}</p>}
       <LookFrame became={became} onBecame={onBecame}>
         {(open) => (
           <>
             {look.length > 0 && (
               <section className="card lkcard" aria-label="Practices to look at">
-                <LookRows rows={look} became={became} onOpen={open} stretch goalOf={goalOf} />
+                <LookRows rows={look} became={became} onOpen={open} stretch goalOf={goalOf} tour={tour} />
               </section>
             )}
             {fine.length > 0 && (
               <section className="card lkcard" aria-label={look.length ? 'The rest' : 'Practices'}>
                 <ul role="list">
-                  {fine.map((k) => line(k, <Line key={k.practice.id} kept={k} onOpen={() => open(k.practice.id, { weeks: true })} />))}
+                  {fine.map((k) => line(k, <Line key={k.practice.id} kept={k} onOpen={() => open(k.practice.id, { weeks: true })} tour={firstOf(k)} />))}
                 </ul>
               </section>
             )}
             {paused.length > 0 && (
               <section className="card lkcard" aria-label="Paused">
                 <ul role="list">
-                  {paused.map((k) => line(k, <Paused key={k.practice.id} kept={k} onOpen={() => open(k.practice.id, { weeks: true })} />))}
+                  {paused.map((k) => line(k, <Paused key={k.practice.id} kept={k} onOpen={() => open(k.practice.id, { weeks: true })} tour={firstOf(k)} />))}
                 </ul>
               </section>
             )}
@@ -172,7 +176,7 @@ export function PracticesStep(props: {
       </LookFrame>
       {/* Stays while the form is open, so closing it has somewhere to give focus back to. */}
       <div>
-        <Button ref={addRef} size="compact" icon="plus" type="button" onClick={() => setAdding(true)}>
+        <Button ref={addRef} size="compact" icon="plus" type="button" data-tour={list && !now.length ? tour : undefined} onClick={() => setAdding(true)}>
           Add practice
         </Button>
       </div>

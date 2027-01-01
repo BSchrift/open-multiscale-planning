@@ -64,11 +64,11 @@ function Outcome({ id, was, reverse }: { id: string; was: Practice; reverse: Pla
 }
 
 /** A practice changed here: what became of it, with Undo. */
-export function LookDone({ kept, became }: { kept: KeptPractice; became: Became }) {
+export function LookDone({ kept, became, tour }: { kept: KeptPractice; became: Became; tour?: string | undefined }) {
   const id = useId();
   const { title } = kept.practice;
   return (
-    <li className="lkrow lkhead lkdone" data-look={kept.practice.id}>
+    <li className="lkrow lkhead lkdone" data-look={kept.practice.id} data-tour={tour}>
       <span className="prmark" aria-hidden="true">
         <Icon name="done" size={16} />
       </span>
@@ -90,11 +90,19 @@ export function LookDone({ kept, became }: { kept: KeptPractice; became: Became 
  * says more. A row that opens gives the name as its button (.kopen), which lies over all of the row, and whose own name
  * says the rest, so the rest is hidden from a screen reader.
  */
-export function LookHead(props: { kept: KeptPractice; name?: ReactNode; lines?: (string | undefined)[]; end?: ReactNode; icon?: 'chevron-up' | 'chevron-down' | 'chevron-right' }) {
+export function LookHead(props: {
+  kept: KeptPractice;
+  name?: ReactNode;
+  lines?: (string | undefined)[];
+  end?: ReactNode;
+  icon?: 'chevron-up' | 'chevron-down' | 'chevron-right';
+  /** What the tour calls it. */
+  tour?: string | undefined;
+}) {
   const { kept, name } = props;
   const said = name ? true : undefined;
   return (
-    <div className={`lkhead${name ? ' lkpress' : ''}`}>
+    <div className={`lkhead${name ? ' lkpress' : ''}`} data-tour={props.tour}>
       <PracticeMark />
       <div className="lkname">
         {name ?? <span className="strong">{kept.practice.title}</span>}
@@ -154,9 +162,10 @@ interface RowProps {
   /** In planning a stretch, where it can be paused or dropped too, and says its goal. */
   stretch: boolean;
   goal: string | undefined;
+  tour: string | undefined;
 }
 
-function LookRow({ kept, open, onToggle, onOpen, onAnswer, stretch, goal }: RowProps) {
+function LookRow({ kept, open, onToggle, onOpen, onAnswer, stretch, goal, tour }: RowProps) {
   const id = useId();
   const p = kept.practice;
   // Dealt with elsewhere, as on another device or by answering, there's nothing left to press.
@@ -179,6 +188,7 @@ function LookRow({ kept, open, onToggle, onOpen, onAnswer, stretch, goal }: RowP
         }
         lines={[goal]}
         icon={open ? 'chevron-up' : 'chevron-down'}
+        tour={tour}
       />
       {/* What to do comes before the weeks that say why, so the buttons stay near the name, and near the next one's. */}
       <Fold open={open} id={id} className="lkbody">
@@ -285,6 +295,8 @@ export function LookRows(props: {
   onOpen: OpenPractice;
   stretch?: boolean;
   goalOf?(k: KeptPractice): string | undefined;
+  /** What the tour calls the first of them. */
+  tour?: string;
 }) {
   const { rows, became, stretch = false } = props;
   const answer = useOpenKept();
@@ -309,13 +321,15 @@ export function LookRows(props: {
   }, [overlay]);
   return (
     <ul role="list" ref={list}>
-      {rows.map((k) => {
+      {rows.map((k, i) => {
         const id = k.practice.id;
         const done = became.get(id);
+        const tour = i ? undefined : props.tour;
         return done ? (
           <LookDone
             key={id}
             kept={k}
+            tour={tour}
             became={{
               ...done,
               undo: () => {
@@ -344,6 +358,7 @@ export function LookRows(props: {
             }}
             stretch={stretch}
             goal={props.goalOf?.(k)}
+            tour={tour}
           />
         );
       })}
@@ -353,9 +368,9 @@ export function LookRows(props: {
 
 /**
  * What Look back shows as a week is planned, from when planning opens until it closes, so a row dealt with keeps its place
- * on another step and back. Undefined until it's read.
+ * on another step and back. Undefined until it's read. `onChange` runs as a practice is changed.
  */
-export function useLook(week: LocalDate, plans: readonly WeekPlan[] | undefined) {
+export function useLook(week: LocalDate, plans: readonly WeekPlan[] | undefined, onChange: () => void) {
   const list = useKept();
   const toast = useToast();
   const [became, setBecame] = useState<ReadonlyMap<string, Became>>(new Map());
@@ -371,6 +386,7 @@ export function useLook(week: LocalDate, plans: readonly WeekPlan[] | undefined)
   const [said, setSaid] = useState('');
   const says = useRef<(step: ToastStep, message: string) => void>(() => undefined);
   says.current = (step, message) => {
+    onChange();
     const id = step.subject.id;
     const forget = () => {
       setSaid(`Undone: ${message}`);

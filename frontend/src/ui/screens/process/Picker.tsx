@@ -19,6 +19,7 @@ import { Sheet } from '../../components/Sheet';
 import { IN_STRETCH } from './data';
 import type { Destination, PickGroup } from './data';
 import { Icon } from '../../components/ds/Icon';
+import { useTold } from '../../tour/menu';
 
 /** A place to add an item to: a project, or One offs as null. */
 export type Place = Destination | null;
@@ -145,8 +146,12 @@ export function Picker(props: {
     props.onOpen(true);
     return () => props.onOpen(false);
   }, [phone, open]);
+  // The tour, at this menu, has its own words for each row.
+  const told = useTold(reset);
+  const toldOf = (row: Row) => told?.words[row.kind === 'one' ? 'one' : row.kind === 'foot' ? row.foot : row.key === rows.find((r) => r.kind === 'project')?.key ? 'have' : ''];
   const choose = (row: Row | undefined) => {
     if (!row) return;
+    told?.done();
     reset();
     if (row.kind === 'project') props.onPick(row.dest);
     else if (row.kind === 'one') props.onPick(null);
@@ -235,7 +240,8 @@ export function Picker(props: {
     const tagged = on && place && tag;
     const same = place && lastKey === row.key;
     const late = row.kind === 'project' ? props.late(row.dest) : null;
-    const label = labelOf(row);
+    const tale = toldOf(row);
+    const label = tale ?? labelOf(row);
     const key = row.kind === 'foot' ? FOOT_KEYS[row.foot] : undefined;
     const mark_: ReactNode =
       row.kind === 'foot' ? (
@@ -243,11 +249,17 @@ export function Picker(props: {
       ) : (
         <span className={row.kind === 'one' ? 'pkdot' : 'pkdot pkproj'} />
       );
+    const title = <span>{row.kind === 'project' ? mark(row.dest.title, typed) : row.kind === 'foot' && row.foot in SOMEWHERE ? mark(said, typed) : said}</span>;
+    const words = label && (
+      <span id={`${listId}-${i}-label`} className="pklabel">
+        {label}
+      </span>
+    );
     return (
       <div
         key={row.key}
         id={`${listId}-${i}`}
-        className={`pkopt${row.kind === 'one' ? ' pkone' : row.kind === 'foot' ? ' pkfootrow' : ''}`}
+        className={`pkopt${tale ? ' told' : ''}${row.kind === 'one' ? ' pkone' : row.kind === 'foot' ? ' pkfootrow' : ''}`}
         role="option"
         aria-selected={on}
         aria-label={`${said}${same ? ', same as last' : ''}${tagged ? `, ${tag.says}` : ''}${lateSaid(late)}`}
@@ -257,12 +269,18 @@ export function Picker(props: {
         onMouseDown={(event) => event.preventDefault()}
         onClick={() => choose(row)}
       >
-        {row.kind !== 'project' && (
+        {(row.kind !== 'project' || tale) && (
           <span className="pkmark" aria-hidden="true">
             {mark_}
           </span>
         )}
-        {row.kind === 'project' ? (
+        {tale ? (
+          // The tour's words, by the name, or under it where there isn't the width.
+          <span className="pktold">
+            {title}
+            {words}
+          </span>
+        ) : row.kind === 'project' ? (
           <RowName
             mark={<span className="pkmark">{mark_}</span>}
             end={
@@ -278,13 +296,9 @@ export function Picker(props: {
             {mark(row.dest.title, typed)}
           </RowName>
         ) : (
-          <span>{row.kind === 'foot' && row.foot in SOMEWHERE ? mark(said, typed) : said}</span>
+          title
         )}
-        {label && (
-          <span id={`${listId}-${i}-label`} className="pklabel">
-            {label}
-          </span>
-        )}
+        {!tale && words}
         {same && <span className="pktag pksame">Same as last</span>}
         {tagged && <span className="pktag">{tag.text}</span>}
         {late && <LateWarning text={late} />}
@@ -317,10 +331,12 @@ export function Picker(props: {
       {lq
         ? found.map((dest) => option({ key: dest.plan.project.id, kind: 'project', dest }))
         : groups.map((g) => (
-            <div key={g.label} role="group" aria-label={g.label}>
-              <div className="pkhead" aria-hidden="true">
-                {g.label}
-              </div>
+            <div key={g.label} role="group" aria-label={g.label || 'Projects'}>
+              {g.label && (
+                <div className="pkhead" aria-hidden="true">
+                  {g.label}
+                </div>
+              )}
               {g.dests.map((d) => option({ key: d.plan.project.id, kind: 'project', dest: d }, g.label === IN_STRETCH))}
             </div>
           ))}
@@ -339,7 +355,7 @@ export function Picker(props: {
     </>
   );
   const listbox = (
-    <div id={listId} className="pkopts" role="listbox" aria-label="Places" aria-describedby={empty ? `${listId}-empty` : undefined}>
+    <div id={listId} className="pkopts" data-tour="process-kinds" role="listbox" aria-label="Places" aria-describedby={empty ? `${listId}-empty` : undefined}>
       {phone ? (
         <>
           {places}
@@ -424,7 +440,7 @@ export function Picker(props: {
 
   if (phone) {
     return (
-      <div className="pkphone">
+      <div className="pkphone" data-tour="process-where">
         <div className="pkfieldrow">
           <button
             ref={(el) => void (props.fieldRef.current = el)}
@@ -453,9 +469,10 @@ export function Picker(props: {
         </div>
         {open && (
           <Sheet label={LABEL} tall className="pksheet" onClose={reset}>
-            <div className="pkfield">
+            <div className="pkfield" data-tour="process-search">
               <Icon name="search" />
-              {field({ placeholder: PLACEHOLDER, autoFocus: true })}
+              {/* Without the keyboard while the rows have words to read. */}
+              {field({ placeholder: PLACEHOLDER, autoFocus: !told })}
             </div>
             {listbox}
           </Sheet>
@@ -465,10 +482,11 @@ export function Picker(props: {
   }
 
   return (
-    <div className="pkrow">
+    <div className="pkrow" data-tour="process-where">
       <div className="pkwrap">
         <div
           className={`pkfield${open ? ' open' : ''}`}
+          data-tour="process-search"
           // A click anywhere on it is a click in the field.
           onClick={(event) => {
             if (event.target === inputRef.current) return;

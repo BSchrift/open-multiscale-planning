@@ -11,6 +11,7 @@ import { _electron as electron, expect, test } from '@playwright/test';
 import type { ElectronApplication, Locator, Page } from '@playwright/test';
 import { captureLoaded } from '../../e2e/platform';
 import { account, go, grabMouse, oneOffRow, pane, setDate, syncNow } from '../../e2e/seed';
+import { pastHours } from '../../e2e/setup';
 import { addDays, formatDate, formatTimeOfDay, formatWeekday, localDate, localToInstant, localToMs, toInstant, weekStart } from '../../src/core/dates';
 import { outcomeId, weekPlanId } from '../../src/core/records';
 import type { ElectronBridge } from '../bridge';
@@ -92,15 +93,13 @@ async function firstRun(d: Device, user: string, thought?: string) {
   await signIn(d, user, page.getByRole('button', { name: 'Sign in' }));
   await expect(page.getByText('Signed in', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Next' }).click();
-  await expect(page.getByRole('heading', { name: 'Google Calendar' })).toBeVisible();
-  await page.getByRole('button', { name: 'Skip' }).click();
-  await expect(page.getByRole('heading', { name: 'Unavailable hours' })).toBeVisible();
-  await page.getByRole('button', { name: 'Next' }).click();
+  await pastHours(page);
   if (thought) {
-    await page.getByRole('textbox', { name: 'A goal or a thought' }).fill(thought);
-    await page.getByRole('button', { name: 'Capture' }).click();
+    await page.getByRole('textbox', { name: "What's on your mind?" }).fill(thought);
+    await page.getByRole('button', { name: 'Start planning' }).click();
+    await page.getByRole('button', { name: 'Save and exit' }).click();
   } else {
-    await page.getByRole('button', { name: 'Skip' }).click();
+    await page.getByRole('button', { name: 'Skip', exact: true }).click();
   }
   await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
 }

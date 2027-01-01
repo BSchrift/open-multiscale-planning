@@ -15,9 +15,10 @@ afterEach(() => {
 });
 
 /** Planning the next stretch, on its Practices step. */
-async function flow(seed: (w: Writer) => Promise<unknown>, layout: Layout = 'desktop') {
-  writeFlow({ begun: true, step: 1, stepKey: 'practices' });
-  const t = await renderScreen('plan', { layout, now: NOW, zone: LA, presentation: 'flow', seed: async (w) => (await updateSettings(w, { plan_stretch: { last_planned: '2026-10-01' } }), seed(w)) });
+async function flow(seed: (w: Writer) => Promise<unknown>, layout: Layout = 'desktop', tour = false) {
+  if (!tour) writeFlow({ begun: true, step: 1, stepKey: 'practices' });
+  const t = await renderScreen('plan', { layout, now: NOW, zone: LA, presentation: 'flow', ...(tour ? { params: { tour: 'yes' } } : {}), seed: async (w) => (await updateSettings(w, { plan_stretch: { last_planned: '2026-10-01' } }), seed(w)) });
+  if (tour) await userEvent.click(await screen.findByRole('button', { name: '2. Practices' }));
   await screen.findByRole('heading', { name: 'Step 2 of 5, Practices. Your practices' });
   await screen.findByRole('button', { name: 'Add practice' });
   return t;
@@ -113,6 +114,40 @@ describe('the Practices step of planning a stretch', () => {
     expect(await row('Strength work')).toHaveAttribute('aria-expanded', 'true');
     await userEvent.click(await main('Keep 1, 2h 15m a week'));
     await waitFor(async () => expect(await read(t, 'Strength')).toMatchObject({ title: 'Strength work', kept_as_is_at: NOW }));
+  });
+
+  it('opened by its tutorial, going on keeps nothing as it is, and a change to a practice begins the plan', async () => {
+    let t = await flow(some, 'desktop', true);
+    await userEvent.click(await main('Keep 5, 15h a week'));
+    await screen.findByRole('heading', { name: /^Step 3 of 5, Projects/ });
+    for (const id of ['Stretch', 'Scales', 'Strength']) expect((await read(t, id))?.kept_as_is_at).toBeFalsy();
+    await userEvent.click(screen.getByRole('button', { name: 'Save and exit' }));
+    expect(localStorage.getItem('multiscale.plan.flow')).toBeNull();
+    cleanup();
+
+    t = await flow(some, 'desktop', true);
+    await userEvent.click(screen.getByRole('button', { name: 'Edit, pause or drop… Stretch' }));
+    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Stretch' })).getByRole('button', { name: 'Pause practice' }));
+    expect(await screen.findByRole('button', { name: 'Undo, Stretch' })).toHaveFocus();
+    expect(readFlow()).toMatchObject({ begun: true, stepKey: 'practices', changes: [{ key: 'edit-Stretch' }] });
+    await userEvent.click(await main('Keep 4, 9h 45m a week'));
+    await waitFor(async () => expect((await read(t, 'Scales'))?.kept_as_is_at).toBe(NOW));
+  });
+
+  it('what its tutorial lights is there: the first practice, or Add practice with none, and what they add up to', async () => {
+    const lit = (name: string) => [...document.querySelectorAll<HTMLElement>(`[data-tour="${name}"]`)].map((e) => e.textContent);
+    await flow(some);
+    expect(lit('stretch-practices')).toEqual([expect.stringMatching(/^Stretch45m every day, any time/)]);
+    expect(lit('stretch-fit')).toEqual(['5 practices, 15h a week. You do about 7h 45m.']);
+    cleanup();
+    localStorage.clear();
+    await flow(READ);
+    expect(lit('stretch-practices')).toEqual([expect.stringMatching(/^Read45m every day, any time/)]);
+    cleanup();
+    localStorage.clear();
+    await flow(async () => undefined);
+    expect(lit('stretch-practices')).toEqual(['Add practice']);
+    expect(lit('stretch-fit')).toEqual([]);
   });
 
   it('with everything kept, each is one line that opens its popup, whose name and goal save without a row to say so', async () => {

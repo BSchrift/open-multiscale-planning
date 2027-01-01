@@ -251,6 +251,7 @@ export function DragDay(props: {
       <div
         key={key}
         {...(on.commit ? { 'data-id': key } : {})}
+        data-tour={chosen ? 'schedule-block' : undefined}
         className={`cev dragblock ${blockClass(LOOK[kind], chosen ? 'placing' : 'planned')}${calm ? ' calm' : ''}${chosen ? ' draft' : ''}${beside ? ' beside' : ''}${lifted === key ? ' lifted' : ''}${past ? ' reach' : ''}${lift.risen(key)}`}
         role="slider"
         tabIndex={0}

@@ -42,6 +42,8 @@ import { RetentionPage } from './Retention';
 import { SettingRow, SwitchRow } from './Rows';
 import { AppSignOutButton, EraseButton, SignOutButton } from './SignOut';
 import { TagsPage, TagsRow, TagsSection } from './Tags';
+import { Tutorials } from './Tutorials';
+
 import { useCalendarCall } from './useCalendarCall';
 import './settings.css';
 import { Button } from '../../components/ds/Button';
@@ -812,6 +814,7 @@ export default function Screen(props: ScreenProps) {
       <Away layout={layout} />
       <Reminders />
       <Appearance layout={layout} />
+      <Tutorials />
       {layout === 'phone' && <TagsRow />}
       {layout === 'desktop' && <ProcessKeys />}
       {layout === 'desktop' && <TagsSection />}

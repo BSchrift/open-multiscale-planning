@@ -57,6 +57,11 @@ const oldPlansToInbox = () => {
   return readdirSync(assets).some((f) => f.endsWith('.js') && readFileSync(join(assets, f), 'utf8').includes('Give each item a home'));
 };
 const noOlderThanInboxStep = 'The bundle before already plans a stretch through the Inbox, so there is no older one to run against.';
+// Whether the bundle before already looks back as a week is planned, as this one does once it's the one before.
+const oldLooksBack = () => {
+  const assets = join(process.env.COMPAT_OLD ?? '', 'assets');
+  return readdirSync(assets).some((f) => f.endsWith('.js') && readFileSync(join(assets, f), 'utf8').includes('Continue to the Inbox'));
+};
 // Whether the bundle before already erases a deleted account's copy, as every bundle since account deletion does: on CI,
 // origin/main once that's merged.
 const oldErasesDeletedAccounts = () => {
@@ -368,6 +373,43 @@ test.describe('one device', () => {
     await expectTicked(page, 'Renew the library card');
     await tick(page, 'Sort old photos', errors);
     await everyScreen(page);
+    expect(errors).toEqual([]);
+  });
+
+  test('an update shows somebody who used the bundle before no tutorial, wherever they go, till they ask for one', async ({ context }) => {
+    const errors: string[] = [];
+    await context.addCookies([bundle('old')]);
+    let page = await launch(context, 'old', errors);
+    // With the week still to plan.
+    await openSeeded(page, week.filter((r) => r.type !== 'week_plan'));
+    /** Every screen, planning the week and planning a stretch, each for long enough that a tutorial would have come. */
+    const everywhere = async () => {
+      await everyScreen(page);
+      await go(page, 'Today');
+      await startPlanningOnToday(page);
+      for (const step of [/Pick/, /Schedule/, /Review/, /Inbox/]) {
+        await page.getByRole('navigation', { name: 'Planning steps' }).getByRole('button', { name: step }).click();
+        await page.waitForTimeout(1000);
+        await expect(page.locator('.tour')).toHaveCount(0);
+      }
+      await page.getByRole('button', { name: 'Save and exit' }).click();
+      await go(page, 'Plan');
+      await planStretch(page, pane(page, 'Plan'));
+      await page.waitForTimeout(1000);
+      await expect(page.locator('.tour')).toHaveCount(0);
+      await page.getByRole('button', { name: 'Save and exit' }).click();
+    };
+    await everywhere();
+    page = await relaunch(page, 'new', errors);
+    await everywhere();
+    // Another day, and nothing was remembered of any.
+    page = await relaunch(page, 'new', errors, 1);
+    await everywhere();
+    expect(await page.evaluate(() => Object.keys(localStorage).filter((key) => key.includes('tour')))).toEqual([]);
+
+    await go(page, 'Settings');
+    await pane(page, 'Settings').getByRole('button', { name: 'Show again: Around the app' }).click();
+    await expect(page.locator('.tour[data-state="shown"] .tour-tip')).toBeVisible();
     expect(errors).toEqual([]);
   });
 
@@ -801,7 +843,7 @@ test.describe('one device', () => {
     expect(errors).toEqual([]);
   });
 
-  test('planning a week left on Look back opens on the Inbox in the bundle before, and the update follows the step it moved to', async ({ context }) => {
+  test('planning a week left on Look back opens there in a bundle that has it and on the Inbox in one before, and the update follows the step it moved to', async ({ context }) => {
     const errors: string[] = [];
     await context.addCookies([bundle('new')]);
     let page = await launch(context, 'new', errors);
@@ -823,7 +865,7 @@ test.describe('one device', () => {
 
     page = await relaunch(page, 'old', errors);
     await startPlanningOnToday(page);
-    await expect(current()).toHaveAccessibleName(/Inbox/);
+    await expect(current()).toHaveAccessibleName(oldLooksBack() ? /Look back/ : /Inbox/);
     await step(/Review/).click();
     await expect(current()).toHaveAccessibleName(/Review/);
     await page.getByRole('button', { name: 'Save and exit' }).click();

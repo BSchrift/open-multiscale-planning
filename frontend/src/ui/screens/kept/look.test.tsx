@@ -102,6 +102,50 @@ it('at the accessibility text sizes the weeks are a list, which opens when asked
   expect(screen.queryByRole('table')).toBeNull();
 });
 
+describe('opened by its tutorial', () => {
+  const tour = { params: { step: 'inbox', tour: 'yes' } };
+  const written = async (t: Awaited<ReturnType<typeof plan>>) => JSON.stringify([await t.db.all('SELECT id, data FROM records ORDER BY id'), Object.entries(localStorage).filter(([key]) => key.includes('planning')).sort()]);
+
+  it('starts at the Inbox whatever there is to change, and a look round records nothing, Look back included', async () => {
+    const t = await plan(some, tour);
+    await waitFor(() => expect(step()).toBe('2. Inbox, nothing to decide'));
+    const before = await written(t);
+    // The tutorial's first card is for the Inbox, and waits while Look back shows.
+    expect(document.querySelector('[data-tour="week-steps"]')).not.toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: /^1\. Look back/ }));
+    expect(await row('Stretch')).toBeVisible();
+    expect(document.querySelector('[data-tour="week-steps"]')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Continue to picking tasks' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save and exit' }));
+    expect(await written(t)).toBe(before);
+  });
+
+  it('a practice changed on Look back begins the plan, so the step is kept from there', async () => {
+    const t = await plan(some, tour);
+    await userEvent.click(await screen.findByRole('button', { name: /^1\. Look back/ }));
+    const key = 'multiscale.planning.step.2026-11-16';
+    expect(localStorage.getItem(key)).toBeNull();
+    await userEvent.click(await screen.findByRole('button', { name: 'Keep it as it is, Stretch' }));
+    expect(await undo('Stretch')).toHaveFocus();
+    await waitFor(() => expect(localStorage.getItem(key)).toBe('-1'));
+    expect((await read(t, 'Stretch'))?.kept_as_is_at).toBe(NOW);
+  });
+
+  it('finished without Look back shown, nothing is passed by; shown, what was left is', async () => {
+    for (const shown of [false, true]) {
+      const t = await plan(some, tour);
+      if (shown) await userEvent.click(await screen.findByRole('button', { name: /^1\. Look back/ }));
+      await userEvent.click(await screen.findByRole('button', { name: /Review$/ }));
+      await userEvent.click(await screen.findByRole('button', { name: 'Finish plan' }));
+      const week = () => getRecord(t.db, 'week_plan', weekPlanId('2026-11-16'));
+      await waitFor(async () => expect((await week())?.finished_at).toBeTruthy());
+      expect((await week())?.passed_practices ?? null).toEqual(shown ? ['Stretch', 'Scales', 'Strength'] : null);
+      cleanup();
+      localStorage.clear();
+    }
+  });
+});
+
 describe('a row dealt with', () => {
   it('stays, says what became of it, with Undo, which has focus, and the next one opens', async () => {
     const t = await plan(some);

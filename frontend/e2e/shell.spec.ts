@@ -3,15 +3,14 @@ import type { Page, Route } from '@playwright/test';
 // By pane rather than by content, so this keeps working whatever each screen goes on to render.
 import { openSeeded, pane, screenStill, settled, textSize } from './seed';
 import type { Seed } from './seed';
+import { pastSetup } from './setup';
 
 test('starts at setup on an empty database, then shows the shell', async ({ page }, info) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Welcome' })).toBeVisible();
-  await page.getByRole('button', { name: 'Skip' }).click();
-  await page.getByRole('button', { name: 'Next' }).click();
-  await page.getByRole('button', { name: 'Skip' }).click();
+  await pastSetup(page);
   await expect(pane(page, 'Today')).toBeVisible();
 
   const nav = page.getByRole('navigation', { name: 'Main' });

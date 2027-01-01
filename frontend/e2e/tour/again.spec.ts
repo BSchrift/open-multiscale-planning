@@ -121,7 +121,7 @@ test('with practices to change, the first week shown again begins at the Inbox, 
   expect(await kept(page)).toEqual(before);
 });
 
-test('started over with practices to change, planning opens on Look back with no card, and the first comes at the Inbox', async ({ page }, info) => {
+test('begun again and then planned from Today, with practices to change, it waits through Look back and goes on at the Inbox', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   test.setTimeout(90_000);
   await used(page, phone, [
@@ -130,6 +130,11 @@ test('started over with practices to change, planning opens on Look back with no
     { type: 'task', id: 'color', fields: { kind: 'inbox', title: 'Choose a paint color' } },
   ]);
   await startOver(page);
+  // Begun, left there, and the week planned from Today instead.
+  await at(page, 'hours-free');
+  await next(page);
+  await gone(page);
+  await press(page, 'Save and exit');
   await page.goto('/');
   await startPlanningOnToday(page);
   await expect(page.getByRole('heading', { name: 'Look back' })).toBeVisible();

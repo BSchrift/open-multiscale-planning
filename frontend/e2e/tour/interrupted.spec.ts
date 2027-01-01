@@ -332,3 +332,31 @@ test("a page whose code never comes says it's loading, and then has a way out an
   await at(page, 'hours-free');
   await expect(flow.getByText('Loading…')).toHaveCount(0);
 });
+
+// WebKit carries a page's messages to itself through its networking process. iOS ends that while the app is in the
+// background, and a channel made before then never answers again. React's work goes over one made as the page loads.
+test("a page back from the background, whose messages to itself have stopped, still draws what's opened", async ({ page }, info) => {
+  await page.addInitScript(() => {
+    const At = { now: 0 };
+    const Channel = window.MessageChannel;
+    window.MessageChannel = class extends Channel {
+      constructor() {
+        super();
+        const made = At.now;
+        for (const port of [this.port1, this.port2]) {
+          const post = port.postMessage.bind(port) as (...args: unknown[]) => void;
+          port.postMessage = (...args: unknown[]) => void (made === At.now && post(...args));
+        }
+      }
+    };
+    // As in the iPhone app, a screen's code isn't loaded ahead.
+    Object.assign(window, { endProcess: () => At.now++, requestIdleCallback: () => 0, cancelIdleCallback: () => undefined });
+  });
+  await used(page, info.project.name === 'phone');
+  await page.evaluate(() => (window as unknown as { endProcess(): void }).endProcess());
+  await show(page, 'first-week');
+  await at(page, 'hours-free');
+  expect(await through(page)).toEqual(['hours-free']);
+  await press(page, 'Continue');
+  expect(await through(page)).toEqual(['mind-add']);
+});

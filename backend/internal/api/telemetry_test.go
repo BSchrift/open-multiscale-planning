@@ -325,6 +325,89 @@ func TestTelemetryKeepsMilestonesScreenSpeedsAndTheAppVersion(t *testing.T) {
 	}
 }
 
+// A crash's stack and what the app did before it are longer than any other value, so each is held to its own form: places in
+// code and counts, and named steps and seconds. Nothing else fits in either, whatever its length.
+func TestTelemetryKeepsCrashes(t *testing.T) {
+	stack := "libobjc.A.dylib+0x1c20:1,libc++abi.dylib+0x5f0:1,App+0x28a3c:12"
+	trail := "start:0,hidden:2,shown:16611,screen.settings:16622,error.TypeError:16630,sync-failed:16640"
+	crash := func(extra ...string) string {
+		return `{"eventName":"app.crash","attributes":[` + strings.Join(append([]string{
+			otlpString("app.crash.id", "a3f19c02d4b7"), otlpString("app.crash.kind", "crash"), otlpString("app.crash.process", "app"),
+			otlpString("app.crash.exception", "EXC_BAD_ACCESS"), otlpString("app.crash.signal", "SIGSEGV"), `{"key":"app.crash.code","value":{"intValue":1}}`,
+			otlpString("app.crash.version", "0.1.0"), otlpString("app.crash.build", "1798000000"), otlpString("app.crash.bundle", "0.1.0-abc1234"),
+			otlpString("app.crash.os", "26.6.2"), otlpString("app.crash.day", "2027-01-01"), otlpString("code.function", "App+0x28a3c"),
+		}, extra...), ",") + `]}`
+	}
+	long := strings.TrimSuffix(strings.Repeat("App+0x28a3c:1,", 107), ",") // 1,497 characters.
+	records := []string{
+		crash(otlpString("app.crash.stack", stack), otlpString("app.trail", trail), otlpString("app.crash.reason", "Paint the fence")),
+		crash(otlpString("app.crash.stack", long), `{"key":"app.crash.hang_ms","value":{"intValue":"4200"}}`),
+	}
+	// What someone wrote, in the long fields' own alphabet, and each a little too long or out of form.
+	refused := []string{
+		"Paint-the-fence", "App+0x28a3c", "App+0x28a3c:1,Paint.the.fence", "Paint the fence+0x1:1", "App+0x28a3c:1,", "App+0xZZ:1", long + ",App+0x1:1",
+	}
+	for _, text := range refused {
+		records = append(records, crash(otlpString("app.crash.stack", text)))
+	}
+	badTrails := []string{"Paint-the-fence", "Paint-the-fence:3", "start:0,fence:3", "screen.Paint-the-fence:3", "start", "Paint the fence:3", "start:0,", "start:-1", strings.TrimSuffix(strings.Repeat("hidden:16611,", 31), ",")}
+	for _, text := range badTrails {
+		records = append(records, crash(otlpString("app.trail", text)))
+	}
+	s, logs := newServer(&fakeSyncer{}, nil)
+	if rec := do(s, "POST", "/v1/logs", otlpBatch(nil, records), testSub); rec.Code != 200 || strings.TrimSpace(rec.Body.String()) != `{}` {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	events := clientEvents(t, logs)
+	if len(events) != len(records) {
+		t.Fatalf("%d events of %d: %s", len(events), len(records), logs)
+	}
+	want := map[string]any{
+		"event": "app.crash", "app.crash.id": "a3f19c02d4b7", "app.crash.kind": "crash", "app.crash.process": "app", "app.crash.exception": "EXC_BAD_ACCESS",
+		"app.crash.signal": "SIGSEGV", "app.crash.code": float64(1), "app.crash.version": "0.1.0", "app.crash.build": "1798000000",
+		"app.crash.bundle": "0.1.0-abc1234", "app.crash.os": "26.6.2", "app.crash.day": "2027-01-01", "code.function": "App+0x28a3c",
+		"app.crash.stack": stack, "app.trail": trail,
+	}
+	for key, value := range want {
+		if events[0][key] != value {
+			t.Errorf("%s = %v, want %v", key, events[0][key], value)
+		}
+	}
+	if events[1]["app.crash.stack"] != long || events[1]["app.crash.hang_ms"] != float64(4200) {
+		t.Errorf("%+v", events[1])
+	}
+	for i, e := range events[2:] {
+		_, stack := e["app.crash.stack"]
+		if _, trail := e["app.trail"]; stack || trail {
+			t.Errorf("out of form, kept: %s", records[i+2])
+		}
+	}
+	if regexp.MustCompile(`(?i)paint`).MatchString(logs.String()) {
+		t.Errorf("content kept: %s", logs)
+	}
+	// Every other field stays as short as it was.
+	s, logs = newServer(&fakeSyncer{}, nil)
+	do(s, "POST", "/v1/logs", otlpBatch(nil, []string{`{"eventName":"app.crash","attributes":[` + otlpString("code.function", strings.Repeat("a", 81)) + `]}`}), testSub)
+	if _, ok := clientEvents(t, logs)[0]["code.function"]; ok {
+		t.Errorf("a long value kept: %s", logs)
+	}
+}
+
+// A screen that didn't draw, with what the app did before.
+func TestTelemetryKeepsScreensLeftBlank(t *testing.T) {
+	s, logs := newServer(&fakeSyncer{}, nil)
+	records := []string{
+		`{"eventName":"app.screen.blank","attributes":[` + otlpString("app.screen.name", "setup") + `,{"key":"app.screen.blank.seconds","value":{"intValue":3}},` + otlpString("app.trail", "start:0,screen.setup:9") + `]}`,
+	}
+	if rec := do(s, "POST", "/v1/logs", otlpBatch(nil, records), testSub); rec.Code != 200 || strings.TrimSpace(rec.Body.String()) != `{}` {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	events := clientEvents(t, logs)
+	if e := events[0]; e["event"] != "app.screen.blank" || e["app.screen.name"] != "setup" || e["app.screen.blank.seconds"] != float64(3) || e["app.trail"] != "start:0,screen.setup:9" {
+		t.Errorf("%+v", e)
+	}
+}
+
 func TestTelemetryRefusesWhatIsNotAnExport(t *testing.T) {
 	s, _ := newServer(&fakeSyncer{}, nil)
 	if rec := do(s, "POST", "/v1/logs", `not json`, testSub); rec.Code != 400 {
@@ -529,6 +612,11 @@ func (g *telemetryGen) attributes(out *strings.Builder, n int, keys []string, fa
 			value, logs = `{"stringValue":`+text(tag)+`,"boolValue":true}`, true
 		}
 		out.WriteString(`{"key":` + text(key) + `,"value":` + value + `}`)
+		// The two long fields take their own form alone, which no tag has.
+		if _, long := telemetryLong[key]; long && strings.HasPrefix(value, `{"stringValue"`) && b%15 != 13 {
+			passes = b%15 == 14
+			logs = false
+		}
 		if !listed[key] || seen[key] || !passes {
 			continue
 		}
@@ -721,7 +809,7 @@ func checkClientEvent(t *testing.T, line string) ([]any, int) {
 			if _, err := time.Parse(time.RFC3339, text); err != nil {
 				t.Fatalf("at %q", text)
 			}
-		case !telemetryLineKeys[key] && isText && !telemetryString.MatchString(text):
+		case !telemetryLineKeys[key] && isText && !passes(key, text):
 			t.Fatalf("%s: %q", key, text)
 		case !telemetryLineKeys[key] && !isText:
 			if _, ok := value.(bool); !ok {

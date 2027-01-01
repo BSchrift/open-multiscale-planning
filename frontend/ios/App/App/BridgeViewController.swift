@@ -643,6 +643,7 @@ class ChecksPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "share", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "deliverEnergy", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "closeEnergy", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "deliverCrash", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "batteryMarks", returnType: CAPPluginReturnPromise),
     ]
 
@@ -685,6 +686,25 @@ class ChecksPlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func closeEnergy(_ call: CAPPluginCall) {
         DispatchQueue.main.async {
             autoreleasepool { EnergyPlugin().load() }
+            call.resolve()
+        }
+    }
+
+    /// A crash, kept as EnergyPlugin keeps what MetricKit delivers, with its stacks in MetricKit's own form.
+    @objc func deliverCrash(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            func frame(_ binary: String, _ offset: Int, _ below: [[String: Any]] = []) -> [String: Any] {
+                ["binaryName": binary, "binaryUUID": "70B89F27-1634-3580-A695-57CDB41D7743", "offsetIntoBinaryTextSegment": offset, "sampleCount": 1, "subFrames": below]
+            }
+            let crashed = frame("libobjc.A.dylib", 7200, [frame("App", 166460, [frame("dyld", 4096)])])
+            let tree: [String: Any] = ["callStackPerThread": true, "callStacks": [
+                ["threadAttributed": false, "callStackRootFrames": [frame("UIKitCore", 1)]],
+                ["threadAttributed": true, "callStackRootFrames": [crashed]],
+            ]]
+            EnergyPlugin.store(crashes: [[
+                "kind": "crash", "process": "app", "day": "2027-01-01", "version": "0.1.0", "build": "1798000000", "os": "iPhone OS 26.6.2 (23G90)",
+                "exception": 1, "signal": 11, "code": 1, "stack": EnergyPlugin.places(tree),
+            ]])
             call.resolve()
         }
     }

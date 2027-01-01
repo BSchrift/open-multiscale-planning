@@ -881,6 +881,25 @@ describe('startAppSync', () => {
       expect(started[1]!.stop).toHaveBeenCalledOnce();
     });
 
+    it('tells native code to keep crashes only while they are on, whenever they are turned off', async () => {
+      const platform = await createTestPlatform();
+      const kept: boolean[] = [];
+      const crashes = { waiting: async () => [], sent: async () => undefined, keep: async (on: boolean) => void kept.push(on) };
+      const start = (reports?: Reports) =>
+        startAppSync({ ...platform, crashes }, fixedClock(NOW), { env: 'local', apiUrl: API, authUrl: AUTH, authClientId: 'client-1' }, { ...(reports ? { reports } : {}) });
+      const off = start({ on: false });
+      expect(kept).toEqual([false]);
+      off.stop();
+      const sync = start();
+      sync.setReports({ on: false });
+      await vi.dynamicImportSettled();
+      await flush();
+      expect(kept).toEqual([false, true, false]);
+      sync.setReports({ on: true, since: '2026-11-04' });
+      expect(kept.at(-1)).toBe(true);
+      sync.stop();
+    });
+
     it('turned off while they start, stops them once they have', async () => {
       const sync = await signedIn();
       sync.setReports({ on: false });

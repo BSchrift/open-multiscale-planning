@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { accessSync, existsSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { app, autoUpdater as squirrel, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeTheme, net, Notification, powerMonitor, protocol, safeStorage, session, shell, Tray } from 'electron';
+import { app, autoUpdater as squirrel, BrowserWindow, crashReporter, dialog, globalShortcut, ipcMain, Menu, nativeTheme, net, Notification, powerMonitor, protocol, safeStorage, session, shell, Tray } from 'electron';
 import type { BaseWindow, IpcMainEvent, IpcMainInvokeEvent, MenuItemConstructorOptions } from 'electron';
 import Database from 'better-sqlite3';
 import type { Reminder } from '../src/core/types';
@@ -12,6 +12,7 @@ import type { DownloadedRelease, SignedRelease } from '../src/core/updates';
 import type { Colors, NativeMenuItem, ReminderResponse, UndoItem } from '../src/platform/types';
 import { afterMove, appUpdates, MOVED_FILE, readOnlyPlace, setsLoginItem } from './appUpdates';
 import type { Updater } from './appUpdates';
+import { crashKeeper } from './crashes';
 import { processEnergy } from './energy';
 import { captureHotkey } from './hotkey';
 import { pageCalls } from './pageCalls';
@@ -41,6 +42,17 @@ const MENU_CLOSE_MS = 100;
 
 // Before anything reads the data folder, which is named after the app, so each environment gets its own.
 app.setName(__BUILD__.name);
+
+// Dumps go where Time Machine doesn't look: macOS leaves every account's Library/Caches out of its backups. An e2e build's
+// stay with the test's own data.
+const crashDumps = __E2E__ ? join(app.getPath('userData'), 'Crashes') : join(app.getPath('home'), 'Library/Caches', app.getName(), 'Crashes');
+app.setPath('crashDumps', crashDumps);
+const crashes = crashKeeper({
+  dumps: crashDumps,
+  file: join(app.getPath('userData'), 'crashes.json'),
+  now: Date.now,
+  start: () => crashReporter.start({ uploadToServer: false, globalExtra: { build: app.getVersion().split('.').at(-1)! } }),
+});
 
 let mainWindow: BrowserWindow;
 let captureWindow: BrowserWindow | undefined;
@@ -555,6 +567,9 @@ function start() {
     processes: processEnergy(app.getAppMetrics()),
     windowVisible: mainWindow.isVisible(),
   }));
+  handleFrom(main, 'crashes:waiting', () => crashes.waiting());
+  handleFrom(main, 'crashes:sent', (ids: unknown) => crashes.sent(Array.isArray(ids) ? ids : []));
+  handleFrom(main, 'crashes:keep', (on: unknown) => crashes.keep(on === true));
   handleFrom(main, 'notifications:permission', () => Notification.isSupported());
   handleFrom(main, 'notifications:replace', (reminders: Reminder[]) => timers.replaceAll(reminders));
   handleFrom(main, 'notifications:cancel', (ids: string[]) => timers.cancel(ids));
@@ -754,6 +769,8 @@ if (!app.requestSingleInstanceLock()) {
 } else {
   // An unpackaged run would register the bare Electron binary, which can't open this app.
   if (app.isPackaged) app.setAsDefaultProtocolClient(__BUILD__.scheme);
+  // First, so a crash as the app starts is kept too.
+  crashes.open();
   void app.whenReady().then(async () => {
     try {
       // Holding the lock, no older copy runs, so a move can replace it.

@@ -5,6 +5,7 @@
 // own tasks', in screens/goals, are Plan's.
 
 import type { ComponentType } from 'react';
+import type { SCREENS } from '../../core/crashes';
 import { lazyScreen } from './screenLoad';
 // Capture's and a task popup's styles, which stay in the app's first load, in the order they always had there, though
 // their code doesn't: arriving with it, after the app's own styles, they'd win where both set the same thing.
@@ -21,24 +22,7 @@ import '../screens/task/task.css';
 
 export type Layout = 'desktop' | 'phone';
 
-export type AreaId =
-  | 'today'
-  | 'week'
-  | 'inbox'
-  | 'process'
-  | 'capture'
-  | 'search'
-  | 'task'
-  | 'practice'
-  | 'project'
-  | 'planning'
-  | 'plan'
-  | 'oneoffs'
-  | 'notes'
-  | 'analytics'
-  | 'done'
-  | 'settings'
-  | 'setup';
+export type AreaId = (typeof SCREENS)[number];
 
 export type RouteParams = Readonly<Record<string, string>>;
 

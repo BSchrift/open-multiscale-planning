@@ -2,7 +2,7 @@
 // run, and a second launch on the same folder is a restart.
 
 import { spawn } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { _electron as electron, expect, test } from '@playwright/test';
@@ -10,6 +10,7 @@ import type { ElectronApplication, Page } from '@playwright/test';
 import electronPath from 'electron';
 import { captureLoaded } from '../../e2e/platform';
 import { pastSetup } from '../../e2e/setup';
+import type { CrashReport } from '../../src/core/crashes';
 import type { ElectronBridge } from '../bridge';
 
 declare global {
@@ -1035,6 +1036,45 @@ test('a page that crashes is loaded again, and the transaction it left open is r
   await expect.poll(() => inPage(`${db}.exec('BEGIN IMMEDIATE').then(() => true, () => false)`)).toBe(true);
   await inPage(`${db}.exec('COMMIT')`);
   expect(await inPage(`${db}.all("SELECT value FROM meta WHERE key = 'crash'", [])`)).toEqual([]);
+});
+
+// The dump Electron's own reporter writes, read and deleted. What it says then goes with telemetry (core/telemetry.test.ts).
+test('a page that crashes is kept for telemetry, by what and where and never by what it held, and not with Diagnostics off', async () => {
+  // The first launch's page is running before it says Diagnostics is on, so the reporter starts with the next.
+  let { app: running } = await launch();
+  const inPage = (script: string) => running.evaluate(({ BrowserWindow }, js) => BrowserWindow.fromId(1)!.webContents.executeJavaScript(js) as Promise<unknown>, script);
+  const waiting = () => inPage('window.multiscaleElectron.crashes.waiting()').catch(() => null) as Promise<CrashReport[] | null>;
+  const dumps = () => (existsSync(join(dataDir, 'Crashes')) ? readdirSync(join(dataDir, 'Crashes'), { recursive: true }).filter((file) => String(file).endsWith('.dmp')).length : 'no folder');
+  /** By a fault of its own, which leaves a dump, and the page loaded again in its place. */
+  const crash = async () => {
+    await running.evaluate(
+      ({ BrowserWindow }) =>
+        new Promise<void>((resolve) => {
+          const page = BrowserWindow.fromId(1)!.webContents;
+          page.once('render-process-gone', () => resolve());
+          void page.loadURL('chrome://crash').catch(() => undefined);
+        }),
+    );
+    await expect.poll(() => inPage("document.querySelector('h1')?.textContent ?? ''").catch(() => '')).toBe('Welcome');
+  };
+
+  await expect.poll(dumps).toBe(0);
+  await running.close();
+  ({ app: running } = await launch());
+  await expect.poll(waiting).toEqual([]);
+  await crash();
+  await expect.poll(async () => (await waiting())?.length, { timeout: 15_000 }).toBe(1);
+  const [report] = (await waiting())!;
+  expect(report).toMatchObject({ id: expect.stringMatching(/^[0-9a-f]{12}$/), kind: 'crash' });
+  const fields = ['id', 'kind', 'process', 'exception', 'code', 'version', 'build', 'os', 'day', 'stack'];
+  expect(Object.keys(report!).filter((key) => !fields.includes(key))).toEqual([]);
+  // The dump's form is a Mac's. Linux's says less.
+  if (process.platform === 'darwin') expect(report).toMatchObject({ process: 'renderer', exception: expect.any(Number), stack: [{ binary: expect.stringContaining('Framework'), offset: expect.any(Number) }] });
+  expect(dumps()).toBe(0);
+
+  await inPage('window.multiscaleElectron.crashes.keep(false)');
+  expect(await waiting()).toEqual([]);
+  expect(dumps()).toBe('no folder');
 });
 
 test('clicking away from the capture window hides it, and keeps what was typed for the next press', async () => {

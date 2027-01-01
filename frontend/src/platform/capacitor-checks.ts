@@ -9,6 +9,7 @@ import { systemClock } from '../core/clock';
 import { addDays, addWeeks, localToInstant, nowInstant, thisWeek, today, toInstant, weekStart } from '../core/dates';
 import { META, openDb, refreshStatistics } from '../core/db';
 import type { Db } from '../core/db';
+import { crashAttributes } from '../core/crashes';
 import { dailyAttributes, exceptionAttributes } from '../core/metrickit';
 import { planProblems, seedLarge } from '../core/queries-testing';
 import { nextStretch } from '../core/plan';
@@ -30,6 +31,7 @@ const Checks = registerPlugin<{
   share(options: { text: string }): Promise<void>;
   deliverEnergy(): Promise<void>;
   closeEnergy(): Promise<void>;
+  deliverCrash(): Promise<void>;
   batteryMarks(): Promise<{ marks: unknown[] }>;
 }>('MultiscaleChecks');
 /** The widgets plugin's debug-only hooks (WidgetsPlugin.swift): what the snapshot holds, a widget button's tap, a refresh. */
@@ -399,6 +401,41 @@ button('Deliver energy', async () => {
 button('Close energy', async () => {
   await Checks.closeEnergy();
   return 'energy:closed';
+});
+// A crash as MetricKit would deliver it, kept until it's sent.
+button('Deliver crash', async () => {
+  await platform.crashes!.keep(false);
+  await platform.crashes!.keep(true);
+  await Checks.deliverCrash();
+  return 'crash:delivered';
+});
+button('Crash', async () => {
+  const crashes = platform.crashes!;
+  const [report, ...more] = await crashes.waiting();
+  const [again] = await crashes.waiting();
+  const { 'app.crash.id': id, ...sent } = crashAttributes(report!, undefined);
+  await crashes.sent(['another']);
+  const held = await crashes.waiting();
+  await crashes.sent([report!.id]);
+  const left = await crashes.waiting();
+  const expected = {
+    'app.crash.kind': 'crash', 'app.crash.process': 'app', 'app.crash.exception': 'EXC_BAD_ACCESS', 'app.crash.signal': 'SIGSEGV', 'app.crash.code': 1,
+    'app.crash.version': '0.1.0', 'app.crash.build': '1798000000', 'app.crash.os': '26.6.2', 'app.crash.day': '2027-01-01',
+    'code.function': 'App+0x28a3c', 'app.crash.stack': 'libobjc.A.dylib+0x1c20:1,App+0x28a3c:1,dyld+0x1000:1',
+  };
+  const ok = JSON.stringify(sent) === JSON.stringify(expected) && /^[0-9a-f]{12}$/.test(String(id)) && again?.id === id && more.length === 0 && held.length === 1 && left.length === 0;
+  return ok ? 'crash:ok' : `crash:${JSON.stringify(sent)} id:${id} more:${more.length} held:${held.length} left:${left.length}`;
+});
+button('Crash off', async () => {
+  const crashes = platform.crashes!;
+  await Checks.deliverCrash();
+  const before = (await crashes.waiting()).length;
+  await crashes.keep(false);
+  const dropped = (await crashes.waiting()).length;
+  await Checks.deliverCrash();
+  const off = (await crashes.waiting()).length;
+  await crashes.keep(true);
+  return before === 1 && dropped === 0 && off === 0 ? 'crash:none' : `crash:before ${before} dropped ${dropped} off ${off}`;
 });
 // The reports kept, as telemetry sends them, each handed over once, and the battery's state.
 button('Energy', async () => {

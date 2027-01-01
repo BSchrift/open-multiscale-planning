@@ -87,6 +87,8 @@ createPlatform(__APP_CONFIG__.env).then(
         retention: Object.fromEntries(Object.entries(__APP_CONFIG__.retention ?? {}).map(([name, period]) => [name, period.iso])),
       },
     });
+    // The apps' own build, which a crash report names too (core/crashes.ts).
+    void platform.appVersion?.().then((app) => app && diagnosticLog.add('info', 'app', `App build ${app.build}`), () => undefined);
     root.render(
       <StrictMode>
         <AppProvider platform={platform} clock={systemClock} sync={startAppSync(platform, systemClock, __APP_CONFIG__, { forget: forgetScreenState, reports: diagnosticsKept(), ...(updates ? { updates } : {}) })} updates={updates} build={build} privacyUrl={__APP_CONFIG__.privacyUrl}>

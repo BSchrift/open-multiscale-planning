@@ -4,6 +4,7 @@
 
 import type { AppLink } from '../core/appLinks';
 import type { Db } from '../core/db';
+import type { Crashes } from '../core/crashes';
 import type { Diagnostics, Energy, NativeApp } from '../core/telemetry';
 import type { Minutes, Reminder } from '../core/types';
 import type { NativeUpdates } from '../core/updates';
@@ -204,6 +205,8 @@ export interface Platform {
   openFile?(name: string, file: Blob): Promise<void>;
   /** Only where native code can read the battery, and on the Mac each process's CPU (docs/performance.md, Battery). */
   readonly energy?: Energy;
+  /** Only where native code keeps the app's crashes and freezes until they're sent (docs/performance.md, Crashes). */
+  readonly crashes?: Crashes;
   /** Only in the apps, whose native code checks and installs a downloaded web bundle. */
   readonly updates?: NativeUpdates;
   /** Only on desktop: the global shortcut that opens capture, as an Electron accelerator. */

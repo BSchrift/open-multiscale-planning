@@ -1,6 +1,7 @@
 // What the preload script gives the main window. Everything is a narrow call rather than raw IPC, so a compromised
 // page can't reach channels it wasn't given.
 
+import type { Crashes } from '../src/core/crashes';
 import type { Row, SqlValue } from '../src/core/db';
 import type { Energy } from '../src/core/telemetry';
 import type { Reminder } from '../src/core/types';
@@ -55,6 +56,8 @@ export interface ElectronBridge {
   captureShortcut: CaptureShortcut;
   /** Each process's CPU and idle wakeups, and the power source, for telemetry. Apps from before it lack it. */
   energy?: Energy;
+  /** The app's crashes, kept until the page says they're sent. Apps from before it lack it. */
+  crashes?: Crashes;
   /** Set by apps whose content policy lets the page reach attachments' storage. Older apps lack it. */
   attachments?: true;
 }

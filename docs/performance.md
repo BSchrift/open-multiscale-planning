@@ -593,6 +593,44 @@ A month's cost, for each environment, is about $0.12 today: $0.10 for the alarm 
 queries read a few MB a day, and the totals are a few KB. At 1,000 people the queries would read about 1 to 2 GB a day,
 at $0.005 a GB, which adds about $0.15 to $0.30.
 
+## Crashes
+
+When an app crashes or stops answering, its native code keeps what happened on the device, and telemetry sends it the
+next time the app is open and signed in ([setup.md](setup.md), "What the apps report"). Nobody has to export anything.
+Each is kept until the server has it, at most 10 for 30 days, so one from a day offline still arrives.
+
+| Event | From | When | Attributes |
+| --- | --- | --- | --- |
+| `app.crash` | Mac, iPhone | At the next start, or with a heartbeat | `app.crash.id`, random, so one sent twice counts once; `app.crash.kind`, crash or hang; `app.crash.process`; `app.crash.exception`, `app.crash.signal` and `app.crash.code`; `app.crash.hang_ms`; `app.crash.version`, `app.crash.build`, `app.crash.bundle` and `app.crash.os`, as they were when it crashed; `app.crash.day`; `app.crash.stack`; `code.function`, the first place in our own code; `app.trail` |
+| `app.screen.blank` | All | When a screen hasn't drawn and the way out shows | `app.screen.name`, `app.screen.blank.seconds`, `app.trail` |
+
+- **A stack** is places in binaries, the innermost first, with how many samples each had: `App+0x28a3c:1`. At most 30, of
+  the thread that crashed, or the main one for a hang. A build's symbols name a place, as they do for an exception
+  (Battery, below).
+- **The trail** is the last 12 steps of the run that ended, each with the seconds since it began:
+  `start:0,hidden:2,shown:16611,screen.settings:16622`. Its words are start, shown, hidden, offline, online, synced,
+  sync-failed, an error's type and a screen's name in the code, all from fixed lists (`frontend/src/core/crashes.ts`).
+  The API refuses any other. iOS doesn't say when in a run a crash was, so the trail is the end of the run before, and is
+  left out when that run was another build's.
+- **Never sent:** an exception's message, why iOS says it ended the app, or any memory. Those are text that can hold what
+  someone wrote. The API holds each field to its form (`backend/internal/api/telemetry.go`).
+- **On the iPhone,** MetricKit delivers crashes and hangs, most often at the next launch, and `EnergyPlugin.swift` keeps
+  them.
+- **On the Mac,** Electron's crash reporter writes a dump of the process that crashed, and uploads nothing. It starts with
+  the app, from the first launch after the page has said Diagnostics is on. A dump holds
+  pieces of the app's memory, so it goes in a folder only the person's account can open, under `Library/Caches`, which
+  Time Machine leaves out. The app reads the process, the exception and the one place it crashed, and deletes it
+  (`frontend/electron/crashes.ts`). One it can't read is deleted too, and says only that there was a crash.
+- **With Settings > Diagnostics off,** none is kept, no dump is made, and any waiting is deleted at once.
+
+The dashboard lists them by build and place. To read them with what the app did before:
+
+```
+filter msg = "client_event" and event = "app.crash"
+| fields at, `app.platform`, `app.crash.build`, `app.crash.kind`, `app.crash.exception`, `app.crash.stack`, `app.trail`
+| sort @timestamp desc
+```
+
 ## Battery
 
 What drains a phone's or a laptop's battery, measured on real devices and reported with the apps' other telemetry

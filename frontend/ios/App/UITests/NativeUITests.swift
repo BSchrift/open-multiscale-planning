@@ -53,6 +53,16 @@ final class NativeUITests: XCTestCase {
         run("Energy", expect: "energy:ok")
     }
 
+    /// Kept through a restart until the page says it's sent, and none kept while Diagnostics is off.
+    func testACrashIsKeptUntilItIsSentAndNotWithDiagnosticsOff() {
+        run("Deliver crash", expect: "crash:delivered")
+        app.terminate()
+        app.launchLoaded()
+        exists(app.webText("ready"), timeout: launchPatience)
+        run("Crash", expect: "crash:ok")
+        run("Crash off", expect: "crash:none")
+    }
+
     func testNotificationPermissionThenCancelThenActionReachesTheApp() {
         // The script gives each run a new Simulator, so the dialog shows, unless a test that ran first already allowed it.
         allowNotifications(on: app)

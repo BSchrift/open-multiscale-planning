@@ -1,5 +1,7 @@
 import { InMemoryLogRecordExporter } from '@opentelemetry/sdk-logs';
+import type { LogRecordExporter } from '@opentelemetry/sdk-logs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { CrashReport, Crashes } from './crashes';
 import { MILESTONES, reached } from './reached';
 import { startTelemetry } from './telemetry';
 import type { Diagnostics, DiagnosticsSnapshot } from './telemetry';
@@ -18,7 +20,7 @@ afterEach(() => {
 async function setup(
   snapshot?: Partial<DiagnosticsSnapshot>,
   updates?: Pick<Updater, 'status' | 'subscribe' | 'rolledBack' | 'app'>,
-  more: Pick<Parameters<typeof startTelemetry>[0], 'syncs' | 'energy' | 'fresh' | 'since' | 'app'> = {},
+  more: Pick<Parameters<typeof startTelemetry>[0], 'syncs' | 'energy' | 'fresh' | 'since' | 'app' | 'crashes' | 'log' | 'exporter'> = {},
 ) {
   const exporter = new InMemoryLogRecordExporter();
   let warn: (() => void) | undefined;
@@ -218,6 +220,73 @@ describe('startTelemetry', () => {
     const failed = await setup(undefined, undefined, { app: () => Promise.reject(new Error('no plugin')) });
     expect((await failed.events())[0]!.resource.attributes).not.toHaveProperty('app.version');
     failed.telemetry.stop();
+  });
+
+  describe('crashes the native side kept', () => {
+    const report: CrashReport = { id: 'a3f19c02d4b7', kind: 'crash', process: 'app', exception: 1, signal: 11, stack: [{ binary: 'App', offset: 0x28a3c }] };
+    const native = (waiting: CrashReport[]) => {
+      const asked: unknown[] = [];
+      const crashes: Crashes = {
+        waiting: async () => [...waiting],
+        sent: async (ids) => void (asked.push(ids), waiting.splice(0, waiting.length, ...waiting.filter((r) => !ids.includes(r.id)))),
+        keep: async (on) => void asked.push(on),
+      };
+      return { crashes, asked, waiting };
+    };
+    const at = (seconds: number) => new Date(T0 + seconds * 1000).toISOString();
+    const log = () => [
+      { at: at(-900), level: 'info' as const, source: 'app', message: 'Started version 0.1.0-abc1234' },
+      { at: at(-880), level: 'info' as const, source: 'screen', message: 'settings' },
+      { at: at(0), level: 'info' as const, source: 'app', message: 'Started version 0.1.0-abc1234' },
+    ];
+
+    it('are sent at launch, each once, with what the run before this did, and later ones with the next heartbeat', async () => {
+      const n = native([report]);
+      const t = await setup(undefined, undefined, { crashes: n.crashes, log });
+      await vi.waitFor(() => expect(n.waiting).toEqual([]));
+      const sent = async () => (await t.events()).filter((e) => e.eventName === 'app.crash');
+      const [crash, ...more] = await sent();
+      expect(more).toEqual([]);
+      expect(crash!.attributes).toEqual({
+        'app.crash.id': 'a3f19c02d4b7', 'app.crash.kind': 'crash', 'app.crash.process': 'app', 'app.crash.exception': 'EXC_BAD_ACCESS', 'app.crash.signal': 'SIGSEGV',
+        'app.crash.bundle': '0.1.0-abc1234', 'code.function': 'App+0x28a3c', 'app.crash.stack': 'App+0x28a3c:1', 'app.trail': 'start:0,screen.settings:20',
+      });
+      expect(crash!.resource.attributes).toMatchObject({ 'os.name': 'ios', 'session.id': 's-1' });
+      expect(n.asked).toEqual([['a3f19c02d4b7']]);
+      n.waiting.push({ id: 'b', kind: 'hang', hangMs: 4200 });
+      await vi.advanceTimersByTimeAsync(300_000);
+      expect((await sent()).map((e) => e.attributes['app.crash.id'])).toEqual(['a3f19c02d4b7', 'b']);
+      await vi.advanceTimersByTimeAsync(600_000);
+      expect(await sent()).toHaveLength(2);
+      t.telemetry.stop();
+    });
+
+    it('stay on the device when a send fails, for the next one', async () => {
+      const n = native([report]);
+      const arrives = new InMemoryLogRecordExporter();
+      let works = false;
+      const exporter: LogRecordExporter = {
+        export: (records, done) => (works ? arrives.export(records, done) : done({ code: 1 })),
+        shutdown: async () => undefined,
+        forceFlush: async () => undefined,
+      };
+      const t = await setup(undefined, undefined, { crashes: n.crashes, exporter });
+      await vi.advanceTimersByTimeAsync(300_000);
+      expect(n.waiting).toHaveLength(1);
+      works = true;
+      await vi.advanceTimersByTimeAsync(300_000);
+      expect(n.waiting).toEqual([]);
+      expect(arrives.getFinishedLogRecords().filter((e) => e.eventName === 'app.crash')).toHaveLength(1);
+      t.telemetry.stop();
+    });
+
+    it('never stop the rest, in an app that keeps none or cannot read them', async () => {
+      const broken: Crashes = { waiting: () => Promise.reject(new Error('not implemented')), sent: async () => undefined, keep: () => Promise.reject(new Error('not implemented')) };
+      const t = await setup({}, undefined, { crashes: broken });
+      await vi.advanceTimersByTimeAsync(300_000);
+      expect((await t.events()).map((e) => e.eventName)).toEqual(['app.start', 'app.heartbeat']);
+      t.telemetry.stop();
+    });
   });
 
   it('turned on again, drops what was kept while it was off: the last run, updates, syncs, energy and reports', async () => {

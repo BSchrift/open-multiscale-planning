@@ -9,7 +9,10 @@ import type { AnyValueMap } from '@opentelemetry/api-logs';
 import { OTLPLogExporter } from '@opentelemetry/exporter-logs-otlp-http';
 import { resourceFromAttributes } from '@opentelemetry/resources';
 import { BatchLogRecordProcessor, LoggerProvider } from '@opentelemetry/sdk-logs';
-import type { LogRecordExporter } from '@opentelemetry/sdk-logs';
+import type { LogRecordExporter, ReadableLogRecord } from '@opentelemetry/sdk-logs';
+import { crashAttributes, lastRun } from './crashes';
+import type { Crashes } from './crashes';
+import type { LogEntry } from './diagnosticLog';
 import { dailyAttributes, exceptionAttributes, round } from './metrickit';
 import type { MetricReports } from './metrickit';
 import { MILESTONES } from './reached';
@@ -105,6 +108,7 @@ function errorPlace(event: ErrorEvent): Attributes {
  * each update check's result, an update rolled back, and a Mac app that just replaced itself. Each milestone (reached.ts)
  * as it happens too, and an app.screen.open for each screen opened since the last, with the heartbeat or as the page is
  * hidden. The SDK sends what's waiting within a minute and when the page is hidden; a batch that fails to send is dropped.
+ * A crash or a freeze waits on the device until the server has it, and is sent on its own.
  */
 export async function startTelemetry(deps: {
   /** The OTLP endpoint, and the headers for each send, such as a fresh sign-in token. */
@@ -118,6 +122,10 @@ export async function startTelemetry(deps: {
   /** Over-the-air updates, in apps that take them. */
   updates?: Pick<Updater, 'status' | 'subscribe' | 'rolledBack' | 'app'>;
   energy?: Energy;
+  /** Crashes and freezes the native side kept. */
+  crashes?: Crashes;
+  /** The diagnostic log, for what the app did before one. */
+  log?(): LogEntry[];
   /** The Mac or iPhone app's own version, put on every report. */
   app?(): Promise<NativeApp | undefined>;
   /** The sync requests answered since the last call, and the bytes they carried, which drain the battery. */
@@ -134,16 +142,18 @@ export async function startTelemetry(deps: {
   const { now, diagnostics, screen, target, fresh, since } = deps;
   const started = now();
   const [snap, app] = await Promise.all([diagnostics?.snapshot().catch(() => undefined), deps.app?.().catch(() => undefined)]);
+  const resource = resourceFromAttributes({
+    ...deps.resource,
+    ...(snap?.model ? { 'device.model.identifier': snap.model } : {}),
+    ...(snap?.osVersion ? { 'os.version': snap.osVersion } : {}),
+    ...(app ? { 'app.version': app.version, 'app.build': app.build } : {}),
+  });
+  const exporter = deps.exporter ?? new OTLPLogExporter({ url: deps.url, headers: deps.headers });
   const provider = new LoggerProvider({
-    resource: resourceFromAttributes({
-      ...deps.resource,
-      ...(snap?.model ? { 'device.model.identifier': snap.model } : {}),
-      ...(snap?.osVersion ? { 'os.version': snap.osVersion } : {}),
-      ...(app ? { 'app.version': app.version, 'app.build': app.build } : {}),
-    }),
+    resource,
     processors: [
       new BatchLogRecordProcessor({
-        exporter: deps.exporter ?? new OTLPLogExporter({ url: deps.url, headers: deps.headers }),
+        exporter,
         scheduledDelayMillis: FLUSH_MS,
         maxQueueSize: MAX_QUEUED,
       }),
@@ -154,6 +164,29 @@ export async function startTelemetry(deps: {
   const record = (name: string, attributes: Attributes = {}) => {
     const on = screen();
     logger.emit({ eventName: name, timestamp: now(), attributes: (on ? { 'app.screen.name': on, ...attributes } : attributes) as AnyValueMap });
+  };
+
+  // The SDK's batches don't say whether they arrived, so crashes go by themselves, to the same exporter, which does.
+  const { crashes } = deps;
+  const crashed: ReadableLogRecord[] = [];
+  const done = async () => undefined;
+  const alone = new LoggerProvider({ resource, processors: [{ onEmit: (r) => void crashed.push(r), forceFlush: done, shutdown: done }] }).getLogger('multiscale');
+  let sending = false;
+  const sendCrashes = async () => {
+    if (!crashes || sending) return;
+    sending = true;
+    try {
+      const waiting = (await crashes.waiting()).filter((report) => typeof report?.id === 'string');
+      if (waiting.length === 0) return;
+      const before = lastRun(deps.log?.() ?? []);
+      for (const report of waiting) alone.emit({ eventName: 'app.crash', timestamp: now(), attributes: crashAttributes(report, before) as AnyValueMap });
+      const arrived = await new Promise<boolean>((resolve) => exporter.export(crashed.splice(0), ({ code }) => resolve(code === 0)));
+      if (arrived) await crashes.sent(waiting.map(({ id }) => id));
+    } catch {
+      // An app from before it kept them, or one that couldn't read them: what waits is sent another time.
+    } finally {
+      sending = false;
+    }
   };
 
   const memory = async (): Promise<Attributes> => {
@@ -278,10 +311,12 @@ export async function startTelemetry(deps: {
     await Promise.all([deps.energy?.sample().catch(() => undefined), deps.energy?.reports?.().catch(() => undefined)]);
     deps.syncs?.();
   } else await metricReports();
+  void sendCrashes();
   const timer = setInterval(() => {
     void heartbeat();
     screenSpeeds();
     void metricReports();
+    void sendCrashes();
     // When idle too, so a sync loop shows against the time the app was open.
     const synced = deps.syncs?.();
     if (synced) record('app.sync.count', { 'sync.count': synced.count, 'sync.bytes': synced.bytes, 'sync.minutes': HEARTBEAT_MINUTES });

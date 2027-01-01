@@ -968,6 +968,19 @@ export class MultiscaleStack extends Stack {
             'limit 20'),
         ],
         [
+          // Each once, however often it was sent, by the app that crashed rather than the one that said so.
+          appEvents('Crashes and freezes', LogQueryVisualizationType.TABLE,
+            'filter event = "app.crash"',
+            'stats count_distinct(`app.crash.id`) as times, count_distinct(`device.id`) as devices, max(`app.crash.day`) as last by `app.platform`, `app.crash.build`, `app.crash.kind`, `app.crash.process`, `app.crash.exception`, `code.function`',
+            'sort times desc',
+            'limit 20'),
+          appEvents('Screens that stayed empty', LogQueryVisualizationType.TABLE,
+            'filter event = "app.screen.blank"',
+            'stats count(*) as times, count_distinct(`device.id`) as devices by `app.platform`, `service.version`, `app.screen.name`',
+            'sort times desc',
+            'limit 20'),
+        ],
+        [
           appEvents('App events by screen', LogQueryVisualizationType.TABLE,
             'stats count(*) as events, max(`process.memory.usage`) / 1048576 as max_mb, avg(`browser.dom.nodes`) as dom_nodes by `app.platform`, `service.version`, `app.screen.name`, event',
             'sort events desc'),

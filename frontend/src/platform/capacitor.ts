@@ -12,6 +12,7 @@ import type { ActionPerformed, ActionType } from '@capacitor/local-notifications
 import type { AppEnv } from '../core/appConfig';
 import { parseAppLink, parseCaptureLink } from '../core/appLinks';
 import type { AppLink } from '../core/appLinks';
+import type { CrashReport } from '../core/crashes';
 import { openDb } from '../core/db';
 import type { SqlDriver } from '../core/db';
 import type { MetricReports } from '../core/metrickit';
@@ -57,7 +58,14 @@ const NativeDiagnostics = registerPlugin<{
 /** Implemented in the app target. Shows a file in Quick Look. Resolves once it shows. */
 const NativeFiles = registerPlugin<{ open(options: { name: string; data: string }): Promise<void> }>('MultiscaleFiles');
 /** Implemented in the app target. The battery's state, and MetricKit's reports kept until the page takes them. */
-const NativeEnergy = registerPlugin<{ sample(): Promise<{ power: Power }>; reports(): Promise<MetricReports> }>('MultiscaleEnergy');
+const NativeEnergy = registerPlugin<{
+  sample(): Promise<{ power: Power }>;
+  reports(): Promise<MetricReports>;
+  /** Crashes and freezes, which stay until the page says they're sent. An app from before it kept them refuses all three. */
+  crashes(): Promise<{ crashes: CrashReport[] }>;
+  crashesSent(options: { ids: string[] }): Promise<void>;
+  keepCrashes(options: { on: boolean }): Promise<void>;
+}>('MultiscaleEnergy');
 /** Implemented in the app target. Checks and installs a downloaded web bundle, and picks when to switch to it. */
 const NativeUpdates = registerPlugin<{
   install(options: { manifest: string; signature: string; files: Record<string, string> }): Promise<void>;
@@ -333,6 +341,11 @@ export async function createCapacitorPlatform(env: AppEnv = 'prod'): Promise<Pla
       return { version, build };
     },
     energy: { sample: () => NativeEnergy.sample(), reports: () => NativeEnergy.reports() },
+    crashes: {
+      waiting: async () => (await NativeEnergy.crashes()).crashes,
+      sent: (ids) => NativeEnergy.crashesSent({ ids }),
+      keep: (on) => NativeEnergy.keepCrashes({ on }),
+    },
     updates: {
       install: ({ manifest, signature, files }) =>
         NativeUpdates.install({ manifest, signature, files: Object.fromEntries(Object.entries(files).map(([path, bytes]) => [path, base64(bytes)])) }),

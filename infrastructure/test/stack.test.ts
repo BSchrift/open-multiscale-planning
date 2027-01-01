@@ -1208,16 +1208,16 @@ describe('observability', () => {
 
   it('shows what the apps report, from Logs Insights on the API log group', () => {
     const body = JSON.stringify(ofType('AWS::CloudWatch::Dashboard')[0]![1].Properties.DashboardBody);
-    for (const title of ['App memory (MB), by platform and version', 'App memory, by platform and version', 'How app runs ended', 'App errors', 'App events by screen', 'Update checks', 'Updates rolled back']) {
+    for (const title of ['App memory (MB), by platform and version', 'App memory, by platform and version', 'How app runs ended', 'App errors', 'Crashes and freezes', 'Screens that stayed empty', 'App events by screen', 'Update checks', 'Updates rolled back']) {
       assert.ok(body.includes(title), title);
     }
-    // Those seven, the server's two (per-route latency and Lambda init), the Battery section's six and the totals' four.
-    assert.equal(body.match(/\\"type\\":\\"log\\"/g)?.length, 19);
-    assert.equal(body.match(/client_event/g)?.length, 13);
+    // Those nine, the server's two (per-route latency and Lambda init), the Battery section's six and the totals' four.
+    assert.equal(body.match(/\\"type\\":\\"log\\"/g)?.length, 21);
+    assert.equal(body.match(/client_event/g)?.length, 15);
     // Every panel tells desktop from mobile, the Battery section's by the events only one platform sends, and one build
     // from another.
-    assert.equal(body.match(/app\.platform/g)?.length, 9);
-    assert.equal(body.match(/service\.version/g)?.length, 15);
+    assert.equal(body.match(/app\.platform/g)?.length, 11);
+    assert.equal(body.match(/service\.version/g)?.length, 16);
     for (const field of ['app.update.check', 'app.update.outcome', 'app.update.failure', 'app.update.rollback', 'app.update.build']) assert.ok(body.includes(field), field);
     assert.ok(body.includes('ApiLogs'));
   });
@@ -1243,7 +1243,7 @@ describe('observability', () => {
     ]) {
       assert.ok(body.includes(title), title);
     }
-    for (const event of ['app.sync.count', 'app.energy.sample', 'app.energy.daily', 'app.energy.exception']) assert.ok(body.includes(event), event);
+    for (const event of ['app.sync.count', 'app.energy.sample', 'app.energy.daily', 'app.energy.exception', 'app.crash', 'app.screen.blank']) assert.ok(body.includes(event), event);
     // Each app.sync.count says how many minutes it covers, 5 or, from older apps, 1, so an hour is 60 of those.
     assert.match(body, /sum\(`sync\.count`\) \* 60 \/ sum\(`sync\.minutes`\)/);
     assert.match(body, /sum\(`sync\.bytes`\) \* 60 \/ sum\(`sync\.minutes`\)/);

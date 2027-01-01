@@ -19,6 +19,7 @@ import { deleteAccount, exportData, isFilesLink } from './account';
 import type { AppConfig } from './appConfig';
 import { sweepOrphans } from './attachments';
 import { createAuth, tokenSubject } from './auth';
+import type { Crashes } from './crashes';
 import { diagnosticLog } from './diagnosticLog';
 import type { DiagnosticLog } from './diagnosticLog';
 import type { Clock } from './clock';
@@ -292,6 +293,7 @@ export function startAppSync(
     diagnostics?: Diagnostics;
     appVersion?(): Promise<NativeApp | undefined>;
     energy?: Energy;
+    crashes?: Crashes;
   },
   clock: Clock,
   config: AppConfig,
@@ -603,6 +605,8 @@ export function startAppSync(
           },
           ...(platform.diagnostics ? { diagnostics: platform.diagnostics } : {}),
           ...(platform.energy ? { energy: platform.energy } : {}),
+          ...(platform.crashes ? { crashes: platform.crashes } : {}),
+          log: () => diagnosticLog.entries(),
           ...(platform.appVersion ? { app: platform.appVersion } : {}),
           ...(options.updates ? { updates: options.updates } : {}),
           syncs: () => {
@@ -623,7 +627,11 @@ export function startAppSync(
         if (leaving === undefined) console.error('Telemetry did not start', err);
       });
   };
-  if (options.reports?.on !== false) startReports(options.reports?.since, false);
+  // Native code keeps crashes for them too, or none, dropping any it has. An app from before it did refuses.
+  const keepCrashes = (on: boolean) => void platform.crashes?.keep(on).catch(() => undefined);
+  const reportsOn = options.reports?.on !== false;
+  keepCrashes(reportsOn);
+  if (reportsOn) startReports(options.reports?.since, false);
   const accountRequest = (method: 'GET' | 'POST', path: string, body?: unknown) => apiRequest(api, method, path, body);
   return {
     /** again asks the person to sign in even if the browser still is, as deleting the account needs. */
@@ -666,6 +674,7 @@ export function startAppSync(
       reporting = undefined;
       telemetry?.stop();
       telemetry = undefined;
+      keepCrashes(reports.on);
       if (reports.on) startReports(reports.since, true);
     },
     syncNow: runner.syncNow,

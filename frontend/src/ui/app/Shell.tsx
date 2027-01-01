@@ -2,6 +2,7 @@
 
 import { lazy, memo, Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
+import { diagnosticLog } from '../../core/diagnosticLog';
 import { inputTime, perf } from '../../core/perf';
 import type { Updater } from '../../core/updates';
 import { inboxCount } from '../../core/queries';
@@ -652,6 +653,8 @@ function OverlayScreen() {
   const screen = overlay?.area ?? nav.flow?.area ?? nav.route.area;
   useEffect(() => {
     document.documentElement.dataset.screen = screen;
+    // By its name in the code alone, for what a crash says came before it (core/crashes.ts).
+    diagnosticLog.add('info', 'screen', screen);
   }, [screen]);
   if (!overlay) return null;
   return <AreaScreen area={overlay.area} params={overlay.params} presentation="overlay" close={nav.closeOverlay} />;

@@ -23,12 +23,15 @@ import (
 const maxTelemetryBytes = 64 << 10
 
 // Each line repeats its device's attributes, so what one request may write is capped: the bytes of its lines, as a
-// multiple of the request's own, and the bytes of any one line. Lines the app writes are under 1 KiB, and the app's
+// multiple of the request's own, and the bytes of any one line. Lines the app writes are under 1 KiB, a crash's under 3, and the app's
 // requests carry more than its lines repeat, so it never meets either.
 const (
 	telemetryLogFactor    = 4
 	maxTelemetryLineBytes = 4 << 10
 )
+
+// What the app did, by the only words its trail has (frontend/src/core/crashes.ts), and the seconds into its run.
+const trailStep = `(start|shown|hidden|offline|online|synced|sync-failed|error\.[A-Za-z]{1,48}|screen\.[a-z][a-z-]{0,30}):[0-9]{1,9}`
 
 // The most the app sends at once, from config/protocol.yaml.
 var maxTelemetryRecords = config.Protocol.Telemetry.MaxBatchEvents
@@ -39,7 +42,9 @@ var (
 		"app.sync.count", "app.energy.sample", "app.energy.daily", "app.energy.exception",
 		// Milestones, by name only, and how long screens take to open (docs/performance.md, Milestones and screens). The
 		// nightly totals count the milestones they list (internal/totals), so a new one goes there too.
-		"app.setup.finished", "app.task.first", "app.week.planned", "app.inbox.emptied", "app.stretch.planned", "app.screen.open")
+		"app.setup.finished", "app.task.first", "app.week.planned", "app.inbox.emptied", "app.stretch.planned", "app.screen.open",
+		// A crash or a freeze, and a screen that didn't draw (docs/performance.md, Crashes).
+		"app.crash", "app.screen.blank")
 	// Resource attributes describe the device and this run of the app; record attributes describe the event.
 	telemetryResource = set("service.version", "app.version", "app.build", "os.name", "os.version", "device.id", "device.model.identifier",
 		"session.id", "deployment.environment.name", "app.platform")
@@ -53,9 +58,23 @@ var (
 		"energy.process", "energy.cpu_percent", "energy.idle_wakeups_per_s", "energy.window_visible",
 		"energy.day", "energy.cpu_seconds", "energy.gpu_seconds", "energy.cellular_bytes", "energy.wifi_bytes",
 		"energy.foreground_seconds", "energy.background_seconds", "energy.hang_seconds",
-		"energy.exception.kind", "energy.exception.cpu_seconds", "energy.exception.disk_bytes", "code.function")
+		"energy.exception.kind", "energy.exception.cpu_seconds", "energy.exception.disk_bytes", "code.function",
+		// What crashed or froze, and the app, the web bundle and the system as they were then, which may have been updated since.
+		"app.crash.id", "app.crash.kind", "app.crash.process", "app.crash.exception", "app.crash.signal", "app.crash.code", "app.crash.hang_ms",
+		"app.crash.version", "app.crash.build", "app.crash.bundle", "app.crash.os", "app.crash.day", "app.crash.stack",
+		"app.screen.blank.seconds", "app.trail")
 	// The + is for a stack frame, as a binary and an offset into it: App+0x28a3c.
 	telemetryString = regexp.MustCompile(`^[A-Za-z0-9._,/:+-]{1,80}$`)
+	// The two attributes longer than that, each in a form of its own that no sentence fits: a crash's stack, as places in
+	// binaries with a count each, App+0x28a3c:1, and what the app did before, as steps with the seconds into its run each,
+	// screen.settings:42.
+	telemetryLong = map[string]struct {
+		max  int
+		form *regexp.Regexp
+	}{
+		"app.crash.stack": {1500, regexp.MustCompile(`^[A-Za-z0-9._+-]{1,60}\+0x[0-9a-f]{1,16}:[0-9]{1,9}(,[A-Za-z0-9._+-]{1,60}\+0x[0-9a-f]{1,16}:[0-9]{1,9})*$`)},
+		"app.trail":       {400, regexp.MustCompile(`^` + trailStep + `(,` + trailStep + `)*$`)},
+	}
 	// The bundle's build, its commit time in seconds, as the apps name it on every request.
 	telemetryBuild = regexp.MustCompile(`^[1-9][0-9]{0,11}$`)
 	// Failed update checks that say nothing against the release: release.json out of reach, as offline, and what only the
@@ -96,6 +115,14 @@ type otlpLogs struct {
 	} `json:"resourceLogs"`
 }
 
+// passes reports whether a string may be kept as this attribute's value.
+func passes(key, value string) bool {
+	if long, ok := telemetryLong[key]; ok {
+		return len(value) <= long.max && long.form.MatchString(value)
+	}
+	return telemetryString.MatchString(value)
+}
+
 // allowed returns the attributes in the list whose values pass, as log attributes, each key once: the first that passes.
 func allowed(list []otlpKeyValue, names map[string]bool) []any {
 	var out []any
@@ -107,7 +134,7 @@ func allowed(list []otlpKeyValue, names map[string]bool) []any {
 		n := len(out)
 		v := kv.Value
 		switch {
-		case v.StringValue != nil && telemetryString.MatchString(*v.StringValue):
+		case v.StringValue != nil && passes(kv.Key, *v.StringValue):
 			out = append(out, kv.Key, *v.StringValue)
 		case v.IntValue != nil:
 			if n, err := v.IntValue.Float64(); err == nil {
@@ -144,7 +171,7 @@ func brokenUpdateDevice(event string, about, fields []any) string {
 
 // lineBytes is at least the length of a client_event line with these attributes: its time, level and message take
 // under 100 bytes, each attribute its key and value with 6 bytes of quotes and separators, and a number at most 24.
-// Strings need no escaping, as telemetryString allows no character that does.
+// Strings need no escaping, as passes allows no character that does.
 func lineBytes(attrs []any) int {
 	n := 100
 	for i := 0; i+1 < len(attrs); i += 2 {

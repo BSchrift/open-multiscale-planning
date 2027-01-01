@@ -108,6 +108,11 @@ const bridge: ElectronBridge = {
     set: (accelerator) => ipcRenderer.invoke('shortcut:set', accelerator),
   },
   energy: { sample: () => ipcRenderer.invoke('energy:sample') },
+  crashes: {
+    waiting: () => ipcRenderer.invoke('crashes:waiting'),
+    sent: (ids) => ipcRenderer.invoke('crashes:sent', ids),
+    keep: (on) => ipcRenderer.invoke('crashes:keep', on),
+  },
   attachments: true,
 };
 

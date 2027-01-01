@@ -91,6 +91,7 @@ export async function createElectronPlatform(): Promise<Platform> {
       return version ? { version, build: version.split('.').at(-1)! } : undefined;
     },
     ...(bridge.energy ? { energy: bridge.energy } : {}),
+    ...(bridge.crashes ? { crashes: bridge.crashes } : {}),
     onDeepLink: (listener) => {
       const stop = links.onDeepLink(listener);
       // A link can start the app, and arrive before the first listener does.

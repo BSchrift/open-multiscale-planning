@@ -13,7 +13,7 @@ import type { Platform } from '../../../config/perf';
 import { inTurn } from '../../scripts/perf-stats';
 import { signIn } from '../api';
 import { busyMinute, DATA_SCENARIOS, kb, launchSynced, standInApi } from './battery';
-import { attempt, capture, CPU, drag, heapMb, interleave, interleaveLater, LAUNCHES, NOON_ZONE, openLaunched, plan, popup, processStep, purgeFileCache, Results, scenarioData, SCENARIOS, screens, settled, slowCpu, targets } from './harness';
+import { attempt, capture, CPU, drag, heapMb, interleave, interleaveLater, LAUNCHES, NOON_ZONE, openLaunched, plan, popup, processStep, purgeFileCache, Results, scenarioData, SAMPLES, SCENARIOS, screens, settled, slowCpu, targets } from './harness';
 
 test.describe.configure({ timeout: 3_600_000 });
 
@@ -44,7 +44,9 @@ for (const scenario of DATA_SCENARIOS) {
     );
 
     await interleave(builds, capture, phone);
-    await interleave(builds, screens, phone);
+    // On phone each goes by More and back, every step of it a page sliding: 2.4 seconds against a computer's quarter, on
+    // three builds most of an hour for 500. So 100 at most there, as many as a pull request's check takes.
+    await interleave(builds, screens, phone, phone ? Math.min(SAMPLES, 100) : SAMPLES);
     for (const { page, results } of builds) results.add('mem.heap', [await heapMb(page)]);
     await interleaveLater(builds, popup, phone);
     await interleaveLater(builds, processStep, phone);

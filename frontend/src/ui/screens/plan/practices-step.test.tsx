@@ -48,9 +48,9 @@ describe('the Practices step of planning a stretch', () => {
     });
   }
 
-  it('Pause or drop opens the popup, whose Pause closes it, and the row says so with Undo, in the total too', async () => {
+  it('Edit, pause or drop… opens the popup, whose Pause closes it, and the row says so with Undo, in the total too', async () => {
     const t = await flow(some);
-    await userEvent.click(screen.getByRole('button', { name: 'Pause or drop… Stretch' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Edit, pause or drop… Stretch' }));
     const popup = await screen.findByRole('dialog', { name: 'Stretch' });
     // The weeks are on the row.
     expect(within(popup).queryByRole('table')).toBeNull();
@@ -75,7 +75,7 @@ describe('the Practices step of planning a stretch', () => {
 
   it('dropped, a row stays to say so; and what changed keeps each, with its Undo, on another step', async () => {
     const t = await flow(some);
-    await userEvent.click(screen.getByRole('button', { name: 'Pause or drop… Stretch' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Edit, pause or drop… Stretch' }));
     await userEvent.click(within(await screen.findByRole('dialog', { name: 'Stretch' })).getByRole('button', { name: 'Drop practice' }));
     await waitFor(() => expect(line('Stretch')).toHaveTextContent('StretchDroppedUndo'));
     await userEvent.click(await screen.findByRole('button', { name: 'Keep it as it is, Scales' }));
@@ -104,7 +104,7 @@ describe('the Practices step of planning a stretch', () => {
 
   it('continuing keeps one as it is whose name alone was changed', async () => {
     const t = await flow(STRENGTH);
-    await userEvent.click(screen.getByRole('button', { name: 'Pause or drop… Strength' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Edit, pause or drop… Strength' }));
     const popup = await screen.findByRole('dialog', { name: 'Strength' });
     await userEvent.click(within(popup).getByRole('button', { name: 'Rename Strength' }));
     await userEvent.type(within(popup).getByRole('textbox', { name: 'Name' }), ' work{Enter}');
@@ -145,6 +145,20 @@ describe('the Practices step of planning a stretch', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Undo, Read' }));
     await waitFor(async () => expect(await row('Read')).toHaveFocus());
     expect((await read(t, 'Read'))?.state).toBe('active');
+  });
+
+  it('one that has gone to plan so far this week is among the rest, with its verdict, and isn’t kept as it is by continuing', async () => {
+    const t = await flow(async (w) => {
+      await STRENGTH(w);
+      await practice(w, 'Draw', times(1), rep('K......'), 'D......');
+    });
+    expect(listed('Practices to look at')).toEqual(['Strength']);
+    expect(listed('The rest')).toEqual(['Draw']);
+    expect(line('Draw')).toHaveTextContent('Not kept');
+    await userEvent.click(await main('Keep 2, 3h a week'));
+    await screen.findByRole('heading', { name: /^Step 3 of 5, Projects/ });
+    expect((await read(t, 'Strength'))?.kept_as_is_at).toBe(NOW);
+    expect((await read(t, 'Draw'))?.kept_as_is_at).toBeFalsy();
   });
 
   it('one that changed lately has its count since, among the rest', async () => {

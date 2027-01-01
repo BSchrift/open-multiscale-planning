@@ -94,7 +94,7 @@ test('plans the next stretch from what the last one held', async ({ page }, info
   await expect(page.getByRole('heading', { name: 'Step 2 of 5, Practices. Your practices' })).toBeFocused();
   await expect(steps.getByRole('button', { name: /Goals, done$/ })).toBeVisible();
   await expect(flow.getByText('15m every day, around 7:30am', { exact: true })).toBeVisible();
-  await flow.getByRole('button', { name: 'Pause or drop… Read about baking' }).click();
+  await flow.getByRole('button', { name: 'Edit, pause or drop… Read about baking' }).click();
   const editor = page.getByRole('dialog', { name: /^Read about/ });
   await editor.getByRole('button', { name: 'Rename Read about baking' }).click();
   await editor.getByLabel('Name', { exact: true }).fill('Read about bread');

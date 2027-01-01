@@ -161,11 +161,11 @@ export async function timeEstimateDrag(page: Page): Promise<number> {
   // From Week, which offers this week's planning, or next week's once this one is planned.
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Week', exact: true }).click();
   await page.locator(".pane[aria-label='Week']:visible").getByRole('button', { name: /^(Start planning|Plan next week)$/ }).click(NETWORK);
-  // With items in the Inbox planning opens there; with none it opens on Pick tasks. It shows its first step only once it
-  // knows which.
-  const toPick = page.getByRole('button', { name: 'Continue to picking tasks' });
-  await expect(toPick.or(page.locator('.pproj .tk .tp').first())).toBeVisible(NETWORK);
-  if (await toPick.isVisible()) await toPick.click(NETWORK);
+  // It opens on Look back with a practice to change, else on the Inbox with items in it, else on Pick tasks, and shows its
+  // steps only once it knows which.
+  const pick = page.getByRole('navigation', { name: 'Planning steps' }).getByRole('button', { name: /Pick/ });
+  await pick.waitFor(NETWORK);
+  if ((await pick.getAttribute('aria-current')) !== 'step') await pick.click(NETWORK);
   // Pick's first task's time button, which adds the task if it isn't in the week, and then opens its time.
   const time = page.locator('.pproj .tk .tp').first();
   await time.waitFor(NETWORK);

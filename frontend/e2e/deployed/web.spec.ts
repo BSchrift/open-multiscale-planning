@@ -368,7 +368,8 @@ test('stretch planning walks Goals, Practices, Projects, the Inbox and Finish, w
   for (const [step, heading] of shown) {
     await steps.getByRole('button', { name: new RegExp(`^(\\d\\. )?${step}`) }).click();
     await expect(page.getByRole('heading', { name: heading })).toBeVisible(NETWORK);
-    await expect(page.getByRole('region', { name: 'Does it fit?' })).toBeVisible();
+    // It counts projects alone, so it isn't on Practices.
+    await expect(page.getByRole('region', { name: 'Does it fit?' })).toHaveCount(step === 'Practices' ? 0 : 1);
   }
   const add = page.getByRole('button', phone ? { name: 'Add a goal, practice, project or Inbox task' } : { name: /^(\+ Add|Add)$/ });
   await add.click();

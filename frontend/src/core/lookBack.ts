@@ -28,11 +28,24 @@ export const canLookBack = (list: KeptList): boolean => list.practices.some((k) 
 const HELPS: readonly string[] = ['day', 'hour', 'untimed'];
 const turn = (k: KeptPractice) => (k.verdict === 'unanswered' ? 2 : HELPS.includes(k.suggestion!.rule) ? 0 : 1);
 
+/**
+ * Whether a practice has gone to plan so far this week: all that was wanted by now was done, in full, and it's more than
+ * half the week's, so that one good Monday doesn't stand for a week. A verdict is on finished weeks alone, which on a Sunday
+ * can be behind what has just changed.
+ */
+export const goneToPlan = ({ now }: KeptPractice): boolean => !now.out && now.done >= now.due && now.done * 2 > now.want;
+
 /** Whether there's something to do about a practice that isn't kept: a suggestion, or sessions to answer. */
-export const asksFor = (k: KeptPractice): boolean => (k.verdict === 'unanswered' ? k.asking.length > 0 : k.verdict !== 'kept' && !!k.suggestion);
+const hasQuestion = (k: KeptPractice): boolean => (k.verdict === 'unanswered' ? k.asking.length > 0 : k.verdict !== 'kept' && !!k.suggestion);
+
+/** Whether planning asks about it: not of one that has gone to plan so far this week. */
+export const asksFor = (k: KeptPractice): boolean => hasQuestion(k) && !goneToPlan(k);
 
 /** The practices to ask about, of `practices` in the order a screen lists them. */
 export const lookAsks = (practices: readonly KeptPractice[]): KeptPractice[] => practices.filter(asksFor).sort((a, b) => turn(a) - turn(b));
+
+/** Those it would ask about, but for how this week has gone. */
+export const spared = (practices: readonly KeptPractice[]): KeptPractice[] => practices.filter((k) => hasQuestion(k) && goneToPlan(k));
 
 /**
  * Whether a practice rests as a week is planned: the plans of two weeks running, the last no more than three weeks ago,

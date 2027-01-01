@@ -8,7 +8,7 @@ import type { ReactNode } from 'react';
 import { formatDate, formatMinutes, formatWeekday, localDate, nowInstant } from '../../../core/dates';
 import { KEPT, keptSummary } from '../../../core/kept';
 import type { KeptList, KeptPractice } from '../../../core/kept';
-import { asksFor, canLookBack, LOOK, lookAsks, nextSession, practiceHours, rests, sinceChange } from '../../../core/lookBack';
+import { asksFor, canLookBack, LOOK, lookAsks, nextSession, practiceHours, rests, sinceChange, spared } from '../../../core/lookBack';
 import type { PlanChange } from '../../../core/plan';
 import { usualTime } from '../../../core/slots';
 import type { LocalDate, Practice, WeekPlan } from '../../../core/types';
@@ -187,8 +187,8 @@ function LookRow({ kept, open, onToggle, onOpen, onAnswer, stretch, goal }: RowP
           <AnswerThem kept={kept} onOpen={onAnswer} />
           <Suggested kept={kept} onFill={(_, button) => onOpen(button)} onActed={() => undefined} />
           {stretch && (
-            <Button size="compact" variant="quiet" type="button" aria-haspopup="dialog" aria-label={`Pause or drop… ${p.title}`} onClick={() => onOpen()}>
-              Pause or drop…
+            <Button size="compact" variant="quiet" type="button" aria-haspopup="dialog" aria-label={`Edit, pause or drop… ${p.title}`} onClick={() => onOpen()}>
+              Edit, pause or drop…
             </Button>
           )}
         </div>
@@ -360,13 +360,13 @@ export function useLook(week: LocalDate, plans: readonly WeekPlan[] | undefined)
   const toast = useToast();
   const [became, setBecame] = useState<ReadonlyMap<string, Became>>(new Map());
   const asks = useMemo(() => (list && plans ? lookAsks(inOrder(list.practices)) : null), [list, plans]);
-  // The rows as planning opened, which stay where they were, and how many of them are asked about. The rest, and those that
-  // rest, wait behind N more.
+  // The rows as planning opened, which stay where they were, and how many of them are asked about. The others, those that
+  // rest, and those gone to plan so far this week, which have no question, wait behind N more.
   const first = useRef<{ rows: KeptPractice[]; count: number } | null>(null);
   if (asks && !first.current) {
     const resting = asks.filter((k) => rests(k.practice.id, plans!, week));
-    const rows = [...asks.filter((k) => !resting.includes(k)), ...resting];
-    first.current = { rows, count: Math.min(LOOK.shown, rows.length - resting.length) };
+    const awake = asks.filter((k) => !resting.includes(k));
+    first.current = { rows: [...awake, ...resting, ...spared(inOrder(list!.practices))], count: Math.min(LOOK.shown, awake.length) };
   }
   const [said, setSaid] = useState('');
   const says = useRef<(step: ToastStep, message: string) => void>(() => undefined);

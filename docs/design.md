@@ -702,9 +702,10 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   four weeks. One dealt with keeps its place as a tick, what it is now and Undo, which has focus, with no toast; the next
   one opens, and both are brought into sight. The row pressed stays under the finger as the one over it closes.
   - Look back is there once a practice has a verdict, and planning opens on it only with something to change. It asks about
-    three at most, what helps keep the plan first, and the rest are behind N more practices. One left as it is as two weeks
+    three at most, what helps keep the plan first, and the rest are behind N more practices, with those gone to plan so far
+    this week, which have no question: all that was wanted by now done, and more than half the week's (`goneToPlan`). One left as it is as two weeks
     running are planned isn't asked about for the next three.
-  - In a stretch each row has its goal and Pause or drop… as well, and the step's button says what's kept, Keep 10, 13h 30m
+  - In a stretch each row has its goal and Edit, pause or drop… as well, and the step's button says what's kept, Keep 10, 13h 30m
     a week, under what's done of it. Pressing it is Keep it as it is for each one still asked about.
 - **Plan's cards** (`screens/plan/cards`): one for the current plan, a button over the whole card that opens it in full,
   and one a goal, its name a button that opens the goal in full, with its open projects by name under it, each a button to

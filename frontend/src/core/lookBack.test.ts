@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { KeptPractice, KeptWeek, Verdict } from './kept';
 import type { Suggestion } from './keptSuggest';
-import { asksFor, canLookBack, lookAsks, nextSession, practiceHours, rests, sinceChange } from './lookBack';
+import { asksFor, canLookBack, goneToPlan, lookAsks, nextSession, practiceHours, rests, sinceChange } from './lookBack';
+import { addDays } from './dates';
 import { getRecord, transact } from './records';
 import { finishWeek } from './planning';
 import { applyPlanChange } from './plan';
@@ -17,7 +18,7 @@ const UNDER: Suggestion = { rule: 'under', plan: 3, average: 2, days: [0, 2] };
 const BACK: Suggestion = { rule: 'back', now: 2, to: 3 };
 
 const kept = (id: string, verdict: Verdict, more: Partial<KeptPractice> = {}): KeptPractice =>
-  ({ practice: { id, title: id, state: 'active', ...times(3) } as Practice, verdict, done: 0, want: 0, unanswered: 0, weeks: [], now: {} as KeptWeek, added: '2026-01-01', changed: null, asking: [], suggestion: null, ...more }) as KeptPractice;
+  ({ practice: { id, title: id, state: 'active', ...times(3) } as Practice, verdict, done: 0, want: 0, unanswered: 0, weeks: [], now: { out: null, want: 3, due: 0, done: 0 } as KeptWeek, added: '2026-01-01', changed: null, asking: [], suggestion: null, ...more }) as KeptPractice;
 const ids = (list: KeptPractice[]) => list.map((k) => k.practice.id);
 
 describe('what Look back asks about', () => {
@@ -42,6 +43,50 @@ describe('what Look back asks about', () => {
   it('there is something to look back on once a practice has a verdict, or would with its answers', () => {
     const some = (...verdicts: Verdict[]) => canLookBack({ weeks: [], silent: [], practices: verdicts.map((v) => kept(v, v)) });
     expect([some(), some('early', 'few', 'paused'), some('early', 'kept'), some('unanswered')]).toEqual([false, false, true, true]);
+  });
+});
+
+describe('gone to plan so far this week', () => {
+  // Now is Wednesday Nov 18 until it's set to another day of the week, whose sessions are this one's.
+  const so = async (fields: Partial<Practice>, day: string, days: string) => {
+    const t = await world(fields, ['K......', 'K......', 'K......', 'K......']);
+    t.clock.set(`${day}T20:00:00Z`);
+    await t.run(async (w) => {
+      for (const [d, mark] of [...days].entries()) if (mark !== '.') await t.session(w, addDays('2026-11-16', d), mark === '?' ? null : { D: { result: 'done' as const, logged_min: 45 }, S: { result: 'done' as const, logged_min: 20 }, K: { result: 'not' as const, logged_min: 0 } }[mark]!);
+    });
+    return goneToPlan(await t.kept());
+  };
+  const [WED, FRI, SAT, SUN] = ['2026-11-18', '2026-11-20', '2026-11-21', '2026-11-22'];
+
+  it.each<[string, Partial<Practice>, string, string, boolean]>([
+    ['set days: each one gone by was done', EVERY_DAY, SUN, 'DDDDDD.', true],
+    ['one of them skipped', EVERY_DAY, SUN, 'DDDKDD.', false],
+    ['one done in part', EVERY_DAY, SUN, 'DDDSDD.', false],
+    ['one with no answer', EVERY_DAY, SUN, 'DDD?DD.', false],
+    ['one never given a time', EVERY_DAY, SUN, 'DD.DDD.', false],
+    ['today’s isn’t due until it’s over', EVERY_DAY, SAT, 'DDDDD?.', true],
+    ['but skipped, it counts', EVERY_DAY, SAT, 'DDDDDK.', false],
+    ['two good days say too little of seven', EVERY_DAY, WED, 'DD.....', false],
+    ['nor does one of two, before the other', on(1, 3), WED, '.D.....', false],
+    ['both do', on(1, 3), FRI, '.D.D...', true],
+    ['a set day done on another day is done', on(1, 3), SUN, '.D..D..', true],
+    ['a count, all of it', times(3), SUN, 'D.D.D..', true],
+    ['a count two of three by Sunday, which is what it always does', times(3), SUN, 'D.D....', false],
+    ['a count on its way', times(3), FRI, 'D.D....', true],
+    ['a count behind', times(3), SUN, 'D......', false],
+    ['once a week, done', times(1), WED, 'D......', true],
+    ['nothing yet', times(3), WED, '.......', false],
+  ])('%s', async (_, fields, day, days, expected) => {
+    expect(await so(fields, day, days)).toBe(expected);
+  });
+
+  it('isn’t in a week away, and it isn’t asked about, whatever its question', async () => {
+    const week = (now: Partial<KeptWeek>) => ({ out: null, want: 7, due: 6, done: 6, ...now }) as KeptWeek;
+    expect(goneToPlan(kept('p', 'not', { now: week({}) }))).toBe(true);
+    expect(goneToPlan(kept('p', 'not', { now: week({ out: 'away' }) }))).toBe(false);
+    const list = [kept('good', 'not', { suggestion: UNTIMED, now: week({}) }), kept('answer', 'unanswered', { asking: ['b'], now: week({}) }), kept('bad', 'not', { suggestion: UNTIMED, now: week({ done: 2 }) })];
+    expect(ids(lookAsks(list))).toEqual(['bad']);
+    expect(list.map(asksFor)).toEqual([false, false, true]);
   });
 });
 

@@ -58,6 +58,8 @@ export interface KeptWeek {
   out: 'before' | 'away' | 'paused' | 'free' | null;
   /** Sessions wanted, by the plan that held that week. */
   want: number;
+  /** Those wanted by now: its set days gone by, and today once that's skipped, or a count's share of its days gone by. */
+  due: number;
   /** Sessions done, no more than were wanted. */
   done: number;
   /** Of those wanted and not done, the ones over with no answer; all of them in a week with no answers at all. */
@@ -220,9 +222,12 @@ function keptPractice(
       if (!by.days?.includes(weekday(d)) || d >= day || own.some((s) => s.due === d)) return null;
       return skipped(d) ? 'skipped' : 'untimed';
     });
+    const due = by.days
+      ? open.filter((d) => by.days!.includes(weekday(d)) && (d < day || (d === day && marks[weekday(d)] === 'skipped'))).length
+      : Math.round((size(by) * open.filter((d) => d < day).length) / 7);
     // A count's sessions have no day until they're placed, so what the week held says how many never were.
     const untimed = out || silent ? 0 : by.days ? marks.filter((m) => m === 'untimed').length : Math.max(0, want - own.length - days.filter(skipped).length);
-    return { week, out, want, done, unanswered, silent, marks, untimed, by };
+    return { week, out, want, due, done, unanswered, silent, marks, untimed, by };
   });
   const four = all.slice(-KEPT.weeks - 1, -1);
   const counted = four.filter((w) => !w.out);

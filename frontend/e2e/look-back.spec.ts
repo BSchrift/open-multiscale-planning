@@ -117,7 +117,7 @@ test('planning a stretch, the same rows can be paused or dropped, and continuing
   await expect(page.getByText('6 practices, 16h 30m a week. You do about 8h 45m.')).toBeVisible();
   await expect(weeks(page, 'Stretching')).toBeVisible();
 
-  await page.getByRole('button', { name: 'Pause or drop… Stretching' }).click();
+  await page.getByRole('button', { name: 'Edit, pause or drop… Stretching' }).click();
   await page.getByRole('dialog', { name: 'Stretching' }).getByRole('button', { name: 'Pause practice' }).click();
   await expect(line(page, 'k-stretch')).toHaveText('StretchingPaused from todayUndo');
   await expect(undo(page, 'Stretching')).toBeFocused();

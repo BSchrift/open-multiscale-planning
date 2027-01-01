@@ -11,11 +11,11 @@ const LOGGED = { D: 45, S: 20, K: 0 } as const;
 
 /**
  * A practice there for a long time, and its sessions in the weeks to Nov 9, as test/kept-world writes them: D did it, S
- * some, K skipped, ? no answer. The lowest clock stands for long ago.
+ * some, K skipped, ? no answer. `now` is the week after, which Nov 18 is in. The lowest clock stands for long ago.
  */
-export async function practice(w: Writer, id: string, fields: Partial<Practice>, weeks: readonly string[]) {
+export async function practice(w: Writer, id: string, fields: Partial<Practice>, weeks: readonly string[], now?: string) {
   await w.automatic.create('practice', { title: id, state: 'active', ...fields } as Fields<'practice'>, id);
-  for (const [i, days] of weeks.entries()) {
+  for (const [i, days] of [...weeks, ...(now ? [now] : [])].entries()) {
     for (const [d, mark] of [...days].entries()) {
       if (mark === '.') continue;
       const date = addDays(WEEKS.at(-1)!, 7 * (i - weeks.length + 1) + d);

@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { KEPT, keepAsIs } from '../../../core/kept';
 import type { KeptList, KeptPractice } from '../../../core/kept';
-import { asksFor, sinceChange } from '../../../core/lookBack';
+import { asksFor, goneToPlan, sinceChange } from '../../../core/lookBack';
 import { useLargeText } from '../../app/largeText';
 import { useApp } from '../../app/store';
 import { PracticeAdd } from '../../components/editors';
@@ -25,8 +25,8 @@ import type { Act } from './model';
 import { StepHead } from './StepHead';
 import type { Head } from './StepHead';
 
-/** One that isn't being kept, or can't be said to be; not one changed lately with nothing to ask yet. */
-const toLookAt = (k: KeptPractice) => ['not', 'partly', 'unanswered'].includes(k.verdict) && !(sinceChange(k) && !k.suggestion);
+/** One that isn't being kept, or can't be said to be; not one changed lately with nothing to ask yet, nor gone to plan so far this week. */
+const toLookAt = (k: KeptPractice) => ['not', 'partly', 'unanswered'].includes(k.verdict) && !(sinceChange(k) && !k.suggestion) && !goneToPlan(k);
 
 type Part = 'look' | 'fine' | 'paused';
 const partOf = (k: KeptPractice): Part => (k.verdict === 'paused' ? 'paused' : toLookAt(k) ? 'look' : 'fine');

@@ -191,6 +191,21 @@ describe('a row dealt with', () => {
   });
 });
 
+it('one that has gone to plan so far this week isn’t asked about, and is among the rest with its verdict', async () => {
+  // Sunday, with the count's three done this week, and the first in line.
+  const SUNDAY = '2026-11-22T20:00:00Z';
+  await plan(async (w) => {
+    await STRENGTH(w);
+    await practice(w, 'Draw', times(3), rep('D......'), 'D.D.D..');
+  }, { now: SUNDAY });
+  await waitFor(() => expect(opened()).toEqual(['Strength']));
+  expect((await steps())[0]).toBe('1. Look back, 1 to look at');
+  expect(line('Draw')).toBeNull();
+  await userEvent.click(screen.getByRole('button', { name: '1 more practice' }));
+  expect(line('Draw')).toHaveTextContent('Draw3 times a week, 45m each, any timeNot kept4 of 12');
+  expect(within(line('Draw')).queryByRole('button')).toBeNull();
+});
+
 describe('passed by', () => {
   const finish = async (t: Awaited<ReturnType<typeof plan>>) => {
     await userEvent.click(await screen.findByRole('button', { name: /Review$/ }));

@@ -1,8 +1,10 @@
-// A throwaway repo and config folder for the deploy and smoke script tests.
+// A throwaway repo and config folder for the script tests, and a way to run a program beside other tests.
 
+import { spawn, type SpawnOptionsWithoutStdio } from 'node:child_process';
 import { chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { text } from 'node:stream/consumers';
 import { stringify } from 'yaml';
 
 const repo = join(import.meta.dirname, '../..');
@@ -21,6 +23,18 @@ export function configFiles(accounts: Record<'control' | 'staging' | 'prod', str
     staging: env('staging', 'staging.example.net'),
     prod: env('prod', 'app.example.net'),
   };
+}
+
+/** Runs a program to its end, as spawnSync does, but lets other tests run meanwhile. */
+export async function ran(command: string, args: string[], options: SpawnOptionsWithoutStdio) {
+  const child = spawn(command, args, options);
+  child.stdin.end();
+  const [stdout, stderr, status] = await Promise.all([
+    text(child.stdout),
+    text(child.stderr),
+    new Promise<number | null>((resolve, reject) => child.on('error', reject).on('close', resolve)),
+  ]);
+  return { status, stdout, stderr };
 }
 
 /** A throwaway repo whose infrastructure reads a throwaway config folder, with stubs on PATH so nothing can reach AWS. */

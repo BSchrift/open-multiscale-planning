@@ -700,9 +700,13 @@ func (a *account) get(recordType, id string) (record, bool) {
 
 // A test user's records share one partition, which DynamoDB holds to about 1,000 write units a second. A full batch
 // costs up to about 800 of them, since the by_seq index copies each record and a transaction bills twice, so writes of
-// full batches wait this long after the last one. Two back to back throttle, and prod's throttle alarm then stops the
-// next release.
-const fullBatchPause = time.Second
+// full batches wait a second after the last one. Two back to back throttle, and prod's throttle alarm then stops the
+// next release. The local stack's DynamoDB throttles nothing, so there they don't wait.
+func pauseAfterFullBatch() {
+	if !target.local() {
+		time.Sleep(time.Second)
+	}
+}
 
 // cleanUp tombstones what the test pushed and empties its fields. There's no hard delete in the API, so these rows stay
 // as deleted records in the test user's own partition, where unique ids keep them out of any later run's way. Emptied,
@@ -730,7 +734,7 @@ func (a *account) cleanUp() {
 		}
 		batch = append(batch, a.record(key[0], key[1], pairs...))
 		if len(batch) == maxChanges || size >= 200<<10 {
-			time.Sleep(fullBatchPause)
+			pauseAfterFullBatch()
 			a.sync(a.startCursor(), batch...)
 			batch, size = nil, 0
 		}

@@ -3,7 +3,6 @@ package integration
 import (
 	"os"
 	"testing"
-	"time"
 )
 
 // TestNightlyRequestMix is the fixed load the per-route latency targets are for (docs/performance.md): the same requests
@@ -26,7 +25,7 @@ func TestNightlyRequestMix(t *testing.T) {
 			batch[i] = a.record("task", fresh("mix"), "kind", "inbox", "title", "Request mix")
 		}
 		cursor = a.sync(cursor, batch...).Cursor
-		time.Sleep(fullBatchPause)
+		pauseAfterFullBatch()
 	}
 	// Pulls of every record pushed: 990 records from where the pushes began, one page of up to 2,000.
 	for pull := 0; pull < 10; pull++ {

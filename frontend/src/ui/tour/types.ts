@@ -16,6 +16,10 @@ export interface Step {
   side?: Side;
   /** Handing over presses it too: its button is the press the words ask for. */
   press?: boolean;
+  /** Its part is one button that only opens something, so focus can be left on it: a key pressed once too often changes nothing. */
+  opens?: boolean;
+  /** Its part is only to be looked at: a press on it is the step's, and isn't meant for what's under it. */
+  looks?: boolean;
   /** A press on what's lit does what it does, and the steps after it come once that's over. */
   acts?: boolean;
   /** Other data-tour names the card keeps off, though they aren't lit. */

@@ -6,7 +6,8 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
-import { useOptionalNav } from '../app/nav';
+import type { Db } from '../../core/db';
+import { useOptionalNav, useOverlay } from '../app/nav';
 import { useApp } from '../app/store';
 import { useOver } from '../components/useDialogFocus';
 import { saveLeft } from '../screens/setup/thoughts';
@@ -31,7 +32,7 @@ import './tour.css';
 const PAD = 6;
 const GAP = 16;
 /** How long a step waits for its component: on the page already, and on one it has just gone to. */
-const WAIT = { here: 700, there: 5000 } as const;
+const WAIT = { here: 700, there: 15_000 } as const;
 /** The page is given this long to fill in before its tour starts. */
 const SETTLE = 250;
 const GLIDE = 320;
@@ -46,11 +47,13 @@ type AnyTour = Tour & { id: TourId };
 interface Run {
   tour: AnyTour;
   steps: readonly { page: Page; step: Step }[];
+  /** Which one shown again it's part of, if any. Once that's over, nothing done here is remembered of the first time. */
+  again: ReturnType<typeof shownAgain>;
   /** From Skip on something open: straight to its question. */
   asking?: boolean;
 }
 
-const run = (tour: AnyTour, pages: readonly Page[]): Run => ({ tour, steps: pages.flatMap((page) => page.steps.map((step) => ({ page, step }))) });
+const run = (tour: AnyTour, pages: readonly Page[]): Run => ({ tour, again: shownAgain(), steps: pages.flatMap((page) => page.steps.map((step) => ({ page, step }))) });
 
 /** The page that has a step, and the step. */
 const stepOf = (tour: AnyTour, id: string) => run(tour, tour.pages).steps.find(({ step }) => step.id === id)!;
@@ -87,10 +90,11 @@ function tellRows(now: Run | null) {
   });
   const words = due && voice.steps[due.page.steps[0]!.id as StepId];
   if (!due || !words || !('title' in words) || !words.rows) return tell(null);
+  const again = shownAgain();
   tell({
     words: words.rows,
     done() {
-      pageShown(due.tour, due.page.id);
+      if (shownAgain() === again) pageShown(due.tour, due.page.id);
       tell(null);
     },
   });
@@ -124,7 +128,7 @@ function waiting(setup: boolean): { run: Run; el: HTMLElement } | null {
       const el = onShow(asked || (page.at ?? page.steps[0]!.id));
       if (el) return { run: run(tour, tour.travels ? tour.pages : [page]), el };
       // Closed once, what opens it is shown again.
-      if (times && back && opener && onShow(back.step.id)) return { run: { tour, steps: [back] }, el: opener };
+      if (times && back && opener && onShow(back.step.id)) return { run: { tour, again, steps: [back] }, el: opener };
     }
   }
   return null;
@@ -154,9 +158,23 @@ function pressAt(els: readonly HTMLElement[], x: number, y: number) {
   target?.click();
 }
 
-/** Something to type in, in what the last step lit, has the cursor once the page is the person's, or the first thing to press has focus. */
-const firstIn = (els: readonly HTMLElement[]) =>
-  ['input:not([type]), input[type="text"], textarea', PRESSED].flatMap((find) => els.flatMap((el) => (el.matches(find) ? [el] : [...el.querySelectorAll<HTMLElement>(find)]))).find((el) => el.checkVisibility?.() ?? true);
+const TYPED = 'input:not([type]), input[type="text"], textarea';
+/** What's first of each kind in these, in sight. */
+const firstIn = (els: readonly HTMLElement[], ...kinds: string[]) =>
+  kinds.flatMap((find) => els.flatMap((el) => (el.matches(find) ? [el] : [...el.querySelectorAll<HTMLElement>(find)]))).find((el) => el.checkVisibility?.() ?? true);
+
+/**
+ * Where focus goes as the page is the person's: to what they type in, or what only opens something. Otherwise to the heading
+ * over it, and never to a button, as Enter pressed once too often, or Space to scroll, would press it.
+ */
+function startIn(step: Step, els: readonly HTMLElement[]): HTMLElement | undefined {
+  const first = firstIn(els, TYPED, ...(step.opens ? [PRESSED] : []));
+  for (let at = els[0]?.parentElement, head = first ?? firstIn(els, 'h1, h2, h3'); ; at = at.parentElement) {
+    if (head && !first && !head.hasAttribute('tabindex')) head.tabIndex = -1;
+    if (head || !at) return head;
+    head = firstIn([at], 'h1, h2, h3');
+  }
+}
 
 /** A clock the page's animations keep, 0 to 1 over so many milliseconds, so what holds them still holds this too. */
 function clock(el: HTMLElement, ms: number): () => number {
@@ -165,17 +183,43 @@ function clock(el: HTMLElement, ms: number): () => number {
   return () => (!el.isConnected || animation.playState === 'finished' || animation.playState === 'idle' ? 1 : ease(animation.effect!.getComputedTiming().progress ?? 0));
 }
 
-/** A page just gone to: whether it has drawn, and has stayed as it is for so long since, so what isn't on it by now won't be. */
-function watchPage() {
+/**
+ * A page just gone to: whether it has drawn, and has stayed as it is for so long since, so what isn't on it by now won't be.
+ * A page can draw its title and then read what goes under it. So after each change the database is asked for nothing, which it
+ * answers once it has read what it was asked for before, and however long that took, a few more like it can still be to come.
+ */
+function watchPage(db: Db) {
   let changed = performance.now();
+  let asked = 0;
+  let took = 0;
+  const ask = () => {
+    const from = performance.now();
+    asked++;
+    void db.get('SELECT 1').finally(() => {
+      asked--;
+      changed = performance.now();
+      took = changed - from;
+    });
+  };
   const changes = new MutationObserver((all) => {
-    if (all.some(({ target }) => !(target as Element).closest('.tour'))) changed = performance.now();
+    if (all.some(({ target }) => !(target as Element).closest('.tour'))) ask();
   });
   changes.observe(document.body, { childList: true, subtree: true });
+  ask();
   return {
-    without: (ms: number) => performance.now() - changed > ms && !!document.querySelector('.pane[aria-hidden="false"]')?.textContent?.trim(),
+    without: (ms: number) => !asked && performance.now() - changed > ms + 4 * took && !!document.querySelector('.pane[aria-hidden="false"]')?.textContent?.trim(),
     stop: () => changes.disconnect(),
   };
+}
+
+/** What was opened over a card has the cursor once the card has gone, as it couldn't take it with the card there. */
+async function typeOver() {
+  for (const until = performance.now() + 2000; performance.now() < until; await frame()) {
+    const over = [...document.querySelectorAll<HTMLElement>('[role="dialog"][aria-modal="true"]')].pop();
+    if (!over) continue;
+    if (!over.contains(document.activeElement)) land(firstIn([over], TYPED, '[role="combobox"]') ?? over, true);
+    return;
+  }
 }
 
 /** The app's tutorials. `setup` is where the first begins, before there's an app to be shown round. */
@@ -244,7 +288,7 @@ export default function TourHost({ setup }: { setup?: boolean | undefined }) {
       }}
       onSkip={() => {
         shutMenu();
-        setNow({ tour, steps: back ? [stepOf(tour, back)] : steps, asking: true });
+        setNow({ ...now, steps: back ? [stepOf(tour, back)] : steps, asking: true });
       }}
     />
   );
@@ -253,10 +297,27 @@ export default function TourHost({ setup }: { setup?: boolean | undefined }) {
 function Running(props: { run: Run; onEnd(): void }) {
   const { onEnd } = props;
   const { tour, steps } = props.run;
-  const { layout } = useApp();
+  const { layout, db } = useApp();
   const nav = useOptionalNav();
   const latest = useRef(nav);
   latest.current = nav;
+  /** It's over with, one way or another: what's pressed as it goes does nothing more. */
+  const over = useRef(false);
+  /** Tabs taken to their first page, with what was open there. */
+  const open = useRef<Partial<NonNullable<typeof nav>['stacks']>>({});
+  const { again } = props.run;
+  /** Once, and as part of the time it began in. */
+  const remember = useCallback((how: () => void) => {
+    if (over.current) return false;
+    over.current = true;
+    if (shownAgain() === again) how();
+    return true;
+  }, [again]);
+  /** Every tab as it was, once the tour has gone. */
+  const putBack = () => {
+    const on = latest.current;
+    if (on && Object.keys(open.current).length) on.setStacks({ ...on.stacks, ...open.current });
+  };
   const dialog = useRef<HTMLDialogElement>(null);
   const tip = useRef<HTMLDivElement>(null);
   /** The step shown, and what's lit. Null while one is looked for, the first time or on another screen. */
@@ -297,6 +358,7 @@ function Running(props: { run: Run; onEnd(): void }) {
       await Promise.allSettled(leaving.map((a) => a.finished));
       closed.current = true;
       el?.close();
+      putBack();
       const back = document.activeElement;
       // Chrome gives a field its focus back without its caret, so nothing typed would land.
       if (back instanceof HTMLInputElement || back instanceof HTMLTextAreaElement) {
@@ -314,25 +376,37 @@ function Running(props: { run: Run; onEnd(): void }) {
     (at?: { x: number; y: number }, rest: Run['steps'] = []) => {
       const home = tour.travels;
       const step = lit.current?.step;
-      left = rest.length ? { run: { tour, steps: rest }, by: step ? (componentsOf(step.id)[0] ?? null) : null } : null;
-      if (home) tourOver(tour.id, 'finished');
-      else if (!left) pageShown(tour, steps[0]!.page.id);
+      const more = rest.length ? { run: { tour, again, steps: rest }, by: step ? (componentsOf(step.id)[0] ?? null) : null } : null;
+      if (!remember(() => (home ? tourOver(tour.id, 'finished') : more ? undefined : pageShown(tour, steps[0]!.page.id)))) return;
+      left = more;
       void close(() => {
         if (home) {
           if (latest.current && latest.current.tab !== home) latest.current.selectTab(home);
           return;
         }
         const els = step ? componentsOf(step.id, step.together) : [];
-        if (step?.press) {
-          const it = firstIn(els);
+        if (!step) return;
+        if (step.press) {
+          const it = firstIn(els, TYPED, PRESSED);
           land(it, keyed.current);
           it?.click();
-        } else if (at) pressAt(els, at.x, at.y);
-        else land(firstIn(els), keyed.current);
+        } else if (at && !step.looks) pressAt(els, at.x, at.y);
+        else land(startIn(step, els), keyed.current);
       });
     },
-    [tour, steps, close],
+    [tour, steps, close, remember, again],
   );
+  /** Its page has gone from under it, or something was opened over it, as a link from outside the app does. */
+  const drop = useCallback((over = false) => {
+    if (!remember(() => void (tour.travels && endAgain()))) return;
+    left = null;
+    void close(() => void (over && typeOver()));
+  }, [tour, close, remember]);
+  const overlay = useOverlay();
+  const began = useRef(overlay);
+  useEffect(() => {
+    if (overlay && overlay !== began.current) drop(true);
+  }, [overlay, drop]);
 
   /** Goes to a step, or past it, the way it was going, if its component isn't there. */
   const seek = useCallback(
@@ -362,8 +436,14 @@ function Running(props: { run: Run; onEnd(): void }) {
           arrive();
           lit.current = null;
           setAt(null);
-          latest.current!.go(page.go!);
-          drawn = watchPage();
+          const { stacks, setStacks, go } = latest.current!;
+          const { [page.go!]: was, ...others } = stacks;
+          if (was && was.length > 1) {
+            open.current[page.go!] = was;
+            setStacks(others);
+          }
+          go(page.go!);
+          drawn = watchPage(db);
         }
         const until = performance.now() + (there ? WAIT.there : WAIT.here);
         for (let was = ''; performance.now() < until && !drawn?.without(WAIT.here); await frame()) {
@@ -389,7 +469,7 @@ function Running(props: { run: Run; onEnd(): void }) {
       // Nothing further on is there, so this was the last.
       if (way > 0) finish();
     },
-    [steps, finish],
+    [steps, finish, db],
   );
 
   useLayoutEffect(() => {
@@ -408,6 +488,9 @@ function Running(props: { run: Run; onEnd(): void }) {
   question.current = asking;
   /** Where all of it was, to tell whether it has moved. */
   const was = useRef('');
+  /** Since when what was lit hasn't been there, and what to do about it. */
+  const lost = useRef(0);
+  const gonePage = useRef<() => void>(drop);
   /** Where the lit component is now, and the card by it. Says whether anything has moved. */
   const follow = useCallback(() => {
     const now = lit.current;
@@ -419,7 +502,12 @@ function Running(props: { run: Run; onEnd(): void }) {
       return false;
     }
     const els = componentsOf(now.step.id, now.step.together);
-    if (!els.length) return false;
+    if (!els.length) {
+      lost.current ||= performance.now();
+      if (performance.now() - lost.current > WAIT.here) gonePage.current();
+      return false;
+    }
+    lost.current = 0;
     // At the size it would be with room to spare, whatever it was last given.
     const size = sizeOf(tip.current!);
     const room = viewOf(el);
@@ -525,10 +613,22 @@ function Running(props: { run: Run; onEnd(): void }) {
   };
   const leave = () => {
     if (performance.now() - askedAt.current < TOO_SOON) return;
+    if (!remember(() => tourOver(tour.id, 'skipped'))) return;
     left = null;
-    tourOver(tour.id, 'skipped');
     void close(() => undefined);
   };
+  // Round the app it goes on, as when a block that was on now ends.
+  gonePage.current = () => {
+    lost.current = 0;
+    if (tour.travels && at !== null) void seek(at + 1, 1);
+    else drop();
+  };
+  const flow = nav?.flow;
+  const from = useRef(flow);
+  useEffect(() => {
+    if (at !== null && (tour.travels ? flow || (here?.page.go && nav?.tab !== here.page.go) : flow !== from.current)) drop();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [flow, nav?.tab]);
   /** Escape and Back: to the question, and from it back to the step. */
   const away = () => (asking ? setAsking(false) : skip());
   useOver(dialog, away);
@@ -582,9 +682,8 @@ function Running(props: { run: Run; onEnd(): void }) {
         if (closed.current) return;
         closed.current = true;
         seeking.current++;
-        left = null;
-        if (asking || tour.travels) tourOver(tour.id, 'skipped');
-        else pageShown(tour, steps[0]!.page.id);
+        if (remember(() => (asking || tour.travels ? tourOver(tour.id, 'skipped') : pageShown(tour, steps[0]!.page.id)))) left = null;
+        putBack();
         onEnd();
       }}
       onPointerDownCapture={() => void (keyed.current = false)}

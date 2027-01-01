@@ -58,6 +58,8 @@ export interface Nav {
   depth: number;
   /** Names the page these params opened, once its screen has read what it's called, and again as that changes. */
   nameRoute(params: RouteParams, title: string): void;
+  /** Each tab's pages, as they were or as they're to be: a tab without any is at its first. */
+  setStacks(stacks: Nav['stacks']): void;
   openFlow(area: AreaId, params?: RouteParams): void;
   closeFlow(): void;
   openOverlay(area: AreaId, params?: RouteParams): void;
@@ -247,6 +249,7 @@ export function NavProvider(props: { layout: Layout; initial?: Route; children: 
       behind: under && { tab: under.tab, depth: under.stack.length - 1, backLabel: backLabel(under.stack) },
       depth: depthOf(state),
       nameRoute,
+      setStacks: (stacks) => setState((s) => ({ ...s, stacks })),
       openFlow: (area, params = {}) => setState((s) => ({ ...s, flow: { area, params } })),
       closeFlow: () => setState((s) => ({ ...s, flow: null })),
       openOverlay,

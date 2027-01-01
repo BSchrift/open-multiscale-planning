@@ -243,6 +243,16 @@ describe('shell on desktop', () => {
     act(() => void (took = key()));
     expect(took).toBe(false);
     expect(screen.queryByRole('dialog', { name: 'Capture' })).toBeNull();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    // A tutorial's is the browser's own.
+    const tour = document.body.appendChild(document.createElement('dialog'));
+    tour.open = true;
+    act(() => void (took = key()));
+    tour.remove();
+    expect(took).toBe(false);
+    expect(screen.queryByRole('dialog', { name: 'Capture' })).toBeNull();
   });
 
   it('opens Capture over the page from the button and the keyboard, and returns focus on Esc', async () => {

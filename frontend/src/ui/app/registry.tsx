@@ -95,7 +95,7 @@ export const PHONE_TABS: readonly TabId[] = ['today', 'plan', 'inbox', 'oneoffs'
 export const MORE_ROWS: readonly AreaId[] = ['notes', 'analytics', 'done', 'settings'];
 
 /** On desktop a flow covers the main area and lights the tab it belongs to. */
-export const FLOW_TABS: Partial<Record<AreaId, TabId>> = { planning: 'week', plan: 'plan' };
+export const FLOW_TABS: Partial<Record<AreaId, TabId>> = { planning: 'week', plan: 'plan', setup: 'settings' };
 
 export function tabLabel(tab: TabId): string {
   return tab === 'more' ? 'More' : AREAS[tab].label;

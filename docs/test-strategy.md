@@ -2,10 +2,10 @@
 
 How Multiscale is tested, on one page: the rules every change follows, the layers of tests and how many there are, where
 each suite runs, what covers each platform, and the gates a change passes from its first push to prod. The details live
-elsewhere: [AGENTS.md](../AGENTS.md#running-tests) has the commands for each layer, [testing.md](testing.md) maps features to
+elsewhere: [README.md](../README.md#tests) has the commands for each layer, [testing.md](testing.md) maps features to
 end-to-end tests, [performance.md](performance.md) has the budgets and KPIs, and [releasing.md](releasing.md) has the
-release pipeline. The numbers here are from `main` at 6aaa9166 on 13 December 2026. Times are in UTC, with Pacific
-time beside them.
+release pipeline. The numbers here are from `main` at 6aaa9166 on 13 December 2026. Times are in UTC, with Pacific time
+beside them.
 
 ## The strategy
 
@@ -265,14 +265,14 @@ decides whether a PR runs them, and the run's summary says why. Every push to ma
 of `ci.yml` started by hand runs both. `gh workflow run ios-by-hand.yml --ref <branch>` runs the two iPhone jobs and
 nothing else, as `ios-by-hand (NO)` and `ios-by-hand (YES)`.
 
-A PR runs the iPhone jobs when it has the `ios` label, or when a changed path is the iPhone's native code
-(`frontend/ios/`), its app shell (what the iPhone's shell hash is made of: `frontend/ios/`, `capacitor.config.json` and
-the packages; and Capacitor's adapter and the native checks, which only the iPhone runs), or what builds the app and
-runs its tests (`cap sync`'s and `make test-ios`'s scripts, the Makefile, `ci.yml` and its iPhone action). The rest of
-the web app, its build and its config run in the iPhone's WebKit as they do in the browser suite's phone project, which
-every PR runs, so they skip the iPhone jobs, and main runs them after the merge.
-[testing.md](testing.md#when-the-iphone-tests-run) says which changes should carry the label. The widgets job runs for
-the widgets' Swift package, the widget and share extensions and what they share with the app.
+A PR runs the iPhone jobs when a changed path is the iPhone's native code (`frontend/ios/`), its app shell (what the
+iPhone's shell hash is made of: `frontend/ios/`, `capacitor.config.json` and the packages; and Capacitor's adapter and
+the native checks, which only the iPhone runs), or what builds the app and runs its tests (`cap sync`'s and `make
+test-ios`'s scripts, the Makefile, `ci.yml` and its iPhone action). The rest of the web app, its build and its config
+run in the iPhone's WebKit as they do in the browser suite's phone project, which every PR runs, so they skip the iPhone
+jobs, and main runs them after the merge. [testing.md](testing.md#when-the-iphone-tests-run) says which changes need
+them started by hand before the merge, where a red run stops it as any check does. The widgets job runs for the widgets'
+Swift package, the widget and share extensions and what they share with the app.
 
 ```mermaid
 flowchart TB

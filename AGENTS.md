@@ -69,10 +69,11 @@ and the screen-size tests hold already. Say so in the commit: `No new test: <why
 CI checks two things on every pull request, in its `infrastructure` job:
 
 - **Each commit that changes the app or the server also changes a test, or says `No new test: <why>` on a line of its
-  message.** One that does neither, or gives no reason, fails the job. The app and the server are `frontend/src`,
-  `frontend/electron`, `frontend/ios`, `backend` and `config`, without their Markdown, What's new lines and changes to
-  comments alone. Merge commits and git's own reverts are left out, and so are commits from before January 2, 2027, when
-  this began ([scripts/commit-tests.sh](scripts/commit-tests.sh)).
+  message.** One that does neither, or gives no reason, fails the job. Taking a test away doesn't count as changing one.
+  The app and the server are `backend`, `config` and, in `frontend`, `src`, `electron`, `ios`, `public`, `index.html`,
+  `capacitor.config.json` and `vite.config.ts`, without their Markdown, What's new lines and changes to whole-line `//`
+  and `/* */` comments. Merge commits and git's own reverts are left out, and so are commits from before January 2,
+  2027, when this began ([scripts/commit-tests.sh](scripts/commit-tests.sh)).
 - **At least one of the pull request's new or changed unit tests fails against the code as it was before it:** Vitest,
   Go and `infrastructure/test`, where a test that can't compile counts as failing. A pull request that changes no code of
   the app or the server is left out. This one only reports, through January 8, 2027: when all of them pass, or they
@@ -100,9 +101,12 @@ runs, and [docs/testing.md](docs/testing.md) maps each feature to its tests: a c
 1. **Here,** the whole unit suite of each part you changed: `make test-frontend`, `make test-backend`, `make test-infra`.
 2. **On GitHub,** all the rest, by opening the pull request: the browser at both sizes, the Mac app, the local stack, the
    last release beside this one, speed and download size.
-3. **The iPhone's tests** run there only when the change reaches its native code. When a screen an iPhone test walks has
-   changed, or code that branches on the iPhone, start them yourself: `gh workflow run ios-by-hand.yml --ref <branch>`,
-   and `ios-26.yml` for iOS 26.
+3. **The iPhone's tests** run there only for its native code, its app shell and what runs its tests. Start them yourself
+   for a web change the iPhone would see differently: one that changes a flow an iPhone test walks, code that branches on
+   the iPhone (the keyboard, the safe area, the phone's text size), or what native code takes in (the database and
+   queries, reminders, the widgets' snapshot, the share queue, app links, updates). Run
+   `gh workflow run ios-by-hand.yml --ref <branch>`, and `ios-26.yml` for iOS 26. The pull request's list of checks leaves
+   that run out, so read the run itself. A red one stops the merge, as any check does.
 4. **If something fails,** go back to that one test. Find the cause there, then run everything once more.
 
 Without GitHub, `make test`, `make test-e2e`, `make test-compat` and `make test-ios` run the same on a Mac with Docker.

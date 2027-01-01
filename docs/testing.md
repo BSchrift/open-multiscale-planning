@@ -185,10 +185,10 @@ pull request runs them only when it changes the iPhone's native code, its app sh
 runs in the iPhone's WebKit as it does in the browser e2e's phone project (WebKit, iPhone 13), which every pull request
 runs. `scripts/ci-changes.sh` decides, in CI's changes job, and the run's summary says why.
 
-- **Always:** every push to main, a run of `ci.yml` started by hand, and a pull request with the `ios` label. Adding the
-  label starts a new run. Main's runs take every iPhone test, each in its build, never a smoke set with the rest left to
-  a nightly run (owner, 13 December): about 160 macOS minutes a merge, two Macs of about 80 minutes each, from the
-  tests' times.
+- **Always:** every push to main, a run of `ci.yml` started by hand, and a pull request with an `ios` label, which this
+  repo doesn't have now: start `ios-by-hand.yml` instead, as below. Main's runs take every iPhone test, each in its
+  build, never a smoke set with the rest left to a nightly run (owner, 13 December): about 160 macOS minutes a merge,
+  two Macs of about 80 minutes each, from the tests' times.
 - **The native code:** `frontend/ios/`, the app, its extensions and widgets, its UI tests and the test page.
 - **The app shell:** what the iPhone's shell hash is made of (`frontend/scripts/shell-hash.ts`): `frontend/ios/`,
   `capacitor.config.json` and the packages, which hold Capacitor's plugins. And the web app's side of it, which only the
@@ -204,13 +204,14 @@ the phone's text size) and code whose work native code takes in (the database an
 reminders, the widgets' snapshot and actions, the share queue, app links and over-the-air updates). Main runs the
 iPhone tests on every push, after the merge.
 
-**A change the iPhone would see.** Give a pull request the `ios` label when it changes a flow an iPhone test walks
-(Capture, Process, Today, the task popup), code that branches on the iPhone, or what native code takes in, and update
-the iPhone test with it. Without the label, main finds such a break after the merge.
+**A change the iPhone would see.** Start the iPhone tests by hand for a pull request that changes a flow an iPhone test
+walks (Capture, Process, Today, the task popup), code that branches on the iPhone, or what native code takes in, and
+update the iPhone test with it. A red run stops the merge, as any check does. Without one, main finds such a break after
+the merge.
 
-**Start only the iPhone tests by hand** on a branch, for a pull request whose own CI skipped them. The label and a run
-of `ci.yml` (`gh workflow run ci.yml --ref <branch>`) both run the whole Linux suite again beside them. This runs
-nothing but the two iPhone builds' tests, on two Macs:
+**Start only the iPhone tests by hand** on a branch, for a pull request whose own CI skipped them. A run of `ci.yml`
+(`gh workflow run ci.yml --ref <branch>`) runs the whole Linux suite again beside them. This runs nothing but the two
+iPhone builds' tests, on two Macs:
 
 ```sh
 gh workflow run ios-by-hand.yml --ref <branch>

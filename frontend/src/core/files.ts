@@ -206,6 +206,10 @@ export function createFiles(deps: { db: Db; clock: Clock; store: FileBytes; api:
       set(id, { kind: 'waiting' });
       return run();
     },
+    /** This device has no bytes for one not uploaded, as its store has just answered: if it added it, it's lost. */
+    async missing(id: string): Promise<void> {
+      if (!states.has(id) && (await addedHere(id))) set(id, { kind: 'lost' });
+    },
     /** The storage used and allowed, or null where the server has no attachments. */
     async usage(): Promise<Usage | null> {
       const res = await api.usage();

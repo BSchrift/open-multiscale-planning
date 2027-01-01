@@ -12,8 +12,6 @@ import { formatTime, nowInstant } from '../../../core/dates';
 import { OpenError, withFiles } from '../../../core/files';
 import { FILE_ACCEPT, FILE_TYPES, fileName, fileType, HEAD_BYTES } from '../../../core/fileTypes';
 import type { UploadState, Usage } from '../../../core/files';
-import { readUnsaved, writeUnsaved } from '../../../core/unsavedFiles';
-import type { UnsavedFile } from '../../../core/unsavedFiles';
 import { answerOffer } from '../../../core/linkOffers';
 import type { FoundLink } from '../../../core/linkOffers';
 import type { RecordWrite } from '../../../core/plan';
@@ -26,6 +24,8 @@ import { downloadFile } from '../../../platform/download';
 import type { FileStore } from '../../../platform/types';
 import { useDrawn } from '../../app/drawn';
 import { useDrawNow } from '../../app/drawNow';
+import { forgetUnsaved, holdUnsaved, onUnsaved, unsavedOf } from '../../app/heldFiles';
+import type { PickedFile } from '../../app/heldFiles';
 import { useApp, useMutation, useQuery } from '../../app/store';
 import { Sheet } from '../Sheet';
 import { useToast } from '../Toast';
@@ -88,55 +88,7 @@ export async function keepBytes(files: FileStore, id: string, a: NewAttachment):
   }
 }
 
-type Stored = Extract<NewAttachment, { sha256: string }>;
-
-/** One that couldn't be saved, and what to say of it. Once the page has loaded again, only its name is left. */
-interface Unsaved extends UnsavedFile {
-  file?: Stored;
-  why: string;
-}
-const UNSAVED_KEY = 'multiscale.unsavedFiles';
-/** Local storage, which a private window can block. */
-const storedNames = (use: (names: Storage) => void) => {
-  try {
-    use(localStorage);
-  } catch {
-    // Then they're held while the page is open alone.
-  }
-};
-/**
- * Those that couldn't be saved, by the task or note they're for. Held while the app is open, for Try again, whenever its
- * popup closes: one just taken may be nowhere else.
- */
-const unsavedFor = new Map<string, readonly Unsaved[]>();
-storedNames((names) => {
-  for (const [subject, files] of readUnsaved(names.getItem(UNSAVED_KEY))) unsavedFor.set(subject, files.map((file) => ({ ...file, why: `Couldn't save ${file.name}. Add it again.` })));
-});
-const unsavedListeners = new Set<() => void>();
-const NONE: readonly Unsaved[] = [];
-const askToStay = (event: BeforeUnloadEvent) => event.preventDefault();
-function setUnsaved(subject: string, change: (all: readonly Unsaved[]) => readonly Unsaved[]) {
-  const next = change(unsavedFor.get(subject) ?? NONE);
-  if (next.length) unsavedFor.set(subject, next);
-  else unsavedFor.delete(subject);
-  storedNames((names) => {
-    const kept = writeUnsaved(unsavedFor);
-    if (kept) names.setItem(UNSAVED_KEY, kept);
-    else names.removeItem(UNSAVED_KEY);
-  });
-  // The browser asks before the page closes, and the Mac app before it quits, as with any change not saved (useLeave).
-  if ([...unsavedFor.values()].flat().some(({ file }) => file)) window.addEventListener('beforeunload', askToStay);
-  else window.removeEventListener('beforeunload', askToStay);
-  unsavedListeners.forEach((listener) => listener());
-}
-/** Saved, added again, or dismissed. */
-const forgetUnsaved = (subject: string, sha256: string) => setUnsaved(subject, (all) => all.filter((u) => u.sha256 !== sha256));
-const onUnsaved = (listener: () => void) => {
-  unsavedListeners.add(listener);
-  return () => void unsavedListeners.delete(listener);
-};
-
-async function stored(kind: Stored['kind'], name: string, source: Blob, type: string): Promise<Stored | string> {
+async function stored(kind: PickedFile['kind'], name: string, source: Blob, type: string): Promise<PickedFile | string> {
   if (source.size > MAX_FILE) return tooLarge(source.size, MAX_FILE);
   // Its bytes as they are now, in the page: a file from the picker only points at one that can change, or go, before it
   // uploads, and WebKit holds a Blob's outside the page, where they're lost while an iPhone sleeps.
@@ -145,7 +97,7 @@ async function stored(kind: Stored['kind'], name: string, source: Blob, type: st
 }
 
 /** A photo from the system's picker, ready to add, or why it can't be. */
-async function readPhoto(file: File): Promise<Stored | string> {
+async function readPhoto(file: File): Promise<PickedFile | string> {
   try {
     return await stored('photo', photoName(file), await shrinkPhoto(file), 'image/jpeg');
   } catch {
@@ -154,7 +106,7 @@ async function readPhoto(file: File): Promise<Stored | string> {
 }
 
 /** A file from the system's picker, ready to add, or why it can't be. An image goes in as a photo, where it can be read as one. */
-async function readFile(file: File): Promise<Stored | string> {
+async function readFile(file: File): Promise<PickedFile | string> {
   try {
     const type = fileType(file.name, new Uint8Array(await file.slice(0, HEAD_BYTES).arrayBuffer()));
     if (!type) return "This type of file can't be added.";
@@ -217,8 +169,8 @@ function AddAttachment(props: { count: number; on: 'task' | 'note'; subject?: st
     drawNow();
   };
 
-  const unsaved = useSyncExternalStore(onUnsaved, () => unsavedFor.get(subject) ?? NONE);
-  const addStored = async (a: Stored) => {
+  const unsaved = useSyncExternalStore(onUnsaved, () => unsavedOf(subject));
+  const addStored = async (a: PickedFile) => {
     await onAdd(a);
     drawNow();
   };
@@ -386,7 +338,7 @@ export function Attachments(props: {
     const made = await withFiles([id], async () => ((why = await keepBytes(platform.files, id, a)) ? undefined : create.run(id, recordOf(a))));
     if (!made) {
       // Here rather than in the popup, which may have closed by now.
-      if (a.kind !== 'link') setUnsaved(subject, (all) => [...all.filter((u) => u.sha256 !== a.sha256), { file: a, name: a.name, sha256: a.sha256, why: why ?? `Couldn't save ${a.name}.` }]);
+      if (a.kind !== 'link') holdUnsaved(subject, a, why ?? `Couldn't save ${a.name}.`);
       return false;
     }
     if (a.kind !== 'link') forgetUnsaved(subject, a.sha256);
@@ -600,7 +552,9 @@ function AttachmentRow(props: { attachment: Attachment; onRemove(): void; focus?
     let live = true;
     platform.files.get(a.id).then(
       (blob) => {
-        if (!live || !blob) return;
+        if (!live) return;
+        // Added here and not sent, with no bytes: no upload is to come, so it says so at once.
+        if (!blob) return void (a.uploaded_at || files?.missing(a.id));
         setLocal(true);
         if (a.kind === 'photo') setThumb((was) => was ?? URL.createObjectURL(blob));
         drawNow();
@@ -608,7 +562,7 @@ function AttachmentRow(props: { attachment: Attachment; onRemove(): void; focus?
       (error: unknown) => console.error('Reading a file kept here failed', error),
     );
     return () => void (live = false);
-  }, [a.id, a.kind, platform.files]);
+  }, [a.id, a.kind, a.uploaded_at, files, platform.files]);
   useEffect(() => () => void (thumb && URL.revokeObjectURL(thumb)), [thumb]);
 
   const open = async () => {

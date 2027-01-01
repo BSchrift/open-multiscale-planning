@@ -9,6 +9,7 @@ import { getSettings } from '../../core/records';
 import { ToastProvider, useToast } from '../components/Toast';
 import { useNativeAppearance } from './appearance';
 import { byHand, leaveCopy, leaveScreen, showScreen, still } from './motion';
+import { useHeldFiles } from './heldFiles';
 import { FlowFrame, NavProvider, PanePeek, PaneShown, useNav, useOverlay } from './nav';
 import type { Nav, Route } from './nav';
 import type { GoBack } from './goBack';
@@ -639,6 +640,7 @@ function Frame() {
 function OutOfSight() {
   useReminders();
   useSetTimes();
+  useHeldFiles();
   return null;
 }
 

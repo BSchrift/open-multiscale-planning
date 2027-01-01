@@ -7,6 +7,7 @@ import { APPEARANCE_KEY } from './appearance';
 import { COLORS_KEY } from './colors';
 import { DIAGNOSTICS_KEY } from './diagnostics';
 import { DONE_VIEW_KEY } from './doneView';
+import { forgetHeldFiles } from './heldFiles';
 import { HEADS_UP_KEY, HEADS_UP_MIN_KEY } from './headsUp';
 import { LATER_KEY } from './laterSetting';
 import { PROCESS_KEYS_KEY } from './processKeys';
@@ -33,6 +34,7 @@ const DEVICE_KEYS = [
 export function forgetScreenState(): void {
   // Its entries name the account's records by id, and those still in memory would be saved again.
   diagnosticLog.clear();
+  forgetHeldFiles();
   try {
     const kept = DEVICE_KEYS.map((key) => [key, localStorage.getItem(key)] as const);
     localStorage.clear();

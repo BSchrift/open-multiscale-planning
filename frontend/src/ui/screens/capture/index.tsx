@@ -32,6 +32,7 @@
 // On phone it's a sheet, which a drag down from its top closes, as a tap outside it does.
 // What's typed stays on the device until it's saved or Cancel clears it: a tap outside, a drag down, the × and Esc close
 // Capture and keep the name, the details, the links taken and what Make it a… chose, and the next Capture opens with them.
+// Photos and files picked are kept the same way while the app is open (heldFiles.ts).
 
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { ChangeEvent, FocusEvent, FormEvent, KeyboardEvent, PointerEvent as ReactPointerEvent, ReactNode, RefObject } from 'react';
@@ -63,6 +64,7 @@ import type { Fields, LocalDate, Minutes } from '../../../core/types';
 import { recorded } from '../../../core/undo';
 import { plural } from '../../../core/words';
 import { useDrawNow } from '../../app/drawNow';
+import { captureFiles, holdCaptureFiles } from '../../app/heldFiles';
 import { useOptionalNav } from '../../app/nav';
 import type { Nav } from '../../app/nav';
 import type { Layout, ScreenProps } from '../../app/registry';
@@ -319,13 +321,14 @@ export function Capture(props: {
   const allGoals = useQuery((sql) => listRecords(sql, 'objective'), []).data;
   const projects = allProjects?.filter((p) => p.state === 'active' && !isBacklog(p)) ?? [];
   const goals = allGoals?.filter((g) => g.state !== 'archived') ?? [];
-  // shortcut: attachments, the estimate and the day and time aren't kept; keep them too if people miss them.
+  // shortcut: the estimate and the day and time aren't kept, and attachments only until the page loads again (heldFiles.ts);
+  // keep them too if people miss them.
   const [kept, setKept] = useStickyState<Kept | null>('captureDraft', null);
-  const [{ was, aside }] = useState((): { was: (Kept & Partial<Whole>) | null; aside: Kept | null } => {
+  const [{ was, aside, files: filesWere, filesAside }] = useState((): { was: (Kept & Partial<Whole>) | null; aside: Kept | null; files: NewAttachment[]; filesAside: NewAttachment[] } => {
     const back = undone && undone.id === props.opened ? undone.was : null;
-    if (back) return { was: back, aside: kept };
-    if (props.words) return { was: { text: props.words, notes: '', where: '', milestone: null, links: [] }, aside: kept };
-    return { was: kept, aside: kept?.before ?? null };
+    if (back) return { was: back, aside: kept, files: back.drafts, filesAside: captureFiles() };
+    if (props.words) return { was: { text: props.words, notes: '', where: '', milestone: null, links: [] }, aside: kept, files: [], filesAside: captureFiles() };
+    return { was: kept, aside: kept?.before ?? null, files: captureFiles(), filesAside: [] };
   });
   const [text, setText] = useState(was?.text ?? '');
   const finder = slot ? slot.finder : props.finder;
@@ -408,7 +411,8 @@ export function Capture(props: {
     if (sched) say(SAY_WHEN_MS);
   };
   const [notes, setNotes] = useState(was?.notes ?? '');
-  const [drafts, setDrafts] = useState<NewAttachment[]>(was?.drafts ?? []);
+  const [drafts, setDrafts] = useState(filesWere);
+  useEffect(() => holdCaptureFiles(drafts.length ? drafts : filesAside), [drafts, filesAside]);
   // Web addresses in the name or description, offered as links one at a time, each taken or dismissed here: one taken
   // has the name as it was and as the site's name left it. Saved with the task, the links taken and every one answered.
   const [links, setLinks] = useState<Kept['links']>(was?.links ?? []);
@@ -429,9 +433,14 @@ export function Capture(props: {
     if (whole || notes.trim()) setKept({ ...keeping, text: whole, ...(aside ? { before: aside } : {}) });
     else if (kept !== aside) setKept(aside);
   }, [whole, notes, where, milestone, links, step, fields]);
+  /** Saved, cancelled, or a task picked in its place: what was put aside for it is what's kept. */
+  const letGo = () => {
+    setKept(aside);
+    holdCaptureFiles(filesAside);
+  };
   const cancel = () => {
     if (filing.current) return;
-    setKept(aside);
+    letGo();
     close();
   };
   const nameRef = useRef<HTMLInputElement>(null);
@@ -829,7 +838,7 @@ export function Capture(props: {
     }
     const done = await make.run(home);
     if (!done) return perf.cancel('capture.save');
-    setKept(aside);
+    letGo();
     sayMade(madeWords(done.home), { name: `Add ${kind}`, subject: { type: done.made.type, id: done.made.id }, ...done.undo });
     perf.stopAfterPaint('capture.save');
     close();
@@ -872,7 +881,7 @@ export function Capture(props: {
       return save.run(answered.length ? { ...task, link_offers_answered: answered.slice(-MAX_ANSWERED) } : task, attached, at, chosenWeek);
     });
     if (done === undefined) return perf.cancel('capture.save');
-    setKept(aside);
+    letGo();
     if (at) addedToWeek(weekStart(at.date));
     else if (chosenWeek) addedToWeek(addWeeks(thisWeek(clock), chosenWeek === 'next' ? 1 : 0));
     const { waiting, task: id, undo } = done;
@@ -959,7 +968,7 @@ export function Capture(props: {
   const pick = async (key: string) => {
     if (!finder || picking) return;
     setPicking(true);
-    if (await finder.pick(key)) setKept(aside);
+    if (await finder.pick(key)) letGo();
     else setPicking(false);
   };
   // The next address not yet answered here, once it's ended, while the task has room for another attachment.

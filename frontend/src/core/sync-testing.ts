@@ -136,6 +136,7 @@ export function noFiles(): Files {
     state: () => null,
     subscribe: () => () => undefined,
     retry: async () => undefined,
+    missing: async () => undefined,
     usage: async () => null,
     open: async () => Promise.reject(new OpenError('offline')),
     sweep: async () => 0,

@@ -95,6 +95,17 @@ describe('uploads', () => {
     expect(calls).toEqual([`grant ${here}`, `put https://bucket.example/u/abc/${here}`]);
   });
 
+  it('says one added here is lost as soon as its row finds no bytes, with no sync, and no one else\'s', async () => {
+    const { files, kept } = setup();
+    const id = await photo(kept, { bytes: false });
+    await files.missing(id);
+    expect(files.state(id)).toEqual({ kind: 'lost' });
+    const theirs = await photo(kept, { bytes: false });
+    await db.run(`UPDATE records SET clocks = replace(clocks, (SELECT value FROM meta WHERE key = '${META.deviceId}'), 'ffffffffffffffff') WHERE id = :id`, { id: theirs });
+    await files.missing(theirs);
+    expect(files.state(theirs)).toBeNull();
+  });
+
   it("doesn't call a photo lost while the store can't be read", async () => {
     const { files, kept, calls, store } = setup();
     const id = await photo(kept);

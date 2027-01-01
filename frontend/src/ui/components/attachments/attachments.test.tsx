@@ -9,6 +9,7 @@ import type { Writer } from '../../../core/records';
 import { noFiles } from '../../../core/sync-testing';
 import type { AppSync } from '../../../core/syncRunner';
 import type { Layout } from '../../app/registry';
+import { forgetHeldFiles } from '../../app/heldFiles';
 import { renderScreen } from '../../app/testing';
 import type { HarnessOptions } from '../../app/testing';
 
@@ -20,6 +21,7 @@ vi.mock('./photo', () => ({
 
 afterEach(() => {
   cleanup();
+  forgetHeldFiles();
   vi.restoreAllMocks();
 });
 
@@ -475,6 +477,20 @@ describe('attachments in the popup', () => {
     expect(said).toHaveBeenCalledWith('Reading a file kept here failed', expect.any(Error));
   });
 
+  it('looks whether a file added here is lost as its row shows, and not while the store cannot say', async () => {
+    const missing = vi.fn(async () => undefined);
+    const s = server();
+    Object.assign(s.sync.files, { missing });
+    const row = (w: Writer) => w.create('attachment', { task_id: 't1', kind: 'file', name: 'Lease.pdf', size: 3, type: 'application/pdf', sha256: 'x' }, 'a1');
+    await open({ sync: s.sync, seed: row });
+    await waitFor(() => expect(missing).toHaveBeenCalledWith('a1'));
+    missing.mockClear();
+    cleanup();
+    await open({ sync: s.sync, seed: (w) => w.create('attachment', { task_id: 't1', kind: 'file', name: 'Lease.pdf', size: 3, type: 'application/pdf', sha256: 'x', uploaded_at: '2026-11-02T19:00:00Z' }, 'a1') });
+    await screen.findByText(/^PDF/);
+    expect(missing).not.toHaveBeenCalled();
+  });
+
   it('says a photo and a file are lost, with nothing to retry', async () => {
     const { section } = await open({
       sync: server({ states: { a1: { kind: 'lost' }, a2: { kind: 'lost' } } }).sync,
@@ -759,6 +775,40 @@ describe("Capture's attachments", () => {
       // Kept, it closes as it always did.
       await userEvent.keyboard('{Escape}');
       await waitFor(() => expect(close).toHaveBeenCalled());
+    });
+
+    it(`a file picked in Capture is there when it opens again after closing, as what was typed is, until Cancel or a save (${layout})`, async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      const show = async () => {
+        cleanup();
+        const close = vi.fn();
+        const t = await renderScreen('capture', { layout, close, sync: server().sync, presentation: 'overlay', seed: (w) => setMeta(w.sql, META.lastSyncAt, '2026-11-02T19:00:00Z') });
+        return { t, close, capture: await screen.findByRole('dialog', { name: 'Capture' }) };
+      };
+      const details = (capture: HTMLElement) => userEvent.click(within(capture).getByRole('button', { name: 'Add details' }));
+      const held = (capture: HTMLElement) => within(capture).queryByRole('button', { name: 'Remove Hinge.jpg' });
+      const first = await show();
+      await userEvent.type(within(first.capture).getByRole('combobox', { name: /^Capture to/ }), 'Fix the gate');
+      await details(first.capture);
+      const section = within(first.capture).getByRole('region', { name: 'Attachments' });
+      await within(section).findByRole('button', { name: 'Add photo' });
+      fireEvent.change(within(section).getByLabelText('Add photo', { selector: 'input' }), { target: { files: [photoFile('Hinge.png')] } });
+      await within(section).findByText('Uploads when you save');
+      first.t.platform.files.put = () => Promise.reject(new Error('The store closed'));
+      await userEvent.click(within(first.capture).getByRole('button', { name: 'Save to Inbox' }));
+      expect(await screen.findByText("Couldn't save Hinge.jpg. Try again.")).toBeVisible();
+      await userEvent.keyboard('{Escape}');
+      await waitFor(() => expect(first.close).toHaveBeenCalled());
+
+      const second = await show();
+      expect(within(second.capture).getByRole('combobox', { name: /^Capture to/ })).toHaveValue('Fix the gate');
+      // Folded away or not, it's there, and its save has it.
+      if (!held(second.capture)) await details(second.capture);
+      expect(held(second.capture)).toBeVisible();
+      await userEvent.click(within(second.capture).getByRole('button', { name: 'Cancel' }));
+      const third = await show();
+      await details(third.capture);
+      expect(held(third.capture)).toBeNull();
     });
   }
 });

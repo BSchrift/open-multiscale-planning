@@ -3,9 +3,10 @@
 // at any point, back to where they were.
 
 import { useEffect, useRef, useState } from 'react';
-import { useNav } from '../../app/nav';
+import { AWAY, useNav } from '../../app/nav';
 import type { Layout } from '../../app/registry';
 import { useMutation, useStickyState } from '../../app/store';
+import { progressOf, showAgain, shownAgain } from '../../tour/progress';
 import { Button } from '../../components/ds/Button';
 import { CalendarHours } from './CalendarHours';
 import { Mind, useMind } from './Mind';
@@ -13,12 +14,39 @@ import type { Then } from './Mind';
 import { AGAIN, saveThoughts } from './thoughts';
 import type { Thought } from './thoughts';
 
+/**
+ * Connecting a calendar leaves the app in a browser, which then opens here again (app/nav.tsx), with the tutorial going on
+ * from the pages it had shown. Where the browser keeps nothing, it opens on Today.
+ */
+function leaveFor() {
+  try {
+    sessionStorage.setItem(AWAY, JSON.stringify(shownAgain()?.id === 'first-week' ? progressOf('first-week').pages : null));
+  } catch {
+    // What's typed is kept all the same (thoughts.ts).
+  }
+}
+/** The pages it had shown, if they've come back, and only the once. */
+function back(): string[] | null {
+  try {
+    const pages: unknown = JSON.parse(sessionStorage.getItem(AWAY) ?? 'null');
+    sessionStorage.removeItem(AWAY);
+    return Array.isArray(pages) ? pages : null;
+  } catch {
+    return null;
+  }
+}
+
 export function SetupAgain(props: { layout: Layout; close(): void }) {
   const { layout, close } = props;
   const nav = useNav();
   const [step, setStep] = useState<'hours' | 'mind'>('hours');
   const [, keep] = useStickyState(AGAIN, step);
   useEffect(() => keep(step), [keep, step]);
+  useEffect(() => {
+    const pages = back();
+    if (pages) showAgain('first-week', pages);
+    return () => void back();
+  }, []);
   const heading = useRef<HTMLHeadingElement>(null);
   const root = useRef<HTMLDivElement>(null);
   const thoughts = useMind();
@@ -52,7 +80,7 @@ export function SetupAgain(props: { layout: Layout; close(): void }) {
       <div className="scroll">
         <div className={`${layout === 'phone' ? 'stack setup' : 'wrap stack setup'}${step === 'mind' ? ' mindstep' : ''}`}>
           {step === 'hours' ? (
-            <CalendarHours layout={layout} heading={heading} onDone={() => setStep('mind')} />
+            <CalendarHours layout={layout} heading={heading} onConnect={leaveFor} onDone={() => setStep('mind')} />
           ) : (
             // There may be nothing to add, and there's planning to be shown all the same.
             <Mind {...thoughts} layout={layout} ready onBack={() => setStep('hours')} onDone={(then) => void leave(then)} />

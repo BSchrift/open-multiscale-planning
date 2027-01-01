@@ -17,7 +17,15 @@ export function useMind() {
   const [items, setItems] = useStickyState<Thought[]>(TYPED, []);
   const withLines = (text: string): Thought[] => [...items, ...linesOf(text).map((line) => ({ id: newId(clock), text: line }))];
   // The app can come without a press, as when signing in brings an account set up before.
-  useEffect(() => () => void saveLeft(db, clock), [db, clock]);
+  const here = useRef(false);
+  useEffect(() => {
+    here.current = true;
+    return () => {
+      here.current = false;
+      // Development runs this once as the page comes, too, and it's still there.
+      queueMicrotask(() => void (here.current || saveLeft(db, clock)));
+    };
+  }, [db, clock]);
   return {
     title,
     setTitle,

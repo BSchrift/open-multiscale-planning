@@ -229,6 +229,8 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
   // Another day of the week, on the phone's Today, has no now: nothing under way, next or free till then.
   const isToday = data.date === today(clock);
   const nextTagged = !!pd && isToday && !cur && !!nextUp && localDate(nextUp.start, zone) === data.date ? nextUp.id : null;
+  // What the tour says to tap to start: this one or the next, and none once one's going.
+  const toStart = cur ? (cur.started_at ? null : cur.id) : nextTagged;
   const records = {
     tasks: new Map(data.tasks.map((t) => [t.id, t])),
     projects: new Map(data.projects.map((p) => [p.id, p])),
@@ -824,7 +826,7 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
                 : { type: 'button' as const })}
               {...opens}
               data-block={i.block.id}
-              data-tour={phone && (i.cur || nextTagged === i.id) ? 'today-now' : undefined}
+              data-tour={phone && toStart === i.id ? 'today-now' : undefined}
               title={i.time}
               style={{ ...style, ...area }}
               aria-label={pd?.selected === i.id && !inLane(i) ? `${alt(i)} Selected.` : alt(i)}
@@ -1076,7 +1078,7 @@ export function DayTimeline(props: { data: DayData; events: readonly CalendarEve
           // The block's own button stays the same element as it's selected, so focus stays on it: a row's face, or over
           // its card, under the card's buttons.
           return (
-            <div key={i.id} className={`tlrow${sel ? (lane ? ' tlsel tlin' : ' tlsel') : ''}`} data-tour={i.cur || nextTagged === i.id ? 'today-now' : undefined} {...mark(k)}>
+            <div key={i.id} className={`tlrow${sel ? (lane ? ' tlsel tlin' : ' tlsel') : ''}`} data-tour={toStart === i.id ? 'today-now' : undefined} {...mark(k)}>
               {timeCol(formatTime(i.start, zone), true)}
               <div className={`tlcard ${blockClass(look, state)}${i.tags?.veiled ? ' veiled' : ''}${sel ? ` cev raised r-${raise}${lane ? ' inlane' : ''}` : ''}`} data-raised={sel ? b.id : undefined}>
                 <button

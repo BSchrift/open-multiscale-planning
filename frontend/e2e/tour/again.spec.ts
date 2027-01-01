@@ -239,18 +239,22 @@ test('goes through Process each time, and only what they choose there changes', 
   expect(await kept(page)).toEqual(before);
 });
 
-test('begins around the app on Today whatever is on it: nothing, or something now with its time going', async ({ page }, info) => {
+test('begins around the app on Today whatever is on it, and points at a task to start only while none is going', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
+  test.setTimeout(90_000);
   await page.clock.install({ time: new Date(HISTORY.now) });
   await openSeeded(page, [{ type: 'task', id: 'draft', fields: { kind: 'one_off', title: 'Draft the letter', estimate_min: 60 } }]);
-  await settings(page, phone);
-  await show(page, 'around');
-  await at(page, 'capture');
-  await skip(page);
-  await seed(page, [{ type: 'time_block', id: 'now', fields: { task_id: 'draft', start: '2026-11-04T17:45:00Z', end: '2026-11-04T18:45:00Z', tz: HISTORY.zone, started_at: '2026-11-04T17:45:00Z' } }]);
-  await settings(page, phone);
-  await show(page, 'around');
-  expect(await through(page)).toEqual(['today-now', ...AROUND]);
+  const block = (fields: Record<string, string>) => seed(page, [{ type: 'time_block', id: 'now', fields: { task_id: 'draft', tz: HISTORY.zone, ...fields } }]);
+  const around = async () => {
+    await settings(page, phone);
+    await show(page, 'around');
+    return through(page);
+  };
+  expect(await around()).toEqual(AROUND);
+  await block({ start: '2026-11-04T19:00:00Z', end: '2026-11-04T20:00:00Z' });
+  expect(await around()).toEqual(['today-now', ...AROUND]);
+  await block({ start: '2026-11-04T17:45:00Z', end: '2026-11-04T18:45:00Z', started_at: '2026-11-04T17:45:00Z' });
+  expect(await around()).toEqual(AROUND);
 });
 
 test('starts all three over in turn, as for somebody new, with what they type kept', async ({ page }, info) => {
@@ -298,6 +302,49 @@ test("puts what's typed in the Inbox when the page goes before they've left", as
   await page.waitForTimeout(1200);
   await gone(page);
   expect(await page.evaluate(() => Object.keys(localStorage).filter((key) => /tour|setup/.test(key)))).toEqual([]);
+});
+
+test('comes back from connecting the calendar to where it was, with what was typed still there', async ({ page }, info) => {
+  test.skip(onMac, "the Mac app's build can't be made to look signed in, and connects in a browser of its own");
+  await signedIn(page);
+  await page.route(/\/src\/core\/syncRunner\.ts(\?.*)?$/, async (route) => {
+    const response = await route.fetch();
+    const body = (await response.text()).replace(/async connectCalendar\(\)\s*\{/, (m) => `${m}\n  window.location.href = '/google-consent'; return;`);
+    await route.fulfill({ response, body });
+  });
+  await page.route('**/google-consent', (route) => route.fulfill({ contentType: 'text/html', body: '<a href="/">Allow</a>' }));
+  await used(page, info.project.name === 'phone');
+  await show(page, 'first-week');
+  expect(await through(page)).toEqual(['hours-calendar', 'hours-free']);
+  await press(page, 'Continue');
+  expect(await through(page)).toEqual(['mind-add']);
+  await page.keyboard.type('Book the boiler service');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Call the plumber');
+  await press(page, 'Back');
+  await press(page, 'Connect');
+  await page.getByRole('link', { name: 'Allow' }).click();
+
+  await expect(page.getByRole('heading', { name: 'Calendar and hours' })).toBeVisible();
+  await seed(page, [{ type: 'calendar', id: 'calendar', fields: { connected: true } }]);
+  await expect(page.getByText('Connected', { exact: true })).toBeVisible();
+  await press(page, 'Continue');
+  await expect(page.getByText('Book the boiler service')).toBeVisible();
+  await expect(page.getByRole('textbox', { name: "What's on your mind?" })).toHaveValue('Call the plumber');
+  // Each of setup's pages has been shown, so the next is planning's.
+  await page.waitForTimeout(1200);
+  await gone(page);
+  await press(page, 'Start planning');
+  expect(await through(page)).toEqual(['week-steps', 'inbox-process']);
+  await expect(page.getByRole('button', { name: 'Process 2 items' })).toBeVisible();
+  await press(page, 'Save and exit');
+  await expect(rows(page)).toBeVisible();
+  // Only the once: opened again, the app is on Today as ever.
+  await page.waitForTimeout(600);
+  await page.goto('/');
+  await expect(nav(page).getByRole('button', { name: /^Today/ })).toHaveAttribute('aria-current', 'page');
+  await page.waitForTimeout(1200);
+  await gone(page);
 });
 
 test('says the calendar is connected already', async ({ page }, info) => {

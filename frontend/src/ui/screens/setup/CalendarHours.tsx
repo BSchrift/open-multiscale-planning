@@ -13,7 +13,7 @@ import { Button } from '../../components/ds/Button';
 import { UnavailableList } from '../settings/Availability';
 import { useCalendarCall } from '../settings/useCalendarCall';
 
-export function CalendarHours(props: { layout: Layout; heading: RefObject<HTMLHeadingElement | null>; /** Not there where there's no page before it. */ onBack?: (() => void) | undefined; onDone(): void }) {
+export function CalendarHours(props: { layout: Layout; heading: RefObject<HTMLHeadingElement | null>; /** Not there where there's no page before it. */ onBack?: (() => void) | undefined; /** Before connecting, which in a browser leaves the app. */ onConnect?: (() => void) | undefined; onDone(): void }) {
   const { layout } = props;
   const phone = layout === 'phone';
   const { sync, clock } = useApp();
@@ -51,7 +51,14 @@ export function CalendarHours(props: { layout: Layout; heading: RefObject<HTMLHe
           <div className="card stack8">
             <p>Connect it to plan around your events and see your blocks in Google.</p>
             <div className="row">
-              <Button type="button" disabled={busy} onClick={() => sync && void call(sync.connectCalendar)}>
+              <Button
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  props.onConnect?.();
+                  if (sync) void call(sync.connectCalendar);
+                }}
+              >
                 Connect
               </Button>
               {/* "Skip for now", as Today's Connect card says it. Its section goes, so focus moves to the next one. */}

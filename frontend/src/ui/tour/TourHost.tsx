@@ -189,11 +189,13 @@ export default function TourHost({ setup }: { setup?: boolean | undefined }) {
     if (planned.current && !flow && shownAgain()?.id !== 'around') endAgain();
     planned.current = !!flow;
   }, [flow]);
+  // Setup's pages save what's typed on them as they go, open again too.
+  const typing = setup || flow?.area === 'setup';
   useEffect(() => {
     if (setup) return;
     setupPassed();
-    void saveLeft(db, time).then(() => tourIs({}));
-  }, [setup, db, time]);
+    if (!typing) void saveLeft(db, time).then(() => tourIs({}));
+  }, [setup, typing, db, time]);
   useEffect(() => {
     if (now) return;
     let stop = false;

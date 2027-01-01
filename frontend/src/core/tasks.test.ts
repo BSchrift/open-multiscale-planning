@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { backlogId } from './backlog';
 import { fixedClock, formatClock } from './clock';
 import { dayFields } from './dayList';
-import { applyPlanChange, gatherPlans, markMilestoneDone } from './plan';
+import { applyPlanChange } from './plan';
 import type { PlanChange } from './plan';
 import { finishedTasks } from './queries';
 import { applyRemote, getRecord, listRecords, transact } from './records';
@@ -16,11 +16,9 @@ import {
   makeHome,
   retickOneOff,
   saveTask,
-  scheduledWork,
   shortenEstimate,
   tickOneOff,
   undoHome,
-  undoProjectChange,
   untickOneOff,
 } from './tasks';
 import type { Home, Made } from './tasks';
@@ -526,35 +524,6 @@ describe('deleteGoal', () => {
     expect((await getRecord(db, 'time_block', 'pr-future'))?.cancelled).toBeNull();
     expect((await getRecord(db, 'week_pick', 'pick:2026-11-02:t'))?.deleted_at).toBeNull();
     expect((await goalContents(db, 'g')).projects).toHaveLength(2);
-  });
-});
-
-describe('undoProjectChange', () => {
-  it('days later gives back only what is still ahead: a block whose time has passed and a past week pick stay freed', async () => {
-    const { clock, db } = await setup();
-    await transact(db, clock, async (w) => {
-      await w.create('project', { title: 'Write the report', state: 'active', start: '2026-10-01', end: '2026-12-31' }, 'p');
-      await w.create('milestone', { project_id: 'p', title: 'First draft', due: '2026-11-20' }, 'm');
-      await w.set('task', 't', { milestone_id: 'm' });
-      await w.create('time_block', { task_id: 't', start: '2026-11-16T09:00:00Z', end: '2026-11-16T10:00:00Z', tz: 'UTC' }, 'later');
-    });
-    const load = async () => gatherPlans(await listRecords(db, 'project'), await listRecords(db, 'milestone'), await listRecords(db, 'task'))[0]!;
-    const ctx = { settings: { plan_cadence: null, plan_stretch: {} }, clock };
-    const before = await load();
-    await transact(db, clock, async (w) => applyPlanChange(w, markMilestoneDone(before, 'm', await scheduledWork(w.sql, ['t'], clock), ctx)));
-    expect((await getRecord(db, 'time_block', 'future'))?.cancelled).toBe(true);
-    expect((await getRecord(db, 'time_block', 'later'))?.cancelled).toBe(true);
-
-    clock.set('2026-11-10T12:00:00Z'); // The next Tuesday: Thursday's block has passed and last week is over.
-    const after = await load();
-    await transact(db, clock, (w) => undoProjectChange(w, after, clock));
-    expect((await getRecord(db, 'task', 't'))?.done_at).toBeNull();
-    expect((await getRecord(db, 'milestone', 'm'))?.met_at).toBeNull();
-    expect((await getRecord(db, 'project', 'p'))?.slip_log).toEqual([]);
-    expect((await getRecord(db, 'time_block', 'future'))?.cancelled).toBe(true);
-    expect((await getRecord(db, 'time_block', 'later'))?.cancelled).toBeNull();
-    expect((await getRecord(db, 'week_pick', 'pick:2026-11-02:t'))?.deleted_at).toBe(NOW);
-    expect((await getRecord(db, 'week_pick', 'pick:2026-11-09:t'))?.deleted_at).toBeNull();
   });
 });
 

@@ -1,0 +1,1 @@
+Changes to a project and its milestones now say so at the bottom of the screen, with Undo.

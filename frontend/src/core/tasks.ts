@@ -6,8 +6,8 @@ import { backlogId, fileToBacklog, isBacklog } from './backlog';
 import type { Clock } from './clock';
 import { formatDate, instantMs, localDate, nowInstant, thisWeek, today, weekStart } from './dates';
 import type { Params, Sql } from './db';
-import { applyPlanChange, restoreProject, undoLastChange } from './plan';
-import type { PlanChange, ProjectPlan, RecordWrite, ScheduledWork } from './plan';
+import { applyPlanChange, restoreProject } from './plan';
+import type { PlanChange, RecordWrite, ScheduledWork } from './plan';
 import { isLater, laterUntil } from './later';
 import { futureBlocks, futurePicks, laterTask, tasksOfProject } from './queries';
 import { getRecord, listRecords, weekPickId } from './records';
@@ -369,15 +369,6 @@ export async function unmarkDone(w: Writer, taskId: string, clock: Clock, marked
   const last = finishes.find((c) => !c.deleted_at);
   if (last) return untickOneOff(w, last.id, clock);
   return applyPlanChange(w, { writes: [{ type: 'task', id: taskId, fields: { done_at: null } }] });
-}
-
-/**
- * Undo on a project's change line, which can come days later. Like an untick, it gives back only blocks still ahead and
- * picks from this week on, so time that has passed doesn't come back as a missed block. Returns the reverse.
- */
-export async function undoProjectChange(w: Writer, plan: ProjectPlan, clock: Clock): Promise<PlanChange> {
-  const undo = undoLastChange(plan);
-  return undo ? applyPlanChange(w, { writes: await stillAhead(w, undo.writes, clock) }) : { writes: [] };
 }
 
 /** A goal for a new project or practice: one there is, or a new one by its name. */

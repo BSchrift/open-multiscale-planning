@@ -2,16 +2,18 @@
 // one's, opened from Send to (PlaceField) or Make it a…. On desktop it's a popover under the row or field, or over it
 // where there's no room below, and on phone a sheet named for the task or the field, as Belongs to's.
 // Search is a combobox over the list, focused on desktop. Nothing is lit as it opens: the arrows or typing light a row,
-// and the place the row has now is ticked, the only one selected. Mark done and Delete stay pinned at the foot. Picking
-// a place closes the list and gives focus back to the row; Esc closes just the list. Typing finds each word from a
-// word's start (core/search.ts).
+// and the place the row has now is ticked, the only one selected. A closing project's list keeps Mark done at its head and
+// Delete at its foot, with the places scrolling between; at the accessibility text sizes the two would leave the places no
+// room, so there all of it scrolls. Picking a place closes the list and gives focus back to the row; Esc closes just the
+// list. Typing finds each word from a word's start (core/search.ts).
 
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties, KeyboardEvent, ReactNode } from 'react';
 import { matcher } from '../../../core/search';
+import { useLargeText } from '../../app/largeText';
 import { useApp } from '../../app/store';
 import { Icon } from '../ds/Icon';
-import { count, mark, optionId, RowName, SearchList, step } from '../SearchList';
+import { count, drawn, mark, optionId, RowName, SearchList, step } from '../SearchList';
 import type { Choice, ChoiceGroup } from '../SearchList';
 import { Sheet } from '../Sheet';
 import { useDialogFocus } from '../useDialogFocus';
@@ -25,8 +27,8 @@ export interface PlaceOption {
   shown?: string;
   /** What a screen reader hears, if not its label: "Lay the base, in Build the garden shed". */
   said?: string;
-  /** A project's mark before it, or in line with its project's name. */
-  kind?: 'project' | 'milestone';
+  /** A project's mark before it, or in line with its project's name, or the check mark Mark done's buttons have. */
+  kind?: 'project' | 'milestone' | 'done';
   /** Its project's key, for a milestone. */
   under?: string;
   /** When its project is, such as This stretch, after its name. A milestone under its project leaves it to the project. */
@@ -38,7 +40,7 @@ export interface PlaceOption {
 export interface PlaceGroup {
   key: string;
   label?: string;
-  pinned?: boolean;
+  pinned?: 'head' | 'foot';
   options: readonly PlaceOption[];
 }
 
@@ -55,6 +57,7 @@ export function PlacePicker(props: {
 }) {
   const { layout } = useApp();
   const phone = layout === 'phone';
+  const large = useLargeText();
   const listId = useId();
   const [q, setQ] = useState('');
   const [at, setAt] = useState<number | null>(null);
@@ -67,13 +70,12 @@ export function PlacePicker(props: {
       return {
         key: g.key,
         ...(g.label ? { label: g.label } : {}),
-        ...(g.pinned ? { pinned: true } : {}),
+        ...(g.pinned ? { pinned: g.pinned } : {}),
         choices: found.map((o) => choice(o, typed, !o.under || found.some((p) => p.key === o.under))),
       };
     })
     .filter((g) => g.choices.length);
-  // In the order SearchList draws them: the pinned group last.
-  const choices = [...groups.filter((g) => !g.pinned), ...groups.filter((g) => g.pinned)].flatMap((g) => g.choices);
+  const choices = drawn(groups).flatMap((g) => g.choices);
   const lit = at ?? (typed ? step(choices, -1, 1) : -1);
 
   const close = () => {
@@ -135,7 +137,7 @@ export function PlacePicker(props: {
 
   if (phone) {
     return (
-      <Sheet label={props.label} tall className="pksheet plsheet" onClose={close}>
+      <Sheet label={props.label} tall className={`pksheet plsheet${large ? ' whole' : ''}`} onClose={close}>
         {body}
       </Sheet>
     );
@@ -152,9 +154,9 @@ function choice(o: PlaceOption, typed: string, under: boolean): Choice {
   return {
     key: o.key,
     said: [under ? (o.said ?? o.label) : o.label, when].filter(Boolean).join(', '),
-    className: [o.kind === 'milestone' ? 'ind' : '', o.danger ? 'del' : ''].filter(Boolean).join(' '),
+    className: [o.kind === 'milestone' ? 'ind' : '', o.kind === 'done' ? 'did' : '', o.danger ? 'del' : ''].filter(Boolean).join(' '),
     body: (
-      <RowName mark={o.kind === 'project' && <span className="projmark" />} end={when}>
+      <RowName mark={o.kind === 'done' ? <Icon name="done" size={16} /> : o.kind === 'project' && <span className="projmark" />} end={when}>
         {mark(under ? (o.shown ?? o.label) : o.label, typed)}
       </RowName>
     ),

@@ -7,8 +7,8 @@ import type { UndoStep } from '../../app/undoHistory';
 import { useApp, useMutation } from '../../app/store';
 import { useToast } from '../Toast';
 
-/** A toast with Undo, and the step's name and subject for the undo history. */
-type Said = { message?: undefined } | { message: string; name: string; subject: UndoStep['subject'] };
+/** A toast with Undo, and the step's name and subject for the undo history. `focusUndo` is for a control that goes with its change. */
+type Said = { message?: undefined } | { message: string; name: string; subject: UndoStep['subject']; focusUndo?: boolean };
 
 /**
  * Writes a plan change in one transaction and resolves to its exact reverse, with what it wrote. Pass the ids of tasks
@@ -23,7 +23,7 @@ export function usePlanChange() {
   return useCallback(
     async (make: (work: ScheduledWork) => PlanChange, options: { closing?: readonly string[] } & Said = {}) => {
       const done = await run(make, options.closing ?? []);
-      if (done && options.message) toast.show(options.message, { step: { name: options.name, subject: options.subject, ...done } });
+      if (done && options.message) toast.show(options.message, { step: { name: options.name, subject: options.subject, ...done }, ...(options.focusUndo ? { focusUndo: true } : {}) });
       return done;
     },
     [run, toast],

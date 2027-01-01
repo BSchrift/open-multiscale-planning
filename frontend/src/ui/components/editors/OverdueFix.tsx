@@ -1,9 +1,9 @@
-// An overdue milestone asks one question: move its date, drop it, or mark it done. Every answer can be undone from
-// the project's change line.
+// An overdue milestone asks one question: move its date, drop it, or mark it done. The question goes with its answer,
+// whose toast has Undo.
 
 import { useId, useState } from 'react';
 import type { ReactNode } from 'react';
-import { addDays, today } from '../../../core/dates';
+import { addDays, formatDate, today } from '../../../core/dates';
 import { markMilestoneDone, moveMilestone } from '../../../core/plan';
 import type { PlanContext, ProjectPlan } from '../../../core/plan';
 import { fixSummary, previewMove, status, withStatusLine } from '../../../core/status';
@@ -43,6 +43,8 @@ export function OverdueQuestion(props: { plan: ProjectPlan; ctx: PlanContext; mi
     </div>
   );
 
+  const said = (message: string, name: string) => ({ message, name, subject: { type: 'milestone' as const, id: m.id }, focusUndo: true });
+  const ticked = open.length ? `, and ticked ${open.length} ${open.length === 1 ? 'task' : 'tasks'}` : '';
   const saved = (reverse: unknown) => {
     if (reverse) props.onSaved?.();
   };
@@ -64,7 +66,7 @@ export function OverdueQuestion(props: { plan: ProjectPlan; ctx: PlanContext; mi
             <Button
               size="compact"
               type="button"
-              onClick={() => apply((work) => withStatusLine(plan, markMilestoneDone(plan, milestoneId, work, ctx), ctx), { closing: open }).then(saved)}
+              onClick={() => apply((work) => withStatusLine(plan, markMilestoneDone(plan, milestoneId, work, ctx), ctx), { closing: open, ...said(`Marked ${m.title} done${ticked}.`, 'Mark done') }).then(saved)}
             >
               {f.markLabel}
             </Button>
@@ -100,7 +102,7 @@ export function OverdueQuestion(props: { plan: ProjectPlan; ctx: PlanContext; mi
               variant="primary" size="compact"
               type="button"
               disabled={!move.valid}
-              onClick={() => apply(() => withStatusLine(plan, moveMilestone(plan, milestoneId, date, ctx), ctx)).then(saved)}
+              onClick={() => apply(() => withStatusLine(plan, moveMilestone(plan, milestoneId, date, ctx), ctx), said(`${m.title} now due ${formatDate(date)}.`, 'Update date')).then(saved)}
             >
               {move.moveLabel}
             </Button>

@@ -4,7 +4,7 @@
 import { expect, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
 import { openProject } from './journeys/journey';
-import { openInGoal, openSeeded, planStretch, readRecord, startPlanningOnToday } from './seed';
+import { expectOnTop, expectTapTarget, openInGoal, openSeeded, planStretch, readRecord, startPlanningOnToday, textSize } from './seed';
 import type { Seed } from './seed';
 
 test.use({ timezoneId: 'America/Los_Angeles' });
@@ -148,4 +148,60 @@ test('the list of places keeps a long name beside its mark, says when each proje
     for (const r of drawn) expect(r).toEqual({ left: drawn[0]!.left, beside: true, within: true });
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/places${typed && '-typed'}-${info.project.name}.png` });
   }
+});
+
+// The owner's picture (Jan 1): with a dozen projects neither Mark done nor Delete was on the phone's screen, since the whole
+// list scrolled there, Mark done and Delete with it.
+test('Mark done heads the list of places and Delete ends it, both in sight however many places scroll between', async ({ page }, info) => {
+  const phone = info.project.name === 'phone';
+  await page.clock.install({ time: NOW });
+  const many = Array.from({ length: 12 }, (_, i): Seed[] => [
+    { type: 'project', id: `p${i}`, fields: { objective_id: 'home', title: `Another project, number ${i + 1}`, state: 'active', start: '2026-10-01', end: '2026-12-20' } },
+    { type: 'milestone', id: `p${i}m`, fields: { project_id: `p${i}`, title: `Its milestone, number ${i + 1}` } },
+  ]).flat();
+  await openSeeded(page, [...records, ...many]);
+  const scope = await openProject(page, phone, 'Home', 'Kitchen renovation');
+  await scope.getByRole('button', { name: /^Mark (project )?done/ }).first().click();
+  const dialog = page.getByRole('dialog', { name: 'Mark Kitchen renovation done?' });
+  for (const row of ['All 4 tasks', 'Measure the walls']) {
+    await dialog.getByRole('button', { name: new RegExp(`^${row},`) }).click();
+    const list = page.getByRole('listbox', { name: 'Places' });
+    const search = page.getByRole('combobox', { name: 'Search places' });
+    const [mark, del, last] = [list.getByRole('option', { name: 'Mark done' }), list.getByRole('option', { name: 'Delete' }), list.getByRole('option', { name: /^Its milestone, number 12/ })];
+    const ends = async () => {
+      for (const option of [mark, del]) {
+        await expect(option).toBeInViewport({ ratio: 1 });
+        await expectOnTop(option);
+        if (phone) await expectTapTarget(option);
+      }
+      const box = async (l: Locator) => (await l.boundingBox())!;
+      expect((await box(mark)).y).toBeGreaterThanOrEqual((await box(search)).y + (await box(search)).height);
+      expect((await box(del)).y).toBeGreaterThan((await box(mark)).y + (await box(mark)).height);
+    };
+    await ends();
+    await expect(last).not.toBeInViewport();
+    await last.scrollIntoViewIfNeeded();
+    await expect(last).toBeInViewport();
+    await ends();
+    await search.press('ArrowDown');
+    await expect(search).toHaveAttribute('aria-activedescendant', (await mark.getAttribute('id'))!);
+    await mark.click();
+    await expect(dialog.getByRole('button', { name: new RegExp(`^${row},.* Mark done$`) })).toBeVisible();
+  }
+
+  if (!phone) return;
+  // At the largest text on the smallest phone the two would leave the places no room, so all of it scrolls: Mark done first
+  // as it opens, every place in reach, and Delete at its end.
+  await page.setViewportSize({ width: 320, height: 568 });
+  await textSize(page, 53);
+  await dialog.getByRole('button', { name: /^Ask neighbours/ }).click();
+  const list = page.getByRole('listbox', { name: 'Places' });
+  await expect(list.getByRole('option', { name: 'Mark done' })).toBeInViewport();
+  for (const name of [/^Its milestone, number 12/, 'Delete']) {
+    const option = list.getByRole('option', { name });
+    await option.scrollIntoViewIfNeeded();
+    await expect(option).toBeInViewport({ ratio: 0.5 });
+  }
+  await list.getByRole('option', { name: 'Delete' }).click();
+  await expect(dialog.getByRole('button', { name: /^Ask neighbours.* Delete$/ })).toBeVisible();
 });

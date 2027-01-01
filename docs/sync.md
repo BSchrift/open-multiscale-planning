@@ -7,8 +7,8 @@ date or a state. It doesn't suit a list two devices each add to, since the later
 
 A project's replanning log, `slip_log`, is one such list: one field holding every entry. When two devices replan a
 project while one is offline, the later device's log wins and the other's entries are lost. So the log is history
-only. It gives the lines a project shows, its slip figures, and the Undo for the latest change, and a rare lost entry
-costs one of those.
+only. It gives a project's slip figures, and lets Unmark done and Restore put back all of a close that's still its last
+entry, and a rare lost entry costs one of those.
 
 What a feature has to read back is kept on the records the change touched, where last writer wins is right:
 

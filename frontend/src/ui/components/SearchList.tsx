@@ -2,7 +2,7 @@
 // headings, with the row Enter takes lit and the letters typed in bold. The field stays the caller's, since each one
 // types and keys differently: it points at the lit row with aria-activedescendant (optionId) and moves it with step.
 // A row that can't be chosen here is greyed, says why, and the arrows pass over it. A list that says what something has
-// now (current) opens with nothing lit and ticks that choice instead, and a group can stay pinned at its foot. A row can
+// now (current) opens with nothing lit and ticks that choice instead, and a group can stay pinned at its head or foot. A row can
 // have a second cell, such as Pick's week chip, which does something of its own: the list is then a grid of rows, as a
 // listbox's options can't hold a control, and the field's Left and Right reach the cell (cellId).
 
@@ -29,8 +29,8 @@ export interface ChoiceGroup {
   key: string;
   /** Its heading, and the group's name for a screen reader. None for rows that head the list. */
   label?: string;
-  /** Kept at the foot under a rule, while the groups above it scroll. */
-  pinned?: boolean;
+  /** Kept at the head over a rule, or at the foot under one, while the other groups scroll between. */
+  pinned?: 'head' | 'foot';
   choices: readonly Choice[];
 }
 
@@ -72,6 +72,9 @@ export function RowName(props: { mark?: ReactNode; children: ReactNode; end?: Re
     </>
   );
 }
+
+/** Groups in the order they're drawn, so the arrows go as the eye does: a head's first, then those that scroll, then a foot's. */
+export const drawn = <G extends Pick<ChoiceGroup, 'pinned'>>(groups: readonly G[]): G[] => (['head', undefined, 'foot'] as const).flatMap((at) => groups.filter((g) => g.pinned === at));
 
 export const count = (n: number) => (n === 0 ? 'No matches' : n === 1 ? '1 match' : `${n} matches`);
 
@@ -162,24 +165,26 @@ export function SearchList(props: {
   };
   const group = (g: ChoiceGroup) =>
     g.label ? (
-      <div key={g.key} role={grid ? 'rowgroup' : 'group'} aria-label={g.label} className={g.pinned ? 'pkpinned' : undefined}>
+      <div key={g.key} role={grid ? 'rowgroup' : 'group'} aria-label={g.label} className={g.pinned && `pkpinned ${g.pinned}`}>
         <div className="pkhead" aria-hidden="true">
           {g.label}
         </div>
         {g.choices.map(row)}
       </div>
     ) : g.pinned ? (
-      <div key={g.key} role="presentation" className="pkpinned">
+      <div key={g.key} role="presentation" className={`pkpinned ${g.pinned}`}>
         {g.choices.map(row)}
       </div>
     ) : (
       <Fragment key={g.key}>{g.choices.map(row)}</Fragment>
     );
-  const pinned = props.groups.filter((g) => g.pinned && g.choices.length);
-  const rest = props.groups.filter((g) => !g.pinned);
+  const at = (pinned?: 'head' | 'foot') => props.groups.filter((g) => g.pinned === pinned && g.choices.length);
+  const [head, rest, foot] = [at('head'), at(), at('foot')];
+  const pinned = head.length + foot.length > 0;
   return (
-    <div id={id} className={`pkopts${pinned.length ? ' haspinned' : ''}`} role={grid ? 'grid' : 'listbox'} aria-label={props.label}>
-      {pinned.length ? (
+    <div id={id} className={`pkopts${pinned ? ' haspinned' : ''}`} role={grid ? 'grid' : 'listbox'} aria-label={props.label}>
+      {head.map(group)}
+      {pinned ? (
         <div className="pkscroll" role="presentation">
           {rest.map(group)}
           {props.children}
@@ -190,7 +195,7 @@ export function SearchList(props: {
           {props.children}
         </>
       )}
-      {pinned.map(group)}
+      {foot.map(group)}
     </div>
   );
 }

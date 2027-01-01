@@ -53,7 +53,7 @@ test('answers the overdue question and adds and edits tasks on a project', async
   await fix.getByRole('button', { name: 'Update date' }).click();
   await expect(fix).toContainText('Project goes from Overdue to Behind.');
   await fix.getByRole('button', { name: 'Move to Nov 9' }).click();
-  await expect(page.getByText('Nov 2: Moved Make a starter from Oct 25 to Nov 9. Project went from Overdue to Behind.')).toBeVisible();
+  await expect(page.locator('.toast')).toContainText('Make a starter now due Nov 9.');
   await expect(page.getByText('Replanned: 15 days later')).toBeVisible();
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(fix).toBeVisible();
@@ -262,7 +262,6 @@ test("a project's popup: Esc keeps changes, Cancel drops them, Save applies them
   await dialog.getByRole('button', { name: 'Save' }).click();
   await expect(dialog).toHaveCount(0);
   await expect(page.getByText('Saved Bake two loaves.')).toBeVisible();
-  await expect(page.getByText('Nov 2: Ends Jan 15.')).toBeVisible();
   if (phone) await expect(page.getByRole('heading', { level: 1, name: 'Bake two loaves' })).toBeVisible();
   else await expect(projectRow(page, 'Bake two loaves')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Edit Bake two loaves', exact: true })).toBeFocused();

@@ -106,7 +106,7 @@ export async function addMilestones(page: Page | Locator, milestones: readonly {
     await editor.getByLabel('Name').fill(m.name);
     await editor.getByLabel('Due date').fill(m.due);
     await editor.getByRole('button', { name: 'Add', exact: true }).click();
-    await expect(editor.getByRole('status')).toHaveText(`Added ${m.name}.`);
+    await expect(pageOf(page).locator('.toast')).toContainText(`Added ${m.name}.`);
   }
   await editor.getByRole('button', { name: 'Close' }).click();
   await expect(editor).toHaveCount(0);

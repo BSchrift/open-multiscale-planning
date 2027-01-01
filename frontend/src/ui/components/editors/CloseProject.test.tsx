@@ -68,7 +68,7 @@ describe('Mark done or Drop with open tasks', () => {
     expect(within(dialog).getByRole('button', { name: 'Yes, mark done' })).not.toHaveClass('danger');
   });
 
-  it("lists the goal's backlog, One offs, the Inbox and other projects with their milestones, then Mark done and Delete, with nothing lit", async () => {
+  it("lists Mark done, then the goal's backlog, One offs, the Inbox and other projects with their milestones, then Delete, with nothing lit", async () => {
     const { dialog } = await ask();
     await userEvent.click(row(dialog, 'Measure the walls'));
     const picker = screen.getByRole('dialog', { name: 'Measure the walls' });
@@ -80,12 +80,12 @@ describe('Mark done or Drop with open tasks', () => {
     const listbox = within(picker).getByRole('listbox', { name: 'Places' });
     expect(search).toHaveAttribute('aria-controls', listbox.id);
     expect(within(listbox).getAllByRole('option').map((o) => o.getAttribute('aria-label'))).toEqual([
+      'Mark done',
       'Home, No project',
       'One offs',
       'Inbox',
       'Build the garden shed, Next stretch',
       'Lay the base, in Build the garden shed',
-      'Mark done',
       'Delete',
     ]);
     // The project being closed isn't a place for its own tasks.
@@ -94,7 +94,13 @@ describe('Mark done or Drop with open tasks', () => {
     expect(search).not.toHaveAttribute('aria-activedescendant');
     expect(within(listbox).queryAllByRole('option', { selected: true })).toEqual([]);
     expect(within(listbox).getByRole('option', { name: 'Delete' })).toHaveClass('del');
-    // The arrows light a row, which Enter takes.
+    // Mark done has its buttons' check mark, and neither it nor Delete scrolls with the places.
+    const [mark, del, home] = ['Mark done', 'Delete', 'Home, No project'].map((name) => within(listbox).getByRole('option', { name }));
+    expect(mark!.querySelector('[data-icon="done"]')).not.toBeNull();
+    expect([mark, del, home].map((o) => !!o!.closest('.pkscroll'))).toEqual([false, false, true]);
+    // The arrows light a row, Mark done first, which Enter takes.
+    await userEvent.keyboard('{ArrowDown}');
+    expect(search).toHaveAttribute('aria-activedescendant', mark!.id);
     await userEvent.keyboard('{ArrowDown}{ArrowDown}');
     expect(search).toHaveAttribute('aria-activedescendant', within(listbox).getByRole('option', { name: 'One offs' }).id);
     await userEvent.keyboard('{Enter}');
@@ -120,6 +126,10 @@ describe('Mark done or Drop with open tasks', () => {
     await userEvent.keyboard('garden la');
     expect(places().map((o) => o.getAttribute('aria-label'))).toEqual(['Build the garden shed, Lay the base, Next stretch']);
     expect([...places()[0]!.querySelectorAll('b')].map((b) => b.textContent)).toEqual(['garden', 'La']);
+    // Mark done is found by its name as the places are.
+    await userEvent.clear(screen.getByRole('combobox', { name: 'Search places' }));
+    await userEvent.keyboard('mark{Enter}');
+    expect(row(dialog, 'Measure the walls')).toHaveAccessibleName('Measure the walls, 1 hour, Mark done');
   });
 
   it('typing a project’s name lists it with its mark and when it is, its milestones in line under it; one found alone is named in full', async () => {
@@ -146,7 +156,7 @@ describe('Mark done or Drop with open tasks', () => {
     const { dialog } = await ask('Mark done', (w) => kitchen(w, null));
     await userEvent.click(row(dialog, 'Measure the walls'));
     const options = within(screen.getByRole('listbox', { name: 'Places' })).getAllByRole('option');
-    expect(options[0]).toHaveAccessibleName('One offs');
+    expect(options[1]).toHaveAccessibleName('One offs');
   });
 
   it('Esc with a list open closes just the list; Esc again closes the dialog with nothing changed, focus on Mark done', async () => {

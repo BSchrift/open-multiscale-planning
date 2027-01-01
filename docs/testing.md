@@ -225,6 +225,21 @@ gh workflow run ios-by-hand.yml --ref <branch>
   CI runs when their code changes.
 - **Starting it again** on a branch cancels the run before it.
 
+**The iPhone tests on iOS 26** run every night at 08:23 UTC, as an iPhone 13 Pro, and by hand on any branch. CI's run on
+the newest iOS only, and a page that couldn't be scrolled on iOS 26 scrolled there. By hand they take one test class, or
+all of them without `tests`, and any iPhone that Xcode names. One class takes about 17 minutes, its build 8 of them:
+
+```sh
+gh workflow run ios-26.yml --ref <branch> -f tests=ScrollUITests -f device="iPhone 17"
+gh run download <run> -n ios-results-NO
+```
+
+- **To look into a fault someone saw,** write their steps as a test on a branch and run it there on their iOS. The
+  result bundle has a recording of each test, pictures and the Simulator's log: `open extensions-NO.xcresult`.
+- **The app is built with iOS 26's SDK,** not the newest, which the released app is built with. The page is drawn by the
+  Simulator's own WebKit either way, but what the system draws around it can look older.
+- **Its checks** are `ios-26 (NO)` and `ios-26 (YES)`, and no required check has those names.
+
 **Run some browser tests on GitHub** for a branch that's pushed and has no pull request yet, when they'd take too long
 on the Mac. A push alone starts nothing. The tests are what `playwright test` takes, and the run's check,
 `browser-by-hand`, is no required one. What a spec writes to `$SHOTS_DIR` comes back with

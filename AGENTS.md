@@ -66,8 +66,17 @@ stand-in for what the system did.
 **5. Some changes need no new test:** words alone, moving code that tests already cover, or a look that the design rules
 and the screen-size tests hold already. Say so in the commit: `No new test: <why>`. "Too small" isn't a reason.
 
-CI holds you to it. A commit that changes the app or the server needs a changed test or a `No new test:` line, and the
-change's new unit tests are also run against the code as it was, where at least one must fail.
+CI checks two things on every pull request, in its `infrastructure` job:
+
+- **Each commit that changes the app or the server also changes a test, or says `No new test: <why>` on a line of its
+  message.** One that does neither, or gives no reason, fails the job. The app and the server are `frontend/src`,
+  `frontend/electron`, `frontend/ios`, `backend` and `config`, without their Markdown, What's new lines and changes to
+  comments alone. Merge commits are left out, and so are commits from before January 2, 2027, when this began
+  ([scripts/commit-tests.sh](scripts/commit-tests.sh)).
+- **At least one of the pull request's new or changed unit tests fails against the code as it was before it:** Vitest,
+  Go and `infrastructure/test`, where a test that can't compile counts as failing. This one only reports, through
+  January 8, 2027: when all of them pass, it's a warning in the run's summary
+  ([scripts/fails-first.sh](scripts/fails-first.sh)).
 
 **Anything you check by hand belongs in a test,** a scratch script, a device check or a curl included. Add it in the same
 change, or say why it can't be automated. [docs/test-strategy.md](docs/test-strategy.md) has every layer and where it
@@ -148,15 +157,24 @@ What an agent reads stays with it, and is paid for again at every step after.
 
 ## A second pair of eyes
 
-Another agent, who hasn't seen the work, reads a change before it merges when it:
+Agents who haven't seen the work read a change before it merges. A script sorts each change into one of three kinds;
+until that script is here, whoever builds the change sorts it:
+
+| The change is | Read by |
+| --- | --- |
+| Words, looks or tests only | No one |
+| Ordinary | `quick-reviewer` |
+| Risky | `quick-reviewer`, then `reviewer` once the first one's findings are fixed |
+
+A change is risky when it:
 
 - stores, syncs, moves or deletes what people have, or changes sign-in, security or privacy;
 - sits under everything: how the app draws, starts, updates itself or is released;
 - is a new feature, or changes more than about 300 lines of code.
 
 They read the code before its description, prove what they doubt, and report the most serious first, with file and line.
-The builder fixes, and the same reviewer reads the fix. A change of words, a test alone or a small change of looks doesn't
-need one. Both roles are written down in [.claude/agents](.claude/agents).
+The builder fixes. Each round has a fresh reviewer, never one kept alive. The quick reviewer may ask for the second one,
+and may never call it off. The builder's role and both reviewers' are written down in [.claude/agents](.claude/agents).
 
 ## Opening a pull request
 

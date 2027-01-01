@@ -2,7 +2,7 @@
 
 How Multiscale is tested, on one page: the rules every change follows, the layers of tests and how many there are, where
 each suite runs, what covers each platform, and the gates a change passes from its first push to prod. The details live
-elsewhere: [AGENTS.md](../AGENTS.md#tests) has the commands for each layer, [testing.md](testing.md) maps features to
+elsewhere: [AGENTS.md](../AGENTS.md#running-tests) has the commands for each layer, [testing.md](testing.md) maps features to
 end-to-end tests, [performance.md](performance.md) has the budgets and KPIs, and [releasing.md](releasing.md) has the
 release pipeline. The numbers here are from `main` at 6aaa9166 on 13 December 2026. Times are in UTC, with Pacific
 time beside them.
@@ -207,7 +207,7 @@ the wait for a runner, from `gh run list --workflow ci.yml --status success` and
 | author | no | that the owner opened the pull request, since a merge releases (`author.yml`) | seconds | seconds |
 | frontend | yes | typecheck, Vitest, the build, and the bundle bytes against their budget, which block | 4.0 min | 4.6 min |
 | backend | yes | `make test-backend`: Go tests in `config` and `backend` | 1.0 min | 1.1 min |
-| infrastructure | yes | `make test-infra`: infrastructure tests and `cdk synth` | 3.3 min | 4.4 min |
+| infrastructure | yes | `make test-infra`: infrastructure tests and `cdk synth`. On a PR, also that each commit changing the app or the server changes a test or says why not (`scripts/commit-tests.sh`), and, report-only through January 8, 2027, that a new unit test fails against the old code (`scripts/fails-first.sh`) | 3.3 min | 4.4 min |
 | local-suite | yes | `make test-integration`: the Go integration suite on Docker stand-ins | 11.0 min | 12.5 min |
 | e2e-browser | yes | `scripts/e2e.sh browser`: the motion spec on a production build in phone WebKit, then screens and journeys, desktop Chromium and phone WebKit, now as three shards (see below) | 32.2 min on one runner | 41.0 min on one runner |
 | e2e-stack | yes | `scripts/e2e.sh stack`: two signed-in browsers, and the five-year journey | 7.8 min | 8.7 min |

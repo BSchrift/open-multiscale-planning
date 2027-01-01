@@ -338,6 +338,20 @@ export function useFilterTags(ready: boolean): { tags: { tag: string; n: number 
   return useMemo(() => tags && { tags, known: tags.map((t) => t.tag) }, [tags]);
 }
 
+/** The tags renamed here since the app opened, old name to new. */
+const renamed = new Map<string, string>();
+/**
+ * Said as a rename made here is saved, and the other way round on its Undo. A screen's tag list can be read before the
+ * filter has the new name, or, hidden behind another, not until it shows again: either way the filter follows the tag.
+ * With null the name goes nowhere, as when it's deleted, or a merge is undone and both are tags again.
+ */
+export function tagRenamed(from: string, to: string | null): void {
+  renamed.delete(from);
+  if (to === null) return;
+  renamed.delete(to);
+  renamed.set(from, to);
+}
+
 export function useTagFilter(known?: readonly string[]): { filter: Filter | null; setFilter(filter: Filter | null): void; notice: string | null } {
   const today = useToday();
   const [stored, setStored] = useStickyState<Stored | null>('tagFilter', null);
@@ -346,8 +360,11 @@ export function useTagFilter(known?: readonly string[]): { filter: Filter | null
 
   useEffect(() => {
     if (!known || !live) return;
-    const kept = live.tags.filter((tag) => known.includes(tag));
-    if (kept.length === live.tags.length) return;
+    // A list still with the old name was read before the rename, so the new one is no stranger to it.
+    const older = (tag: string) => [...renamed].some(([from, to]) => to === tag && known.includes(from));
+    const now = live.tags.map((tag) => (known.includes(tag) || older(tag) ? tag : (renamed.get(tag) ?? tag)));
+    const kept = [...new Set(now)].filter((tag) => known.includes(tag) || older(tag));
+    if (kept.join(' ') === live.tags.join(' ')) return;
     if (kept.length) return setStored({ ...live, tags: kept });
     setStored(null);
     setNotice(`No item has ${tagsNamed(live)} any more, so every item shows again.`);

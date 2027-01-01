@@ -174,6 +174,8 @@ the files the change touches and how much code it changes, and names the rule th
 - **A change can only move up.** Whoever builds or reads it may ask for more review than it was given, never for less. Run
   the script again when the change has grown.
 - **Each round has a fresh reviewer,** never one kept alive.
+- **A change to this file or to [.claude/agents](.claude/agents) gets both,** though it's all words, since every agent
+  follows them.
 
 They read the code before its description, prove what they doubt, and report the most serious first, with file and line.
 The builder fixes. The builder's role, the sorter's and both reviewers' are written down in

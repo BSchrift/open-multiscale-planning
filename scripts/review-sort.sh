@@ -17,8 +17,17 @@ base="${1:?$usage}"
 head="${2:?$usage}"
 max_lines=200
 
+# The rules agents follow. They're Markdown, but a change to them isn't only words, so rule 1 leaves them to rule 5.
+agent_rules() {
+  case "$1" in
+    AGENTS.md | .claude/agents/*) return 0 ;;
+  esac
+  return 1
+}
+
 # 1. Words, pictures and tests.
 plain() {
+  if agent_rules "$1"; then return 1; fi
   if is_test "$1"; then return 0; fi
   case "$1" in
     *.md | docs/* | frontend/src/whatsNew/*) return 0 ;;
@@ -34,11 +43,14 @@ stored() {
     frontend/src/platform/shortcut.ts | frontend/src/platform/web-notifications.ts | frontend/src/platform/*-checks.ts) return 1 ;;
     frontend/src/platform/*) return 0 ;;
     frontend/src/core/db.ts | frontend/src/core/sync.ts | frontend/src/core/syncRunner.ts) return 0 ;;
-    frontend/src/core/records.ts | frontend/src/core/undo.ts) return 0 ;;
+    frontend/src/core/records.ts | frontend/src/core/types.ts | frontend/src/core/clock.ts) return 0 ;;
+    frontend/src/core/undo.ts | frontend/src/ui/app/undoHistory.ts) return 0 ;;
     frontend/src/core/retention.ts | frontend/src/core/expiry.ts) return 0 ;;
     frontend/src/core/attachments.ts | frontend/src/core/files.ts) return 0 ;;
     frontend/electron/sqlite-driver.ts | frontend/electron/node-sqlite-swap.ts | frontend/electron/quitAfterSave.ts) return 0 ;;
-    backend/internal/sync/* | backend/internal/files/*) return 0 ;;
+    frontend/electron/pageCalls.ts) return 0 ;;
+    backend/internal/sync/* | backend/internal/files/* | backend/internal/ddb/* | backend/cmd/retention/*) return 0 ;;
+    config/retention.* | config/protocol.*) return 0 ;;
   esac
   return 1
 }
@@ -47,7 +59,7 @@ stored() {
 private() {
   case "$1" in
     frontend/src/core/auth.ts | frontend/src/core/account.ts | frontend/src/core/tokenClaims.ts) return 0 ;;
-    frontend/src/core/signOut.ts | frontend/src/core/telemetry.ts) return 0 ;;
+    frontend/src/core/signOut.ts | frontend/src/ui/screens/settings/SignOut.tsx | frontend/src/core/telemetry.ts) return 0 ;;
     frontend/src/core/diagnosticLog.ts | frontend/src/core/metrickit.ts) return 0 ;;
     frontend/electron/tokens.ts | frontend/electron/security.ts | frontend/electron/identity.ts) return 0 ;;
     frontend/src/ui/app/SwitchAccount.tsx | frontend/src/ui/app/SwitchSheet.tsx | frontend/src/ui/app/diagnostics.ts) return 0 ;;
@@ -56,8 +68,10 @@ private() {
   return 1
 }
 
-# 5. How the apps and the server are updated and released, and the scripts that decide what CI runs or blocks.
+# 5. How the apps and the server are updated and released, what decides what CI runs or blocks, and the rules agents
+# follow.
 shipping() {
+  if agent_rules "$1"; then return 0; fi
   case "$1" in
     frontend/src/core/updates.ts | frontend/electron/updates.ts | frontend/electron/appUpdates.ts) return 0 ;;
     scripts/pipeline.sh | scripts/deploy.sh | scripts/accounts.sh | scripts/files-key.sh) return 0 ;;
@@ -68,6 +82,8 @@ shipping() {
     .github/workflows/mac-release.yml | .github/workflows/testflight.yml) return 0 ;;
     scripts/ci-changes.sh | scripts/commit-tests.sh | scripts/fails-first.sh) return 0 ;;
     scripts/app-changes.sh | scripts/review-sort.sh) return 0 ;;
+    .github/workflows/ci.yml | .github/workflows/author.yml) return 0 ;;
+    infrastructure/lib/pipeline-stack.ts | infrastructure/promote-now/* | frontend/scripts/shell-hash.ts) return 0 ;;
   esac
   return 1
 }
@@ -75,7 +91,8 @@ shipping() {
 # 6. The rest of the server.
 server() {
   case "$1" in
-    backend/* | infrastructure/lib/* | infrastructure/bin/* | config/*) return 0 ;;
+    backend/* | config/*) return 0 ;;
+    infrastructure/lib/* | infrastructure/bin/* | infrastructure/edge-acl/* | infrastructure/test-user/*) return 0 ;;
   esac
   return 1
 }
@@ -93,6 +110,7 @@ opening() {
   case "$1" in
     frontend/index.html | frontend/public/appearance.js | frontend/src/main.tsx) return 0 ;;
     frontend/src/ui/app/Shell.tsx | frontend/src/ui/app/screenLoad.tsx | frontend/src/ui/app/store.tsx) return 0 ;;
+    frontend/src/ui/app/registry.tsx | frontend/src/ui/app/nav.tsx) return 0 ;;
   esac
   return 1
 }
@@ -103,6 +121,10 @@ timing() {
     frontend/src/core/schedule.ts | frontend/src/core/calendarRule.ts | frontend/src/core/blocks.ts) return 0 ;;
     frontend/src/core/setTimes.ts | frontend/src/core/shiftDays.ts | frontend/src/core/slots.ts) return 0 ;;
     frontend/src/core/reminders.ts | frontend/src/core/widgetActions.ts | frontend/src/core/plan.ts) return 0 ;;
+    frontend/src/core/planning.ts | frontend/src/core/weekReset.ts | frontend/src/core/tasks.ts) return 0 ;;
+    frontend/src/core/dates.ts | frontend/src/core/later.ts | frontend/src/core/closedDays.ts) return 0 ;;
+    frontend/src/ui/app/setTimes.ts | frontend/src/ui/app/setTimesRun.ts) return 0 ;;
+    frontend/src/ui/app/reminders.ts | frontend/src/ui/app/widgets.ts) return 0 ;;
   esac
   return 1
 }

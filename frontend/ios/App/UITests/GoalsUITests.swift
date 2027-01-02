@@ -485,7 +485,7 @@ final class ScrollUITests: ShellTestCase {
         app.tap(app.labeled(startingWith: "Carry load 1,"), until: app.labeled("Search places"))
         chooseMarkDone(in: app)
         app.tapWeb("Yes, mark done", until: app.webButton("Unmark done"))
-        let last = app.labeled(startingWith: "Carry load 11")
+        let last = app.labeled(startingWith: "Carry load 12")
         exists(last)
         XCTAssertLessThan(last.frame.maxY, app.page.frame.maxY, "its list runs past the screen, which always scrolled")
         scrolls(to: last, in: app)

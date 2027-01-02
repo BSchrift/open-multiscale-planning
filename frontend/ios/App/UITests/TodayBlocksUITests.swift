@@ -52,7 +52,9 @@ final class TodayBlocksUITests: ShellTestCase {
         app.tapWeb("Details", until: popup)
         app.tapWeb("Cancel")
         gone(popup)
-        // A list has no zoom, and the menu goes back to the calendar.
+        // Details gets focus back as its popup closes, and the page moves to bring it clear of the tab bar, which can take
+        // the header under the status bar. A list has no zoom, and the menu goes back to the calendar.
+        scrollTodayToTop(app)
         app.tapLabeled("View and week", until: app.labeled("Show as a calendar"))
         XCTAssertFalse(app.labeled("Zoom in").exists, "the list's menu offers Zoom in")
         app.tapLabeled("Show as a calendar", until: shape)
@@ -253,12 +255,14 @@ final class TodayBlocksUITests: ShellTestCase {
  * Today opens scrolled down its day to where the day opens, the week's strip folded into its slim bar over it, so the
  * header, the strip's footer and the rows above the day are up under the bar. Scrolled back to the top, by the margin
  * left of the day where nothing is held, the whole week shows again, with its footer: as TodayUITests' own
- * scrollTodayToTop, which is private to that file.
+ * scrollTodayToTop, which is private to that file. And until the header's menu is below the status bar, at most 59 points
+ * here, which takes a tap on what's under it.
  */
 private func scrollTodayToTop(_ app: XCUIApplication) {
     let strip = app.webElement("Choose a day")
     let margin = app.page.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.3))
-    for _ in 0..<5 where !strip.exists {
+    let menu = app.labeled("View and week")
+    for _ in 0..<5 where !strip.exists || menu.frame.midY < 60 {
         margin.press(forDuration: 0.05, thenDragTo: margin.withOffset(CGVector(dx: 0, dy: 420)), withVelocity: .fast, thenHoldForDuration: 0)
     }
     exists(strip)

@@ -17,6 +17,7 @@ import { dayLine, planOf } from '../../../../core/schedule';
 import type { QueueItem } from '../../../../core/queue';
 import {
   effectiveDue,
+  hasMilestones,
   isPlanned,
   minutesLeft,
   oneOffCandidates,
@@ -338,7 +339,7 @@ export function pickModel(d: PlanningData, m: WeekModel, clock: Clock, tags: Tag
         continue;
       }
       const ms = taskDue(c.task, plan, input.weekStart, ctx).milestone;
-      const g = ms ? msGroup(ms) : groupFor('none', `Project end, ${formatDate(project.end)}`);
+      const g = ms ? msGroup(ms) : groupFor('none', `${hasMilestones(plan) ? 'Project end,' : 'Ends'} ${formatDate(project.end)}`);
       if (shows(c)) g.rows.push(task(c, plan));
       g.planned += inWeek(c);
     }

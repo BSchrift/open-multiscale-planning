@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { giveBack } from './giveBack';
 
 type Find = () => HTMLElement | null | undefined;
 
@@ -8,9 +9,10 @@ type Find = () => HTMLElement | null | undefined;
  * place), it moves there. It's forgotten at the next key or press, so it never pulls focus later. With `still` the page
  * doesn't scroll to it, for a place already in view that the browser would scroll to all the same, as one that's stuck.
  * With `again` it isn't forgotten once it has landed, for a place that's drawn again elsewhere as what changed is read.
+ * With `back` the place is the button that opened what has closed (giveBack.ts).
  */
 export function useFocusLanding() {
-  const target = useRef<{ find: Find; still: boolean; again: boolean } | null>(null);
+  const target = useRef<{ find: Find; still: boolean; again: boolean; back: boolean } | null>(null);
   useEffect(() => {
     const forget = () => {
       target.current = null;
@@ -25,16 +27,16 @@ export function useFocusLanding() {
   }, []);
   useEffect(() => {
     if (!target.current) return;
-    const { find, still, again } = target.current;
+    const { find, still, again, back } = target.current;
     // A tap on phone WebKit focuses the page around the control rather than the control, from the start, so the
     // place may not have arrived yet.
     const place = find();
     const active = document.activeElement;
     if (!place || (active && active !== document.body && !active.contains(place))) return;
     if (!again) target.current = null;
-    if (active !== place) place.focus({ preventScroll: still });
+    if (active !== place) (back ? giveBack(place, { preventScroll: still }) : place.focus({ preventScroll: still }));
   });
-  return (find: Find, { still = false, again = false } = {}) => {
-    target.current = { find, still, again };
+  return (find: Find, { still = false, again = false, back = false } = {}) => {
+    target.current = { find, still, again, back };
   };
 }

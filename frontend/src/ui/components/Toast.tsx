@@ -17,6 +17,7 @@ import type { UndoStep } from '../app/undoHistory';
 import { escFree, onLastEsc } from '../app/lastEsc';
 import { useTour } from '../tour/needed';
 import { DoneCheck } from './ds/DoneCheck';
+import { KEY_GUARD_MS } from './giveBack';
 
 const PLAIN_MS = 3500;
 /** The check draws in half a second and starts to go 1.2s after it shows, fading over --dur-medium, or at once with less motion. */
@@ -24,8 +25,6 @@ const CHECK_MS = 1200;
 const FADE_MS = 200;
 /** Between the toast and the bar it sits above, and the top of the screen: --space-2, as shell.css has it. */
 const GAP_PX = 8;
-/** How long Undo, given focus by the change it undoes, ignores keys: a second press of the key that saved, from habit. */
-const KEY_GUARD_MS = 500;
 
 /** A change for the undo history. Its words are the toast's message unless given. */
 export type ToastStep = Omit<UndoStep, 'words'> & { words?: string };

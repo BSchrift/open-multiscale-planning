@@ -10,7 +10,7 @@ import { renderApp, renderScreen, sayDelete } from '../../app/testing';
 
 afterEach(cleanup);
 
-// The harness clock is Monday Nov 2, 2pm in Chicago. Notes come only through Process, so the seed saves Inbox items.
+// The harness clock is Monday Nov 2, 2pm in Chicago. The seed's notes come through Process, saved from Inbox items.
 async function note(w: Writer, id: string, title: string, body?: string, on = '2026-11-02T20:00:00Z') {
   await w.create('task', { kind: 'inbox', title, ...(body ? { notes: body } : {}) }, id);
   await saveAsNote(w, id, fixedClock(on, 'America/Chicago'));
@@ -54,6 +54,76 @@ describe('Notes', () => {
     expect(row(/^Bike tyres/)).toHaveAccessibleName('Bike tyres 700x28c, 85 psi Saved Dec 1');
     // No checkbox and no count: nothing here is ticked or due.
     expect(screen.queryByRole('checkbox')).toBeNull();
+  });
+
+  describe.each(['desktop', 'phone'] as const)('+ Note, on %s', (layout) => {
+    const adding = () => screen.findByRole('dialog', { name: 'Add note' });
+    const add = () => screen.findByRole('button', { name: 'Add note' });
+    const titles = () => [...document.querySelectorAll('.nrow .ntitle')].map((n) => n.textContent);
+
+    it('adds one on its own, first in its month, with Undo, and focus goes back to the button', async () => {
+      // One saved today too, under an id as the app makes them, by which the day's are in order.
+      const today = async (w: Writer) => {
+        await note(w, 'cafe', 'Émile’s café opens at 8', undefined, '2026-10-20T15:00:00Z');
+        const item = await w.create('task', { kind: 'inbox', title: 'Paint for the hall' });
+        await saveAsNote(w, item, fixedClock('2026-11-02T20:00:00Z', 'America/Chicago'));
+      };
+      const t = await renderScreen('notes', { layout, seed: today });
+      await screen.findByText('Paint for the hall');
+      expect(await add()).toHaveTextContent(/^Note$/);
+      await userEvent.click(await add());
+      const name = within(await adding()).getByLabelText('Name');
+      expect(name).toHaveFocus();
+      expect(within(await adding()).getByRole('button', { name: /^Belongs to/ })).toHaveAccessibleName(/^Belongs to Notes/);
+      await userEvent.type(name, 'Gate code');
+      await userEvent.click(within(await adding()).getByRole('button', { name: 'Save' }));
+      expect(await screen.findByText('Added Gate code.')).toBeVisible();
+      await waitFor(() => expect(titles()).toEqual(['Gate code', 'Paint for the hall', 'Émile’s café opens at 8']));
+      const made = await t.db.all<{ id: string }>("SELECT id FROM memo WHERE title = 'Gate code'");
+      expect(await getRecord(t.db, 'memo', made[0]!.id)).toMatchObject({ saved_on: '2026-11-02', home: null });
+      await waitFor(async () => expect(await add()).toHaveFocus());
+      await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+      await waitFor(() => expect(titles()).toEqual(['Paint for the hall', 'Émile’s café opens at 8']));
+      // Never kept, so there's none to restore.
+      expect(screen.queryByRole('button', { name: /^Recently deleted/ })).toBeNull();
+    });
+
+    it('is there with no notes yet; Esc closes a blank one, and says what was typed isn’t saved', async () => {
+      const t = await renderScreen('notes', { layout });
+      expect(await screen.findByText('No notes yet.')).toBeVisible();
+      await userEvent.click(await add());
+      await adding();
+      await userEvent.keyboard('{Escape}');
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      await waitFor(async () => expect(await add()).toHaveFocus());
+      await userEvent.click(await add());
+      await userEvent.type(within(await adding()).getByLabelText('Name'), 'Gate');
+      await userEvent.keyboard('{Escape}');
+      expect(within(await adding()).getByText(/^Your changes aren't saved/)).toBeVisible();
+      await userEvent.click(within(await adding()).getByRole('button', { name: 'Cancel' }));
+      await waitFor(async () => expect(await add()).toHaveFocus());
+      expect(await t.db.all('SELECT id FROM memo')).toEqual([]);
+    });
+
+    it('clears a search the new note isn’t in, and keeps one it is', async () => {
+      await open(layout);
+      const search = await screen.findByRole('searchbox', { name: 'Search notes' });
+      await screen.findByText('Bike tyres');
+      const make = async (title: string) => {
+        await userEvent.click(await add());
+        await userEvent.type(within(await adding()).getByLabelText('Name'), title);
+        await userEvent.click(within(await adding()).getByRole('button', { name: 'Save' }));
+        await screen.findByText(`Added ${title}.`);
+      };
+      await userEvent.type(search, 'bike');
+      await make('Bike lock code');
+      await waitFor(() => expect(titles()).toEqual(['Bike lock code', 'Bike tyres']));
+      expect(search).toHaveValue('bike');
+      await make('Gate code');
+      await waitFor(() => expect(titles()).toHaveLength(5));
+      expect(titles()).toContain('Gate code');
+      expect(search).toHaveValue('');
+    });
   });
 
   it('finds words in titles and descriptions ignoring case and accents, underlines them, says how many, and Escape shows all again', async () => {

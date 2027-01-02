@@ -65,7 +65,7 @@ test('weeks of answered blocks add up in Analytics, and a pattern changes Schedu
       await editor.getByLabel('Title').fill(title);
       await slide(editor.getByRole('slider', { name: 'Time estimate' }), 12, '1h');
       await editor.getByRole('button', { name: 'Add', exact: true }).click();
-      await expect(editor.getByRole('status')).toHaveText(`Added ${title} to Project end.`);
+      await expect(editor.getByRole('status')).toHaveText(`Added ${title} to Finish the first draft.`);
     }
   }
   await editor.getByRole('button', { name: 'Close' }).click();

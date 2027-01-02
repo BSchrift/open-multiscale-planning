@@ -1,3 +1,4 @@
+import { readdirSync, readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { join } from 'node:path';
@@ -17,6 +18,13 @@ describe('site', () => {
   it("lives in the control account in us-east-1, where CloudFront takes its certificate", () => {
     assert.equal(stack.account, '333333333333');
     assert.equal(stack.region, 'us-east-1');
+  });
+
+  it('never links to the source code', () => {
+    const dir = join(import.meta.dirname, '../../site');
+    for (const page of readdirSync(dir).filter((f) => f.endsWith('.html'))) {
+      assert.doesNotMatch(readFileSync(join(dir, page), 'utf8'), /github|source code/i, page);
+    }
   });
 
   it('has a certificate for www, validated in the domain zone', () => {

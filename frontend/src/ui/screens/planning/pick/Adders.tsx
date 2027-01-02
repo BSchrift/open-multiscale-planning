@@ -7,7 +7,6 @@
 // its popup has no week control.
 
 import { useRef, useState } from 'react';
-import type { FormEvent } from 'react';
 import { isDay } from '../../../../core/dates';
 import type { ProjectPlan } from '../../../../core/plan';
 import { ProjectAdd, TaskEditor } from '../../../components/editors';
@@ -26,6 +25,7 @@ import { Icon } from '../../../components/ds/Icon';
 import { MAX_TITLE } from '../../../../core/captureTitle';
 import { useFieldError } from '../../../components/ds/Controls';
 import { useLeave } from '../../../components/editors/useLeave';
+import { useOneSave } from '../../../components/useOneSave';
 
 /**
  * Beside a task found in an add form's search, its row's time button as a chip, when one tap adds it to the week, or
@@ -152,14 +152,13 @@ function MilestoneForm(props: PickProps & { plan: ProjectPlan; phone: boolean; o
   const { saveRef, leave } = useLeave(!!title.trim(), props.onClose, setError, NOT_ADDED);
   const tie = useFieldError(error !== NOT_ADDED && error);
   const btn = { size: 'compact' as const };
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
+  const submit = useOneSave(async () => {
     const name = title.trim();
     if (!name) return setError('Give it a name.');
     if (due && !isDay(due)) return setError('Pick a date, or leave it empty.');
     const id = await props.addMilestone(plan, name, due || null);
     if (id) props.onAdded(id);
-  };
+  });
   return (
     <SheetOnPhone label={`New milestone in ${plan.project.title}`} onClose={leave}>
       <form className="addform stack8" aria-label={`New milestone in ${plan.project.title}`} noValidate onSubmit={submit}>

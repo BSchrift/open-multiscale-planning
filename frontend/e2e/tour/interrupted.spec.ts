@@ -308,3 +308,75 @@ test("lights Settings while setup's pages are shown again", async ({ page }, inf
   // It was set up already, and when stays as it was.
   expect(await readRecord(page, 'settings', 'settings')).toMatchObject({ setup_done_at: '2026-01-01T00:00:00.000Z' });
 });
+
+for (const [which, code, name, first] of [
+  ['first-week', 'setup/Again', 'Setup', 'hours-free'],
+  ['first-stretch', 'plan/Flow', 'Plan', 'stretch-dates'],
+] as const)
+  test(`${which}: a page whose code never comes says it's loading, then has a way out, and another go at the same tutorial`, async ({ page }, info) => {
+    test.skip(onMac, 'The Mac app has its code with it');
+    test.setTimeout(60_000);
+    let answers = false;
+    // Held rather than refused: a refusal is said by the screen itself (screenLoad.tsx).
+    await page.route(new RegExp(`/src/ui/screens/${code}\\.tsx(\\?.*)?$`), (route) => (answers ? route.continue() : undefined));
+    await used(page, info.project.name === 'phone');
+    await show(page, which);
+    const flow = page.getByRole('region', { name, exact: true });
+    await expect(flow.getByRole('status')).toHaveText('Loading…');
+    await flow.getByRole('button', { name: 'Go back' }).click();
+    await expect(rows(page)).toBeVisible();
+    await gone(page);
+
+    await show(page, which);
+    await expect(flow.getByRole('button', { name: 'Try again' })).toBeVisible();
+    await expect(flow.getByRole('status')).toHaveText('Still loading…');
+    if (process.env.SHOTS_DIR) await page.screenshot({ path: `${process.env.SHOTS_DIR}/flow-waits-${info.project.name}.png` });
+    answers = true;
+    await flow.getByRole('button', { name: 'Try again' }).click();
+    await at(page, first);
+    await expect(flow.getByText(/oading…/)).toHaveCount(0);
+    await through(page);
+    await press(page, 'Save and exit');
+    await expect(rows(page)).toBeVisible();
+  });
+
+// WebKit carries a page's messages to itself through its networking process. iOS ends that while the app is in the
+// background, and a channel made before then never answers again. React's work goes over one made as the page loads.
+test("a page back from the background, whose messages to itself have stopped, still draws what's opened", async ({ page, browserName }, info) => {
+  test.skip(browserName !== 'webkit', "No other engine's stop, and the script leaves them be");
+  await page.addInitScript(() => {
+    const process = { now: 0, ending: false };
+    const Channel = window.MessageChannel;
+    window.MessageChannel = class extends Channel {
+      constructor() {
+        super();
+        const made = process.ending ? -1 : process.now;
+        for (const port of [this.port1, this.port2]) {
+          const post = port.postMessage.bind(port) as (...args: unknown[]) => void;
+          port.postMessage = (...args: unknown[]) => void (made === process.now && post(...args));
+        }
+      }
+    };
+    // As in the iPhone app, a screen's code isn't loaded ahead.
+    Object.assign(window, { process, requestIdleCallback: () => 0, cancelIdleCallback: () => undefined });
+  });
+  await used(page, info.project.name === 'phone');
+  /** Gone, and the page seen again: once it has gone, or while it's going, so a channel made then goes with it. */
+  const seenAgain = (ending: boolean) =>
+    page.evaluate((ending) => {
+      const { process } = window as unknown as { process: { now: number; ending: boolean } };
+      process.now++;
+      process.ending = ending;
+      document.dispatchEvent(new Event('visibilitychange'));
+      process.ending = false;
+    }, ending);
+  await seenAgain(false);
+  await show(page, 'first-week');
+  await at(page, 'hours-free');
+  expect(await through(page)).toEqual(['hours-free']);
+  // The next press finds that out.
+  await seenAgain(true);
+  await page.waitForTimeout(500);
+  await press(page, 'Continue');
+  expect(await through(page)).toEqual(['mind-add']);
+});

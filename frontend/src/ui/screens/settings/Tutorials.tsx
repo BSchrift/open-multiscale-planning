@@ -1,8 +1,9 @@
 // Settings' rows that show a tutorial again, whenever they like, and all three over. Each opens where it starts, setup's two
-// pages, Today or planning a stretch, and begins at once. Offline, a browser may not have the tour's code yet: then it says
-// so, and nothing else changes.
+// pages, Today or planning a stretch, and begins at once. Offline, a browser may not have the tour's code yet, and it may
+// never answer: then it says so, and nothing else changes.
 
 import { useId } from 'react';
+import { LONG } from '../../app/FlowWait';
 import { useNav } from '../../app/nav';
 import { useToast } from '../../components/Toast';
 import { Button } from '../../components/ds/Button';
@@ -25,7 +26,8 @@ export function Tutorials() {
     'first-stretch': () => nav.openFlow('plan', { tour: 'yes' }),
   };
   const start = async (from: TourId, begin: () => void) => {
-    if (!(await TourHost.preload())) return toast.show("Couldn't show the tutorial. Check your connection.");
+    const late = new Promise<boolean>((done) => setTimeout(done, LONG, false));
+    if (!(await Promise.race([TourHost.preload(), late]))) return toast.show("Couldn't show the tutorial. Check your connection.");
     begin();
     open[from]();
   };

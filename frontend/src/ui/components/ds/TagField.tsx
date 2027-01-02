@@ -22,6 +22,7 @@ import { Icon } from './Icon';
 import { AS_TYPED } from './TagChooser';
 import { TagPill } from './TagPill';
 import { TagSheet } from './TagSheet';
+import './tagField.css';
 
 const TOO_MANY = `${MAX_TAGS} tags is the most`;
 const NEW = '\u0000new';

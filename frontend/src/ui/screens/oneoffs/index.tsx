@@ -30,6 +30,7 @@ import { useToast } from '../../components/Toast';
 import { ShowCompleted } from '../../components/ShowCompleted';
 import { FinishedTasks } from './FinishedTasks';
 import { oneOffList } from './rows';
+import '../../components/addhead.css';
 import './oneoffs.css';
 import { Button, Fold, nothingTagged, TagFilter, useFilterTags, useTagFilter } from '../../components/ds';
 import { TagPills } from '../../components/ds/TagPill';
@@ -181,7 +182,7 @@ export default function OneOffsScreen({ layout }: ScreenProps) {
           </div>
         )}
         {phone ? (
-          <div className="row oohead">
+          <div className="row addhead">
             <Button type="button" onClick={() => setAdding(true)}>
               Add one off
             </Button>

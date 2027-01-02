@@ -537,7 +537,8 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   the Tags sheet, `TagSheet`, where a tap toggles a tag; Capture's + Tag opens it too. It refuses an 11th tag, saying
   "10 tags is the most", and says each change politely, as "Added tag home, 3 tags".
 - **`TagFilter`**: the one slot for the tag filter, after a screen's title on desktop and on its own row under it on
-  phone. On One offs on phone it's on Add one off's line instead, at the list's right edge, drawn as Add is. At rest a
+  phone. On One offs and Notes on phone it's on the line of what adds one instead (`.addhead`), at the list's right edge,
+  drawn as Add is. At rest a
   quiet Filter button, shown once there's a tag, and on One offs (`always`) before that, where it says how to add one; with tags chosen the button holds their pills (two joined
   by or or and on desktop, then "or 2 more"; on phone the first, then "or 1 more"), then × Show all and the count, "3 of
   7" or "5 of 22 blocks". The button is one menu button, named "Filter by tag, showing only #errands", with Alt+T. Its picker, a
@@ -737,7 +738,13 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   notes" at the end of the goal's line to go down to it. With no notes there's no heading, and Add note is beside Add
   milestone. Done or dropped, the page keeps the milestones, the tasks and the notes, to read. The page takes focus on
   the project's name as it opens. In place, in the current plan or a goal on desktop, a project is still folded but for
-  what's next, its question and its notes at its foot. `e2e/project-page.spec.ts` measures where it all sits.
+  what's next, its question and its notes at its foot, and Add note stays beside Add milestone. With no milestones, a
+  project's tasks are in one card with Add task and nothing over them, and nothing in the app says Project end of it: the
+  page's first line says when it ends. Dropped milestones are folded after them. `e2e/project-page.spec.ts` measures where it all sits.
+- **Notes' + Note** (`screens/notes/index.tsx`), named Add note, is a page button at the end of the heading's line on
+  desktop, as Add is in a goal's view, and under the heading on phone, as One offs' is. It opens the popup a project's Add
+  note does, on its own unless a home is picked, with the tag filter's tags on it, each removable, so the note shows once
+  it's saved. A search it isn't in ends, and one that lands low on the screen is scrolled to.
 - **A count's badge**, such as the Inbox's in the tab bar and the sidebar or a planning step's: `--radius-pill`, as wide
   as it's tall with one digit, so a circle, and a pill with more, its number in the middle. `e2e/inbox.spec.ts` measures
   each.

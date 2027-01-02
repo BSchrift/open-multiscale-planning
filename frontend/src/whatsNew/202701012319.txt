@@ -1,0 +1,1 @@
+A page that takes long to open says it's loading, and has Try again and Go back.

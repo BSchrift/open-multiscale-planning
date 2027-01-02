@@ -487,7 +487,7 @@ button('Seed goals overdue', () =>
   }),
 );
 // Pages to scroll (ScrollUITests.swift): a project with seven tasks to do and twelve done, longer than the screen, and the
-// owner's two that ended behind the tab bar but on the screen: one past its end date with one task, and a done one.
+// owner's two that ended behind the tab bar but on the screen: one past its end date with two tasks, and a done one.
 button('Seed long project', () =>
   seed(platform.db, [], [], [], {
     more: async (w, s) => {
@@ -497,10 +497,10 @@ button('Seed long project', () =>
         await w.create('task', { kind: 'project', project_id: s.project, milestone_id: null, title: `Weigh loaf ${i}`, estimate_min: 30, done_at: toInstant(s.now - (40 - i) * 24 * 60 * MINUTE_MS) });
       const goal = (await getRecord(w.sql, 'project', s.project))?.objective_id ?? null;
       const late = await w.create('project', { objective_id: goal, title: 'Build a proofing box', state: 'active', start: addDays(s.on, -30), end: addDays(s.on, -2) });
-      await w.create('task', { kind: 'project', project_id: late, milestone_id: null, title: 'Cut the plywood', estimate_min: 60 });
+      for (const title of ['Cut the plywood', 'Glue the sides']) await w.create('task', { kind: 'project', project_id: late, milestone_id: null, title, estimate_min: 60 });
       // One left to do, and a list that ends behind the tab bar but on the screen once it's done, when its page shows them all.
       const logs = await w.create('project', { objective_id: goal, title: 'Stack the firewood', state: 'active', start: addDays(s.on, -30), end: addDays(s.on, 15) });
-      for (let i = 1; i <= 11; i++)
+      for (let i = 1; i <= 12; i++)
         await w.create('task', { kind: 'project', project_id: logs, milestone_id: null, title: `Carry load ${i}`, estimate_min: 30, ...(i > 1 ? { done_at: toInstant(s.now - (40 - i) * 24 * 60 * MINUTE_MS) } : {}) });
     },
   }),

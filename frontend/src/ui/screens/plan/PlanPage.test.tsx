@@ -410,7 +410,7 @@ describe.each(['desktop', 'phone'] as const)('The current plan in full on %s', (
     expect(names(projects)).toEqual([
       expect.stringMatching(/^Bake a sourdough loaf, Overdue\. .* 3 tasks\. Learn to bake bread\./),
       expect.stringMatching(/^Train for the race, Past end date\. .* Run a 10k\./),
-      expect.stringMatching(/^Sort the shed, No tasks\. .* No goal\./),
+      expect.stringMatching(/^Sort the shed, No tasks\. Ends Sun Dec 20\. 0 tasks\. No goal$/),
     ]);
     await userEvent.click(within(projects).getByRole('button', { name: '3 need a look', pressed: true }));
     expect(rows(projects)).toHaveLength(4);

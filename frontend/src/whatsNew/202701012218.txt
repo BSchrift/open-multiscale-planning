@@ -1,0 +1,1 @@
+A project with no milestones shows just its tasks, with no Project end heading over them.

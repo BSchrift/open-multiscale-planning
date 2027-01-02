@@ -3,7 +3,7 @@
 // chip for what it finds, makes Title a search of the tasks you have, as Capture's field is. Title takes tags as it does.
 
 import { useId, useRef, useState } from 'react';
-import type { FormEvent, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { endField, fieldTime, lengthTo } from '../../../core/captureSlot';
 import type { Fields, Minutes, RepeatUnit } from '../../../core/types';
 import { useApp, useToday } from '../../app/store';
@@ -23,6 +23,7 @@ import type { FoundChip } from '../../screens/capture/TaskSearch';
 import { Button } from '../ds/Button';
 import { useFieldError } from '../ds/Controls';
 import { useLeave } from '../editors/useLeave';
+import { useOneSave } from '../useOneSave';
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const UNITS: readonly [RepeatUnit, string][] = [['day', 'Daily'], ['week', 'Weekly'], ['month', 'Monthly'], ['year', 'Yearly']];
@@ -399,15 +400,14 @@ export function OneOffForm(props: {
   const type = (title: string) => put({ title });
   const tagged = useTitleTags({ text: draft.title, type });
 
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
+  const submit = useOneSave(async () => {
     const named = { ...draft, title: tagged.title };
     const problem = draftError(named);
     if (problem) return setError(problem);
     if ((await props.onSave({ ...oneOffFields(named, today), ...tagged.fields })) === false) return;
     setDraft((d) => ({ ...d, title: '', from: '', to: '', ranged: false, due: '', deadline: false, betweenFrom: '', betweenTo: '', tod: 'none', time: '', notes: undefined }));
     setAdded((n) => n + 1);
-  };
+  });
 
 
   return (

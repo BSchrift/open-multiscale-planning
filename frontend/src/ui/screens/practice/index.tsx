@@ -141,7 +141,7 @@ function PracticePopup(props: { practice: Practice; goals: readonly Objective[];
         ref: draft.saveRef,
         submit: (event) => {
           event.preventDefault();
-          void draft.save();
+          return draft.save();
         },
       }}
     >

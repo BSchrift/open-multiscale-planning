@@ -1,0 +1,1 @@
+Pages no longer open blank after the app has been in the background.

@@ -336,6 +336,12 @@ export function inStretch(plan: ProjectPlan, st: Stretch, late: boolean): boolea
   return project.end <= st.end || late || plan.milestones.some((m) => msInPlan({ ...plan, project: { ...project, state: 'active' } }, m, st));
 }
 
+/**
+ * Whether it has milestones, done ones included. Without any its tasks are just its tasks, so nothing in the app is called
+ * Project end: where its end matters, the project ends.
+ */
+export const hasMilestones = ({ milestones }: Pick<ProjectPlan, 'milestones'>): boolean => milestones.some((m) => !m.dropped_at);
+
 /** Every project has an implicit Project end at its end, always last. It's a view, never stored, and only Mark done marks it done. */
 export function doneOf({ project, tasks }: ProjectPlan) {
   return {
@@ -1000,7 +1006,9 @@ export function dropMilestone(plan: ProjectPlan, id: string, options: { cancelOp
     ? ''
     : options.cancelOpen
       ? ` Dropped ${plural(open.length)}.`
-      : ` Moved ${plural(open.length)} to ${target?.title ?? 'Project end'}.`;
+      : target || plan.milestones.some((x) => x.id !== id && !x.dropped_at)
+        ? ` Moved ${plural(open.length)} to ${target?.title ?? 'Project end'}.`
+        : ` Kept ${plural(open.length)}.`;
   return logged(plan, ctx, edits, { kind: 'drop', milestone_id: id, text: `Dropped ${m.title}.${what}` });
 }
 
@@ -1035,7 +1043,7 @@ export function doneFloor({ project, milestones }: ProjectPlan): LocalDate {
 /** Project end stays last, so its date can't go before a dated milestone or the start. Null when the date is fine. */
 export function doneDateError(plan: ProjectPlan, end: LocalDate): string | null {
   const floor = doneFloor(plan);
-  return end < floor ? `Project end stays last. Pick ${formatDate(floor)} or later.` : null;
+  return end < floor ? `${hasMilestones(plan) ? 'Project end stays last. ' : ''}Pick ${formatDate(floor)} or later.` : null;
 }
 
 /**

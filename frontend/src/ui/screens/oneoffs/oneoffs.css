@@ -1,17 +1,3 @@
-/* Phone: Add one off, and the tag filter at the list's right edge, on one line. Show all and the count go under the
-   filter, and at the large text sizes, with no room beside Add, the filter does too. */
-[data-layout='phone'] .oohead {
-  align-items: flex-start;
-}
-
-[data-layout='phone'] .oohead .tagslot {
-  min-width: min(100%, 9em);
-}
-
-[data-layout='phone'] .oohead :is(.tagslot, .tagslotwrap) {
-  justify-content: flex-end;
-}
-
 [data-layout='phone'] .oneoffs > section > .card,
 [data-layout='phone'] .oneoffs > section > .foldbox > .card {
   margin-top: var(--space-1);

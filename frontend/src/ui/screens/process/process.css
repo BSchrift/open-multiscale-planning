@@ -977,6 +977,11 @@
   white-space: normal;
 }
 
+/* Brought clear of the bar as it comes back (Item.tsx), not against its edge. */
+[data-layout='phone'] .pxnotes > .row {
+  scroll-margin-bottom: var(--space-3);
+}
+
 /* While a field on the card has the keyboard up, the bar steps out of the way. */
 [data-layout='phone'] .pxflow:has(.pxscroll :is(input:not([type]), input[type='text'], input[type='url'], textarea):focus) .pxthumb {
   display: none;

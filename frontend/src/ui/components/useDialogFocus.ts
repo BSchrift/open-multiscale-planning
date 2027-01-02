@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { RefObject } from 'react';
+import { giveBack } from './giveBack';
 
 // WebKit doesn't focus a button you tap, so the opener is the last button pressed, until a key is used instead. The
 // screens' data modules load this with the week grid, and run with no page in the tests of a long history.
@@ -93,7 +94,7 @@ export function useDialogFocus<E extends HTMLElement>(onClose: () => void, opts:
       // only if focus went with it, so a dialog closing on its own (a sync answered it) leaves your typing alone.
       const lost = !document.activeElement || document.activeElement === document.body;
       if (!element.isConnected && lost) {
-        if (returnTo?.isConnected) returnTo.focus?.();
+        if (returnTo?.isConnected) giveBack(returnTo);
         // What opened it can be gone, such as a card drawn again, or take no focus: focus then stays in the dialog
         // under this one, if there is one.
         if (!document.activeElement || document.activeElement === document.body) [...document.querySelectorAll<HTMLElement>('[role="dialog"][aria-modal="true"]')].at(-1)?.focus();

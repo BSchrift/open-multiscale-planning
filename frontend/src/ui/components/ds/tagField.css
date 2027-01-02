@@ -1,0 +1,73 @@
+/* The Tags field: its pills, then where you type, in one box that looks like a field. */
+.tagfieldsec {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+}
+
+.tagfieldsec > label {
+  font-size: var(--fs-label);
+}
+
+.tagfield {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  align-self: stretch;
+  min-height: var(--tap);
+  padding: var(--space-1) var(--space-2);
+  border: var(--border-hairline) solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--card);
+  cursor: text;
+}
+
+.tagfield:focus-within {
+  border-color: var(--focus);
+  box-shadow: 0 0 0 1px var(--focus);
+}
+
+.tagfield > input {
+  flex: 1 1 var(--space-16);
+  min-width: var(--space-16);
+  min-height: var(--tap-compact);
+  padding: 0 var(--space-1);
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: var(--fs-body);
+  outline: none;
+}
+
+.tagfieldsec > .pkopts {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  left: 0;
+  z-index: calc(var(--z-raised) + 7);
+  max-height: 280px;
+  overflow-y: auto;
+  border: var(--border-hairline) solid var(--hairline);
+  border-radius: var(--radius-control);
+  background: var(--raised);
+  box-shadow: var(--shadow-2);
+}
+
+/* On phone the pills wrap with 24pt between rows, then Add tag on its own line. */
+.tagfieldpills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-6) var(--space-2);
+  padding-block: var(--space-2);
+}
+
+.tagopt .tagcount,
+.tagrow .tagcount {
+  margin-left: auto;
+  color: var(--ink-3);
+  font-size: var(--fs-meta);
+}

@@ -97,6 +97,34 @@ final class InboxUITests: ShellTestCase {
         exists(app.webButton(startingWith: "Call the bank"))
     }
 
+    /// At the largest text the whole of Process scrolls, its bar after the card. So while a description is typed its Save
+    /// may be a scroll away, as in a task's popup, and once the keyboard has gone nothing covers it.
+    func testProcessAtTheLargestTextReachesADescriptionsSaveWithTheKeyboardUpAndOnceItHasGone() {
+        let app = launchApp(seed: "Seed inbox items", arguments: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        onTab("Inbox", label: "Inbox, 4 to sort", app.webButton("Process 4 items"), in: app)
+        app.tapWeb("Process 4 items", until: app.webElement(startingWith: "Where it goes"))
+        app.tapLabeled("Add details", until: app.labeled("Description"))
+        let notes = app.page.textViews["Description"]
+        app.tapLabeled("Description", until: notes)
+        app.type("Ask about the rate", into: notes)
+        let save = app.labeled("Save")
+        // By the page's own edge, where there's no field to scroll instead.
+        let edge = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: app.frame.width - 6, dy: app.toolbars["Toolbar"].frame.minY - 30))
+        for _ in 0..<4 where !aboveTheKeyboard(save, in: app) {
+            edge.press(forDuration: 0.05, thenDragTo: edge.withOffset(CGVector(dx: 0, dy: -200)))
+        }
+        XCTAssertTrue(aboveTheKeyboard(save, in: app), "Save is at \(save.frame), the keyboard's bar at \(app.toolbars["Toolbar"].frame)")
+        app.putTheKeyboardAway()
+        app.tapWhenInReach(save)
+        gone(notes)
+        exists(app.webText("Ask about the rate"))
+    }
+
+    /// Wholly on the screen, between its top and the bar on the keyboard.
+    private func aboveTheKeyboard(_ element: XCUIElement, in app: XCUIApplication) -> Bool {
+        element.frame.minY > 0 && element.frame.maxY <= app.toolbars["Toolbar"].frame.minY
+    }
+
     func testProcessEditsTheItemOnItsCardThenUndoPutsItBackAsItArrivedAndItGoesToOneOffsAndThisWeek() {
         // The toast's Undo is tapped, so toasts stay until a tap.
         let app = launchApp(seed: "Seed inbox items", toastsStay: true)
@@ -122,6 +150,8 @@ final class InboxUITests: ShellTestCase {
         app.tapLabeled("Bold")
         app.typeText("rate")
         reads(notes, "Ask about the **rate**")
+        // Under the field while it's typed in, above the keyboard's bar, as iOS moves Process up to show the field.
+        for name in ["Save", "Cancel"] { XCTAssertTrue(aboveTheKeyboard(app.labeled(name), in: app), "\(name) is at \(app.labeled(name).frame), the keyboard's bar at \(app.toolbars["Toolbar"].frame)") }
         app.putTheKeyboardAway()
         app.tapLabeled("Save")
         gone(notes)

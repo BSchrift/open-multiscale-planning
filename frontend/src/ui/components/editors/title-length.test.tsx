@@ -1,5 +1,5 @@
 import { protocol } from '@multiscale/config';
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 import { MAX_TITLE } from '../../../core/captureTitle';
@@ -22,12 +22,14 @@ async function bread(w: Writer) {
   await w.create('practice', { title: 'Stretch', target_min: 15, per: 'day', state: 'active', preferred_times: [420] }, 'pr1');
 }
 
-type Saved = { type: 'objective' | 'project' | 'milestone' | 'task' | 'practice'; id: string };
+type Saved = { type: 'objective' | 'project' | 'milestone' | 'task' | 'practice' | 'memo'; id: string };
 
 /** A title field opened, how its form saves, and the record it saves to: the one renamed, or the newest added. */
 interface Row {
   name: string;
   open(): Promise<{ t: Harness; field: HTMLElement; submit(): Promise<void>; saved(t: Harness): Promise<Saved | null> }>;
+  /** What it adds, and the seed's own of that type. */
+  adds?: [Saved['type'], string[]];
 }
 
 const newest = (type: Saved['type'], except: string[]) => async (t: Harness) => {
@@ -55,6 +57,7 @@ const rows: Row[] = [
   },
   {
     name: 'a new goal',
+    adds: ['objective', ['g1']],
     async open() {
       const t = await plan();
       await userEvent.click(await screen.findByRole('button', { name: 'Add goal' }));
@@ -64,6 +67,7 @@ const rows: Row[] = [
   },
   {
     name: 'a project added to a goal',
+    adds: ['project', ['p1']],
     async open() {
       const t = await plan('desktop', { show: 'g1' });
       await choose('Add to Learn to bake bread', 'Add project');
@@ -85,6 +89,7 @@ const rows: Row[] = [
   },
   {
     name: 'a milestone added to a project',
+    adds: ['milestone', ['m1']],
     async open() {
       const t = await plan('desktop', { project: 'p1' });
       await userEvent.click(await screen.findByRole('button', { name: 'Add milestone' }));
@@ -96,6 +101,7 @@ const rows: Row[] = [
   },
   {
     name: 'a task added to a milestone',
+    adds: ['task', []],
     async open() {
       const t = await plan('desktop', { project: 'p1' });
       await userEvent.click(await screen.findByRole('button', { name: 'Add task to Make a starter' }));
@@ -106,12 +112,34 @@ const rows: Row[] = [
   },
   {
     name: 'a practice added with no goal',
+    adds: ['practice', ['pr1']],
     async open() {
       const t = await plan('phone', { show: 'nogoal' });
       await choose('Add with no goal', 'Add practice');
       const form = screen.getByRole('form', { name: 'Add practice' });
       const field = within(form).getByLabelText('Name');
       return { t, field, submit: () => userEvent.click(within(form).getByRole('button', { name: 'Add practice' })), saved: newest('practice', ['pr1']) };
+    },
+  },
+  {
+    name: 'a new note',
+    adds: ['memo', []],
+    async open() {
+      const t = await renderScreen('notes', { seed: bread });
+      await userEvent.click(await screen.findByRole('button', { name: 'Add note' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Add note' });
+      const field = within(dialog).getByLabelText('Name');
+      return { t, field, submit: () => userEvent.click(within(dialog).getByRole('button', { name: 'Save' })), saved: newest('memo', []) };
+    },
+  },
+  {
+    name: 'a new one off',
+    adds: ['task', []],
+    async open() {
+      const t = await renderScreen('oneoffs', { seed: bread });
+      const form = await screen.findByRole('form', { name: 'Add a one off' });
+      const field = within(form).getByLabelText('Title');
+      return { t, field, submit: () => userEvent.click(within(form).getByRole('button', { name: 'Add one off' })), saved: newest('task', []) };
     },
   },
 ];
@@ -146,4 +174,33 @@ describe.each(rows)('the title of $name', (row) => {
     await submit();
     expect(await titleOf(t, await saved(t))).toBe(before);
   });
+});
+
+// The second of two quick presses can come once the form has gone and what opened it has focus again.
+it.each(rows.filter((r) => ['a new goal', 'a project added to a goal', 'a practice added with no goal', 'a new note'].includes(r.name)))('$name: Enter pressed again as its button takes focus back opens nothing', async (row) => {
+  const { field } = await row.open();
+  await userEvent.type(field, 'Once{Enter}');
+  await waitFor(() => expect(document.activeElement?.tagName).toBe('BUTTON'));
+  const button = document.activeElement as HTMLElement;
+  await userEvent.keyboard('{Enter}');
+  await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+  expect(button).toHaveFocus();
+  expect(screen.queryByRole('dialog') ?? screen.queryByRole('menu') ?? screen.queryByRole('textbox', { name: 'New goal' })).toBeNull();
+  // A press on its own opens it as ever.
+  await userEvent.click(button);
+  await waitFor(() => expect(button).not.toHaveFocus());
+});
+
+it.each(rows.filter((r) => r.adds))('$name is added once by Enter pressed twice, before the first is written', async (row) => {
+  const { t, field } = await row.open();
+  await userEvent.type(field, 'Two in a row');
+  const form = (field as HTMLInputElement).form!;
+  fireEvent.submit(form);
+  fireEvent.submit(form);
+  const [type, except] = row.adds!;
+  const count = async () => (await t.db.all(`SELECT id FROM ${type} WHERE id NOT IN (SELECT value FROM json_each(:ids))`, { ids: JSON.stringify(except) })).length;
+  await waitFor(async () => expect(await count()).toBeGreaterThan(0));
+  // Whatever the second press was going to write has been by now.
+  await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+  expect(await count()).toBe(1);
 });

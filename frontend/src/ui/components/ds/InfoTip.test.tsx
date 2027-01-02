@@ -103,7 +103,8 @@ describe('InfoTip', () => {
     rerender(<Block on />);
     expect(button()).toHaveFocus();
 
-    await userEvent.keyboard('{Enter}');
+    // By a click, as Enter again so soon would be the press that closed the dialog, made twice.
+    await userEvent.click(button());
     rerender(<Block on={false} />);
     expect(screen.getByTestId('page')).toHaveFocus();
   });

@@ -1,12 +1,13 @@
 // Notes: things to look up or remember, never to do. `memo` in code, since a task's notes field is its description. A
-// note comes from an Inbox item, saved as one in Process, or from Add note on a project's page, and goes back to the
-// Inbox to become a task. Each action here is one change that returns its exact reverse, for Undo, and cuts what it
-// writes to what the server takes.
+// note comes from an Inbox item, saved as one in Process, or from Add note, on a project's page or in Notes, and goes
+// back to the Inbox to become a task. Each action here is one change that returns its exact reverse, for Undo, and cuts
+// what it writes to what the server takes.
 //
 // An Inbox item saved as a note is deleted, not finished: released apps name what an item became from a fixed list, and
 // list a finished one as work done. They store the note and its attachments and show neither.
 
 import type { Clock } from './clock';
+import type { Sql } from './db';
 import { nowInstant, today } from './dates';
 import { clampText, MAX_TITLE } from './captureTitle';
 import { MAX_NOTES } from './notes';
@@ -16,6 +17,8 @@ import { getRecord, noteId } from './records';
 import type { Writer } from './records';
 import { closeTask } from './tasks';
 import type { Fields, MemoHome } from './types';
+import { recorded } from './undo';
+import type { Recorded } from './undo';
 
 export { clampText, noteId };
 
@@ -76,11 +79,18 @@ export async function saveAsNote(w: Writer, taskId: string, clock: Clock, home: 
   return { writes: [made, ...freed.writes, ...closed.writes, ...moved.writes] };
 }
 
-/** Writes a new note, as Add note on a project's page does. Returns its id and the exact reverse. */
+/**
+ * Writes a new note, as Add note does, on a project's page and in Notes. Returns its id and the reverse, which deletes it
+ * and takes its saved day too, so it isn't among the notes deleted from their popup, which can be restored.
+ */
 export async function addNote(w: Writer, fields: NoteEdit & { title: string }, clock: Clock): Promise<{ id: string; reverse: PlanChange }> {
   const id = await w.create('memo', { ...clamped(fields), saved_on: today(clock) });
-  return { id, reverse: { writes: [{ type: 'memo', id, fields: { deleted_at: nowInstant(clock) } }] } };
+  return { id, reverse: { writes: [{ type: 'memo', id, fields: { deleted_at: nowInstant(clock), saved_on: null } }] } };
 }
+
+/** A new note's Undo, which is refused once anything in the note has changed, as on another device. */
+export const recordedNote = (sql: Sql, { id, reverse }: { id: string; reverse: PlanChange }): Promise<Recorded> =>
+  recorded(sql, reverse, [{ type: 'memo', id, fields: { title: null, body: null, tags: null, home: null, show_on: null } }]);
 
 /** Saves a note as edited in its popup, its title and description cut to what the server takes. Returns the exact reverse. */
 export async function editNote(w: Writer, id: string, fields: NoteEdit): Promise<PlanChange> {
@@ -102,11 +112,12 @@ export async function toTask(w: Writer, id: string, fields: { title: string; bod
 
 /**
  * Deletes a note and its attachments in one change, with one time, so a restore knows which went with it. They expire
- * on their own deletes, which every app counts alike. Returns the exact reverse.
+ * on their own deletes, which every app counts alike. One with no saved day gets today's, so it's there to restore
+ * (queries.deletedNotes). Returns the exact reverse.
  */
 export async function deleteNote(w: Writer, id: string, clock: Clock): Promise<PlanChange> {
   const deleted_at = nowInstant(clock);
-  return applyPlanChange(w, { writes: [...(await moveAttachments(w, { memo_id: id }, { deleted_at })), { type: 'memo', id, fields: { deleted_at } }] });
+  return applyPlanChange(w, { writes: [...(await moveAttachments(w, { memo_id: id }, { deleted_at })), { type: 'memo', id, fields: { deleted_at, ...((await getRecord(w.sql, 'memo', id))?.saved_on ? {} : { saved_on: today(clock) }) } }] });
 }
 
 /** Brings back a deleted note, with the attachments deleted with it. Returns the exact reverse. */

@@ -16,6 +16,7 @@ import { DeleteQuestion } from '../../components/ds/DeleteQuestion';
 import { Icon } from '../../components/ds/Icon';
 import { useFieldError } from '../../components/ds/Controls';
 import { Sheet } from '../../components/Sheet';
+import { useOneSave } from '../../components/useOneSave';
 import type { TitleTags } from '../capture/tags';
 import { TitleField } from '../capture/TaskSearch';
 
@@ -40,7 +41,8 @@ export function PopupShell(props: {
   tie?: ReturnType<typeof useFieldError>;
   /** The record's own way to go, at the bar's left. With `what`, as for Delete task…, it asks Delete {what}? first; Drop runs at once. */
   remove?: { label: string; what?: string; busy?: boolean; run(): void };
-  save?: { ref: Ref<HTMLButtonElement>; submit(event: FormEvent): void; pressed?(event: MouseEvent): void };
+  /** submit resolves once it's written. Pressed again before then, it's the one Save. */
+  save?: { ref: Ref<HTMLButtonElement>; submit(event: FormEvent): unknown; pressed?(event: MouseEvent): void };
   /** Another class on the sheet, such as a note's. */
   className?: string;
   /** Esc and the backdrop, when they first close something open inside, as a note's Belongs to search. Else `leave`. */
@@ -77,7 +79,7 @@ export function PopupShell(props: {
   // After the dialog takes focus, which its own effect does first.
   useEffect(() => head.current?.focus(), []);
 
-  const submit = (event: FormEvent) => (props.save ? props.save.submit(event) : event.preventDefault());
+  const submit = useOneSave((event) => props.save?.submit(event));
   return (
     <Sheet popup label={props.label} className={`taskpop${props.className ? ` ${props.className}` : ''}${big ? ' big' : ''}`} hidden={props.hidden ?? false} ownTop onClose={asking ? keep : (props.onClose ?? props.leave)}>
       {props.before}

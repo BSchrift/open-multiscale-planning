@@ -31,3 +31,25 @@ it('takes the keys as soon as it is drawn: ↑ then Enter chooses the last', asy
   fireEvent.click(document.activeElement!);
   expect(chosen).toHaveBeenCalledExactlyOnceWith('goal');
 });
+
+// As Task in a project… goes once it's read that there are none, having had focus as the first.
+it('takes them too as the item with focus goes: ↑ then Enter chooses the last', async () => {
+  const chosen = vi.fn();
+  let read!: () => void;
+  const project = { id: 'place', label: 'Task in a project…' };
+  const rest = [{ id: 'project', label: 'Project' }, { id: 'goal', label: 'Goal' }];
+  function Capture() {
+    const [none, setNone] = useState(false);
+    read = () => setNone(true);
+    useLayoutEffect(() => {
+      if (none) fireEvent.keyDown(document.activeElement!, { key: 'ArrowUp' });
+    }, [none]);
+    return <Menu label="Make it a" entries={none ? rest : [project, ...rest]} at={{ x: 0, y: 0 }} onChoose={chosen} onClose={() => undefined} />;
+  }
+  await renderInApp(<Capture />);
+  expect(screen.getByRole('menuitem', { name: 'Task in a project…' })).toHaveFocus();
+  act(() => read());
+  expect(screen.getByRole('menuitem', { name: 'Goal' })).toHaveFocus();
+  fireEvent.click(document.activeElement!);
+  expect(chosen).toHaveBeenCalledExactlyOnceWith('goal');
+});

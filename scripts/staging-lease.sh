@@ -27,7 +27,6 @@ key='{"name":{"S":"staging-test-users"}}'
 # This run's own mark, so it gives back only a lease it still holds.
 token="$(od -An -N8 -tx1 /dev/urandom | tr -d ' \n')"
 err="$(mktemp)"
-trap 'rm -f "$err"' EXIT
 
 take() {
   local now
@@ -38,6 +37,28 @@ take() {
     --expression-attribute-names '{"#name":"name","#expires":"expires"}' \
     --expression-attribute-values "{\":now\":{\"N\":\"$now\"}}" 2>"$err"
 }
+
+# Set before the lease is taken, so that a run stopped in the moment after still gives it back. It goes by this run's own
+# mark, so it tries whether or not the lease was taken, and says what went wrong only once the run knew it held it.
+held=""
+give_back() {
+  local status=$?
+  if ! aws dynamodb delete-item --table-name "$table" --key "$key" \
+    --condition-expression '#token = :token' \
+    --expression-attribute-names '{"#token":"token"}' \
+    --expression-attribute-values "{\":token\":{\"S\":\"$token\"}}" 2>"$err" && [ -n "$held" ]; then
+    if grep -q ConditionalCheckFailedException "$err"; then
+      echo "$who's lease on staging's test users had lapsed and another run holds them now: it ran longer than $((lease_seconds / 60)) minutes." >&2
+    else
+      cat "$err" >&2
+      echo "Couldn't give back the lease on staging's test users, above. It lapses $((lease_seconds / 60)) minutes after $who took it." >&2
+    fi
+  fi
+  rm -f "$err"
+  exit "$status"
+}
+trap give_back EXIT
+trap 'exit 143' TERM HUP INT
 
 deadline=$((SECONDS + wait_seconds))
 until take; do
@@ -54,24 +75,7 @@ until take; do
   echo "Waiting for staging's test users, held by ${holder:-a run giving them back}..." >&2
   sleep "$poll_seconds"
 done
+held=1
 echo "$who holds staging's test users."
 
-give_back() {
-  local status=$?
-  if ! aws dynamodb delete-item --table-name "$table" --key "$key" \
-    --condition-expression '#token = :token' \
-    --expression-attribute-names '{"#token":"token"}' \
-    --expression-attribute-values "{\":token\":{\"S\":\"$token\"}}" 2>"$err"; then
-    if grep -q ConditionalCheckFailedException "$err"; then
-      echo "$who's lease on staging's test users had lapsed and another run holds them now: it ran longer than $((lease_seconds / 60)) minutes." >&2
-    else
-      cat "$err" >&2
-      echo "Couldn't give back the lease on staging's test users, above. It lapses $((lease_seconds / 60)) minutes after $who took it." >&2
-    fi
-  fi
-  rm -f "$err"
-  exit "$status"
-}
-trap give_back EXIT
-trap 'exit 143' TERM HUP INT
 STAGING_LEASE_HELD=1 "$@"

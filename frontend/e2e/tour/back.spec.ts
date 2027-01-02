@@ -5,9 +5,9 @@ import { expect, test } from '../platform';
 import type { Page } from '@playwright/test';
 import { HISTORY } from '../../src/core/history-testing';
 import { voice } from '../../src/ui/tour/words';
-import { startPlanningOnToday } from '../seed';
+import { openSeeded, planStretch, startPlanningOnToday } from '../seed';
 import type { Seed } from '../seed';
-import { at, gone, kept, next, NEXT, press, rows, show, slow, step, through, tip, used } from './tutorials';
+import { at, gone, kept, nav, next, NEXT, press, rows, show, skip, slow, step, through, tip, USED, used } from './tutorials';
 
 test.use({ timezoneId: HISTORY.zone });
 
@@ -26,7 +26,7 @@ async function along(page: Page, press: 'back' | 'next', to: string) {
   return seen;
 }
 
-test('goes back through the first week to its first card, over every page, and on again, and changes nothing', async ({ page }, info) => {
+test('goes back through planning a week to its first card, a step at a time, and on again, and changes nothing', async ({ page }, info) => {
   test.setTimeout(180_000);
   await used(page, info.project.name === 'phone', [...ONE_OFF, { type: 'week_pick', id: `pick:${NEXT}:boiler`, fields: { week_start: NEXT, task_id: 'boiler', minutes: 30 } }]);
   const before = await kept(page);
@@ -48,10 +48,11 @@ test('goes back through the first week to its first card, over every page, and o
   await at(page, 'review-week');
   there.push('review-unscheduled', 'review-week');
   expect(there).toEqual(['hours-free', 'mind-add', 'week-steps', 'pick-list', 'week-room', 'schedule-block', 'schedule-other', 'schedule-remove', 'schedule-place', 'review-unscheduled', 'review-week']);
-  expect(await along(page, 'back', 'hours-free')).toEqual(there.slice(0, -1).reverse());
-  await expect(page.getByRole('region', { name: 'Setup' })).toBeVisible();
+  const planned = there.slice(there.indexOf('week-steps'));
+  expect(await along(page, 'back', 'week-steps')).toEqual(planned.slice(0, -1).reverse());
+  // Setup's pages are out of planning, where they've been doing things.
   await expect(back(page)).toHaveCount(0);
-  expect(await along(page, 'next', 'review-week')).toEqual(there.slice(1));
+  expect(await along(page, 'next', 'review-week')).toEqual(planned.slice(1));
   // It hands over where it did before it was gone back from.
   await expect(main(page)).toHaveText(voice.finish);
   await main(page).click();
@@ -194,8 +195,136 @@ test("passes over the cards whose thing isn't there any more, to the nearest tha
   await back(page).click();
   await at(page, 'week-steps');
   await expect(main(page)).toHaveText(voice.next);
+  await expect(back(page)).toHaveCount(0);
   await next(page);
   await at(page, 'pick-list');
+});
+
+// It goes to another page only where nothing's lost by leaving the one they're on, and on again is to just where they were.
+// Anywhere else a page's first card has no Back, as a tutorial's first hasn't.
+
+test("doesn't leave Process once something's chosen there, and what was chosen stays", async ({ page }) => {
+  await processing(page);
+  await expect(back(page)).toBeVisible();
+  await next(page);
+  await at(page, 'process-where');
+  await next(page);
+  await at(page, 'process-kinds');
+  await page.getByRole('option', { name: /^One offs/ }).click();
+  await at(page, 'process-week');
+  expect(await along(page, 'back', 'process-time')).toEqual(['process-where', 'process-time']);
+  await expect(back(page)).toHaveCount(0);
+  expect(await along(page, 'next', 'process-week')).toEqual(['process-where', 'process-week']);
+  await expect(page.locator('.pxgo')).toHaveText('Add to One offs');
+});
+
+/** Somebody set up, part way through the first week, back in the app. */
+async function partWay(page: Page, pages: string[], more: Seed[] = []) {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.clock.setFixedTime(new Date(HISTORY.now));
+  await openSeeded(page, [...USED.filter((seed) => seed.type !== 'week_plan'), ...more]);
+  await page.evaluate((pages) => localStorage.setItem('multiscale.tour.first-week', JSON.stringify({ here: true, pages })), pages);
+  // What was seeded is written down first.
+  await page.waitForTimeout(600);
+  await page.goto('/');
+  await expect(nav(page)).toBeVisible();
+}
+const ITEM: Seed[] = [{ type: 'task', id: 'item', fields: { kind: 'inbox', title: 'Call the plumber' } }];
+
+test('has no Back out of Process opened from the Inbox, or from planning a stretch', async ({ page }) => {
+  await partWay(page, ['hours', 'mind', 'inbox'], ITEM);
+  await nav(page).getByRole('button', { name: /^Inbox/ }).click();
+  await press(page, 'Process 1 item');
+  await at(page, 'process-time');
+  await expect(back(page)).toHaveCount(0);
+  await partWay(page, ['hours', 'mind', 'inbox']);
+  await nav(page).getByRole('button', { name: 'Plan', exact: true }).click();
+  await planStretch(page);
+  await step(page, 'Inbox');
+  await press(page, 'Process 1 item');
+  await at(page, 'process-time');
+  await expect(back(page)).toHaveCount(0);
+});
+
+const dates = (page: Page) => page.locator('.wkdates');
+/** Planning next week, with this one not planned, which is the one planning opens on by itself. */
+async function planNext(page: Page, phone: boolean) {
+  if (phone) {
+    await page.getByRole('button', { name: 'View and week' }).click();
+    await page.getByRole('menuitem', { name: 'Plan next week' }).click();
+  } else {
+    await nav(page).getByRole('button', { name: 'Week' }).click();
+    await page.getByRole('button', { name: 'Next week' }).first().click();
+    await page.getByRole('button', { name: /^Plan next week|^Start planning/ }).first().click();
+  }
+  await at(page, 'week-steps');
+  await expect(dates(page)).toHaveText('Nov 9 to 15');
+}
+test('goes back from planning a week just opened, and on to the same week', async ({ page }, info) => {
+  await partWay(page, ['hours', 'mind'], ITEM);
+  await planNext(page, info.project.name === 'phone');
+  const before = await kept(page);
+  expect(await along(page, 'back', 'hours-free')).toEqual(['mind-add', 'hours-free']);
+  expect(await along(page, 'next', 'week-steps')).toEqual(['mind-add', 'week-steps']);
+  await expect(dates(page)).toHaveText('Nov 9 to 15');
+  expect(((await kept(page)) as { written: unknown }).written).toEqual((before as { written: unknown }).written);
+});
+
+test("has no Back out of planning once something's been done there, and keeps the week they were on", async ({ page }, info) => {
+  await partWay(page, ['hours', 'mind'], ITEM);
+  await planNext(page, info.project.name === 'phone');
+  await through(page);
+  await page.getByRole('button', { name: 'Next week' }).click();
+  await expect(dates(page)).toHaveText('Nov 16 to 22');
+  await step(page, 'Pick');
+  await at(page, 'pick-list');
+  expect(await along(page, 'back', 'week-steps')).toEqual(['inbox-process', 'week-steps']);
+  await expect(back(page)).toHaveCount(0);
+  await expect(dates(page)).toHaveText('Nov 16 to 22');
+});
+
+test('closed by the browser on its first card after going back, shows the rest as each is come to', async ({ page }, info) => {
+  await used(page, info.project.name === 'phone');
+  await show(page, 'first-stretch');
+  await at(page, 'stretch-dates');
+  await through(page);
+  await step(page, 'Practices');
+  await at(page, 'stretch-practices');
+  expect(await along(page, 'back', 'stretch-dates')).toEqual(['stretch-goals', 'stretch-dates']);
+  await page.waitForTimeout(400);
+  await page.evaluate(() => document.querySelector<HTMLDialogElement>('dialog.tour')!.close());
+  await gone(page);
+  await step(page, 'Practices');
+  await at(page, 'stretch-practices');
+});
+
+test('skipped after going back, leaves them where they were', async ({ page }) => {
+  await processing(page);
+  await back(page).click();
+  await at(page, 'inbox-process');
+  await expect(page.getByRole('dialog', { name: 'Process Inbox' })).toHaveCount(0);
+  await skip(page);
+  await expect(page.getByRole('dialog', { name: 'Process Inbox' })).toContainText('Book the boiler service');
+});
+
+test('Escape while it goes back to another page does nothing, and asks as ever once it is there', async ({ page }, info) => {
+  test.setTimeout(60_000);
+  await used(page, info.project.name === 'phone');
+  await show(page, 'first-week');
+  await through(page);
+  for (const on of ['Continue', 'Start planning']) {
+    await press(page, on);
+    await through(page);
+  }
+  await step(page, 'Pick');
+  await at(page, 'pick-list');
+  // Nothing's in the Inbox, so its second card is looked for a while before the first.
+  await back(page).click();
+  await expect(page.getByRole('navigation', { name: 'Planning steps' }).locator('[aria-current]')).toContainText('Inbox');
+  await page.keyboard.press('Escape');
+  await at(page, 'week-steps');
+  await page.keyboard.press('Escape');
+  await at(page, 'skip');
 });
 
 test('closed by the browser after going back, leaves the page to the person, and is picked up at the card that was showing', async ({ page }) => {

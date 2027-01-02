@@ -48,8 +48,8 @@ export const progressOf = (id: string): Progress => (again?.id === id ? { pages:
 
 /** It has shown a page, or been finished or skipped, or setup has been finished, whether or not it could be shown there. */
 export const begun = (id: string): boolean => {
-  const { pages, over, here } = progressOf(id);
-  return pages.length > 0 || !!over || !!here;
+  const { pages, at, over, here } = progressOf(id);
+  return pages.length > 0 || !!at || !!over || !!here;
 };
 
 function store(id: Id, progress: Progress) {

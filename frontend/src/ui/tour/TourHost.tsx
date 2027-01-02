@@ -21,7 +21,8 @@ import { tourIs } from './needed';
 import { begun, endAgain, goneTo, pageShown, progressOf, round, setupPassed, shownAgain, tourOver } from './progress';
 import { LEAVES, roomFor, standOn, tallIn } from './mosa/guide';
 import { Mosa } from './mosa/Mosa';
-import { toward } from './ways';
+import { canGo, nowAt, placeNow, presses, toward } from './ways';
+import type { Whereabouts } from './ways';
 import { TOURS } from './tours';
 import type { StepId, TourId } from './tours';
 import type { Box, Page, Place, Step, Tour } from './types';
@@ -55,6 +56,8 @@ interface Run {
   steps: readonly { page: Page; step: Step }[];
   /** Which of them it begins at. */
   start: number;
+  /** Where its page is, for going on to again. */
+  home: Whereabouts;
   /** Which one shown again it's part of, if any. Once that's over, nothing done here is remembered of the first time. */
   again: ReturnType<typeof shownAgain>;
   /** From Skip on something open: straight to its question. */
@@ -65,13 +68,13 @@ const stepsIn = (pages: readonly Page[]) => pages.flatMap((page) => page.steps.m
 /** The page that has a step, and the step. */
 const stepOf = (tour: AnyTour, id: string) => stepsIn(tour.pages).find(({ step }) => step.id === id)!;
 
-/** From a page's first step, or the one given. What somebody has open themselves, such as a menu, isn't gone back to. */
+/** From a page's first step, or the one given, with those before it that can be gone back to. What somebody has open themselves, such as a menu, can't be. */
 function runOf(tour: AnyTour, page: Page, from?: string): Run {
   const { pages } = progressOf(tour.id);
-  const upTo = tour.travels ? tour.pages : [...tour.pages.slice(0, tour.pages.indexOf(page)).filter((p) => pages.includes(p.id) && !p.beside), page];
+  const upTo = tour.travels ? tour.pages : [...tour.pages.slice(0, tour.pages.indexOf(page)).filter((p) => pages.includes(p.id) && !p.beside && canGo(p)), page];
   const steps = stepsIn(upTo);
   const first = tour.travels ? 0 : steps.findIndex((s) => s.page === page);
-  return { tour, again: shownAgain(), steps, start: Math.max(first, steps.findIndex((s) => s.page === page && s.step.id === from)) };
+  return { tour, again: shownAgain(), steps, home: placeNow(), start: Math.max(first, steps.findIndex((s) => s.page === page && s.step.id === from)) };
 }
 
 /** A page's place among the tour's, and how many there are. One that's an aside is on whichever was shown last, and one that's a part of another on that. */
@@ -83,7 +86,7 @@ function placeOf(tour: AnyTour, page: Page): [number, number] {
 }
 
 /** Steps left once something they lit was pressed, for when what that opened has gone. */
-let left: { run: Run; by: HTMLElement | null } | null = null;
+let left: { tour: TourId; page: Page; step: string; by: HTMLElement | null } | null = null;
 /** Which time round those are from: started over or shown again, a tutorial has nothing left from the last. */
 let known = 0;
 
@@ -130,15 +133,15 @@ function waiting(setup: boolean): { run: Run; el: HTMLElement } | null {
     if (again ? again.id !== tour.id : over || (tour.after && !begun(tour.after))) continue;
     for (const [i, page] of tour.pages.entries()) {
       // Its first page begins it, and a tour that travels goes on by itself from there.
-      if (pages.includes(page.id) || (i > 0 && (tour.travels || !pages.length))) continue;
+      if (pages.includes(page.id) || (i > 0 && (tour.travels || !(pages.length || at)))) continue;
       const asked = again && page.asked;
       if (!asked && page.unless && componentsOf(page.unless).length) continue;
       if (page.needs && !pages.includes(page.needs)) continue;
-      if (left && left.run.tour.id === tour.id && left.run.steps[left.run.start]!.page.id === page.id) {
+      if (left?.tour === tour.id && left.page === page) {
         // What it asks is answered first, and its Undo has its time.
         if ((left.by?.isConnected && left.by.getAttribute('aria-expanded') === 'true') || document.querySelector('.toast, .pktoast')) return null;
-        const next = onShow(left.run.steps[left.run.start]!.step.id);
-        if (next) return { run: left.run, el: next };
+        const next = onShow(left.step);
+        if (next) return { run: runOf(tour, page, left.step), el: next };
         continue;
       }
       const { back, opener, times } = openerOf(tour, page);
@@ -220,6 +223,7 @@ async function typeOver() {
 export default function TourHost({ setup }: { setup?: boolean | undefined }) {
   const { db, clock: time } = useApp();
   const flow = useOptionalNav()?.flow;
+  const overlay = useOverlay();
   const [now, setNow] = useState<Run | null>(null);
   // Shown again, it's over once they've left planning, or a stretch's: nothing of it comes back another day.
   const planned = useRef(false);
@@ -227,6 +231,9 @@ export default function TourHost({ setup }: { setup?: boolean | undefined }) {
     if (planned.current && !flow && shownAgain()?.id !== 'around') endAgain();
     planned.current = !!flow;
   }, [flow]);
+  const place = useRef(() => nowAt(flow, overlay));
+  place.current = () => nowAt(flow, overlay);
+  useEffect(() => place.current(), [flow, overlay]);
   // Setup's pages save what's typed on them as they go, open again too.
   const typing = setup || flow?.area === 'setup';
   useEffect(() => {
@@ -240,6 +247,7 @@ export default function TourHost({ setup }: { setup?: boolean | undefined }) {
     let looking = false;
     // The same page, still, for as long as it takes to fill in.
     const look = async () => {
+      place.current();
       tellRows(null);
       if (looking) return;
       looking = true;
@@ -292,7 +300,7 @@ export default function TourHost({ setup }: { setup?: boolean | undefined }) {
 
 function Running(props: { run: Run; onEnd(): void }) {
   const { onEnd } = props;
-  const { tour, steps, start } = props.run;
+  const { tour, steps, start, home } = props.run;
   /** The page it's here for. Any before it has been shown. */
   const { page: own } = steps.at(-1)!;
   const { layout } = useApp();
@@ -378,14 +386,15 @@ function Running(props: { run: Run; onEnd(): void }) {
   /** The last step is done with: by its button, or by a press at a point on what it lit. */
   const finish = useCallback(
     (at?: { x: number; y: number }, next = steps.length) => {
-      const home = tour.travels;
+      const last = tour.travels;
       const step = lit.current?.step;
-      const more = next < steps.length ? { run: { tour, again, steps, start: next }, by: step ? (componentsOf(step.id)[0] ?? null) : null } : null;
-      if (!remember(() => (home ? tourOver(tour.id, 'finished') : more ? returned.current && goneTo(tour.id, shown) : pageShown(tour, own.id, shown)))) return;
+      const then = steps[next];
+      const more = then ? { tour: tour.id, page: then.page, step: then.step.id, by: step ? (componentsOf(step.id)[0] ?? null) : null } : null;
+      if (!remember(() => (last ? tourOver(tour.id, 'finished') : more ? returned.current && goneTo(tour.id, shown) : pageShown(tour, own.id, shown)))) return;
       left = more;
       void close(() => {
-        if (home) {
-          if (latest.current && latest.current.tab !== home) latest.current.selectTab(home);
+        if (last) {
+          if (latest.current && latest.current.tab !== last) latest.current.selectTab(last);
           return;
         }
         const els = step ? componentsOf(step.id, step.together) : [];
@@ -393,8 +402,12 @@ function Running(props: { run: Run; onEnd(): void }) {
         if (step.press) {
           const it = firstIn(els, TYPED, PRESSED);
           land(it, keyed.current);
+          presses();
           it?.click();
-        } else if (at && !(step.looks === 'always' || (step.looks && again))) pressAt(els, at.x, at.y);
+        } else if (at && !(step.looks === 'always' || (step.looks && again))) {
+          presses();
+          pressAt(els, at.x, at.y);
+        }
         else land(startIn(step, els), keyed.current);
       });
     },
@@ -424,6 +437,7 @@ function Running(props: { run: Run; onEnd(): void }) {
   /** Which page the tour is on. */
   const where = useRef(steps[start]!.page);
   /** To where a page is, a press at a time. Says whether it got there, or that what it's in was opened for it, which takes longer to draw. */
+  const wayTo = useCallback((page: Page) => toward(page, page === own ? home.step : (page.on ?? page.id), home, latest.current, overlayNow.current), [own, home]);
   const lead = useCallback(async (page: Page, turn: number) => {
     const from = performance.now();
     let since = from;
@@ -434,6 +448,7 @@ function Running(props: { run: Run; onEnd(): void }) {
       led.current = false;
       inFlow.current = latest.current?.flow;
       began.current = overlayNow.current;
+      nowAt(inFlow.current, began.current);
       return there;
     };
     for (let pressed = ''; turn === seeking.current; await frame()) {
@@ -443,7 +458,7 @@ function Running(props: { run: Run; onEnd(): void }) {
         drop(!!over);
         break;
       }
-      const way = toward(page, latest.current, overlayNow.current);
+      const way = wayTo(page);
       if (way === 'there') return done(opened ? 'opened' : true);
       const now = performance.now();
       if (now - from > LONG) setLong(true);
@@ -452,15 +467,16 @@ function Running(props: { run: Run; onEnd(): void }) {
         opened ||= pressed === page.in;
         since = now;
         way.press();
-      } else if (now - since > (way === 'nowhere' ? LONG : MOVING)) break;
+      } else if (now - since > MOVING) break;
     }
     return done(false);
-  }, [drop]);
+  }, [drop, wayTo]);
 
   /** Goes to a step, or past it, the way it was going, if its component isn't there. */
   const seek = useCallback(
     async (to: number, way: 1 | -1) => {
       const turn = ++seeking.current;
+      if (way < 0) returned.current = true;
       const passed = new Set<number>();
       if (standing.current) {
         gone.current ??= clock(dialog.current!, LEAVES * 1000);
@@ -501,7 +517,7 @@ function Running(props: { run: Run; onEnd(): void }) {
           // The page says when it has drawn from its data (app/drawn.ts), each time its tab is gone to.
           if (tab !== page.go) performance.clearMarks(`${page.go}:drawn`);
           go(page.go!);
-        } else if (page !== where.current && toward(page, latest.current, overlayNow.current) !== 'there') {
+        } else if (page !== where.current && wayTo(page) !== 'there') {
           if (!(await left())) return;
           arrive();
           lit.current = null;
@@ -560,7 +576,7 @@ function Running(props: { run: Run; onEnd(): void }) {
         void seek(to + 1, 1);
       }
     },
-    [tour, steps, again, shown, lead, finish],
+    [tour, steps, again, shown, lead, wayTo, finish],
   );
 
   useLayoutEffect(() => {
@@ -711,7 +727,10 @@ function Running(props: { run: Run; onEnd(): void }) {
     if (performance.now() - askedAt.current < TOO_SOON) return;
     if (!remember(() => tourOver(tour.id, 'skipped'))) return;
     left = null;
-    void close(() => undefined);
+    // Gone back to another page, they're left where they were, and not where the tour had taken them.
+    const turn = ++seeking.current;
+    setClosing(true);
+    void (wayTo(own) === 'there' ? Promise.resolve() : lead(own, turn)).then(() => close(() => undefined));
   };
   // Round the app it goes on, as when a block that was on now ends.
   gonePage.current = () => {
@@ -724,7 +743,12 @@ function Running(props: { run: Run; onEnd(): void }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [flow, nav?.tab]);
   /** Escape and Back: to the question, and from it back to the step. */
-  const away = () => (asking ? setAsking(false) : skip());
+  const away = () => {
+    // There's nothing to ask about while a page is on its way, unless it's taking long enough to have a way out.
+    if (at === null && !long) return;
+    if (asking) setAsking(false);
+    else skip();
+  };
   useOver(dialog, away);
   const keys = useRef({ next, back, away, asking, last });
   keys.current = { next, back, away, asking, last };

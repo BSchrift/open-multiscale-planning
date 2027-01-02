@@ -1,1 +1,0 @@
-At larger text sizes, Process opens with the item's title in view.

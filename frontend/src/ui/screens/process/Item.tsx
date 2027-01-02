@@ -21,8 +21,10 @@ import { taskAttachments } from '../../../core/queries';
 import { tagsOf } from '../../../core/tags';
 import type { TagColour } from '../../../core/tags';
 import type { Fields, Task } from '../../../core/types';
+import { useFileDrop } from '../../app/FileDrop';
+import type { Dropped } from '../../app/FileDrop';
 import { useApp, useMutation, useQuery } from '../../app/store';
-import { Attachments, useStorage } from '../../components/attachments/Attachments';
+import { Attachments, MAX_PER_TASK, useStorage } from '../../components/attachments/Attachments';
 import { LinkOffer, useLinkOffer } from '../../components/attachments/LinkOffer';
 import { Menu, nativeMenu } from '../../components/Menu';
 import type { MenuChoice } from '../../components/Menu';
@@ -112,6 +114,8 @@ export function Item(props: {
   const adding = pop?.id === task.id ? pop.adding : undefined;
   const setOpen = (which: 'details' | 'links' | null, add?: 'link' | 'photo' | 'file') => setPop(which ? { id: task.id, which, adding: add } : null);
   const detailsAt = useRef({ x: 0, y: 0 });
+  // Files let go over the window open its attachments, which add them.
+  const [dropped, setDropped] = useState<Dropped | null>(null);
   const { detailsRef } = props;
   const ids = { hint: useId(), came: useId(), desc: useId(), links: useId(), date: useId() };
   const plainCap = (k: string) =>
@@ -144,6 +148,7 @@ export function Item(props: {
   const readable = task.tags == null || Array.isArray(task.tags);
   const tags = tagsOf(task.tags);
   const links = rows.filter((a) => a.kind === 'link').length;
+  useFileDrop({ on: 'task', at: props.detailsRef, take: storage.offered && rows.length < MAX_PER_TASK ? (d) => (setOpen('links'), setDropped(d)) : null });
   const attachedSaid = countLine(rows);
 
   // What Add details offers: whatever isn't set yet, and links, photos and files, which an item can have several of.
@@ -263,7 +268,7 @@ export function Item(props: {
               {close}
             </div>
           )}
-          <Attachments taskId={task.id} onWrite={props.onAttachment} labelledBy={ids.links} start={adding} />
+          <Attachments taskId={task.id} onWrite={props.onAttachment} labelledBy={ids.links} start={adding} dropped={dropped} onTaken={() => setDropped(null)} />
         </Popover>
       )}
       {open === 'details' &&

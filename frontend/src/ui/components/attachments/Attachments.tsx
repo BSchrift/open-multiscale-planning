@@ -24,6 +24,8 @@ import { downloadFile } from '../../../platform/download';
 import type { FileStore } from '../../../platform/types';
 import { useDrawn } from '../../app/drawn';
 import { useDrawNow } from '../../app/drawNow';
+import { useFileDrop } from '../../app/FileDrop';
+import type { Dropped } from '../../app/FileDrop';
 import { addAgain, forgetUnsaved, holdUnsaved, onUnsaved, tryUnsaved, unsavedOf } from '../../app/heldFiles';
 import type { KeptFile, PickedFile } from '../../app/heldFiles';
 import { useApp, useMutation, useQuery } from '../../app/store';
@@ -38,13 +40,19 @@ import type { IconName } from '../ds/Icon';
 import { useFieldError } from '../ds/Controls';
 
 const MAX_FILE = protocol.attachments.maxFileBytes;
-const MAX_PER_TASK = protocol.attachments.maxPerTask;
+export const MAX_PER_TASK = protocol.attachments.maxPerTask;
 
-/** Whether this device can add photos and files, and the storage used when the server has said. */
-export function useStorage(): { offered: boolean; usage: Usage | null } {
+/** Whether photos and files may be added here, before the server is asked whether it stores them. */
+export function useCanAttach(): boolean {
   const { platform, sync } = useApp();
   const status = useQuery(syncStatus, [], { status: true }).data;
-  const signedIn = !!status && isSignedIn(status);
+  return !!status && isSignedIn(status) && !!sync && !platform.filesBlocked;
+}
+
+/** Whether this device can add photos and files, and the storage used when the server has said. */
+export function useStorage(): { offered: boolean; usage: Usage | null; known: boolean } {
+  const { sync } = useApp();
+  const signedIn = useCanAttach();
   // undefined until asked; null where the server has no attachments.
   const [usage, setUsage] = useState<Usage | null | undefined>(undefined);
   const [offline, setOffline] = useState(false);
@@ -59,7 +67,7 @@ export function useStorage(): { offered: boolean; usage: Usage | null } {
     return () => void (live = false);
   }, [signedIn, sync]);
   const known = usage !== undefined || offline;
-  return { offered: signedIn && !!sync && !platform.filesBlocked && known && usage !== null, usage: usage ?? null };
+  return { offered: signedIn && known && usage !== null, usage: usage ?? null, known };
 }
 
 /**
@@ -145,6 +153,9 @@ function AddAttachment(props: {
   subject?: string;
   onAdd(a: NewAttachment): Promise<unknown>;
   start?: 'link' | 'photo' | 'file' | undefined;
+  /** What was let go over the window before this was open, where its caller takes it (FileDrop.tsx). Null for none yet. */
+  dropped?: Dropped | null | undefined;
+  onTaken?: (() => void) | undefined;
   /** No photo or file can be picked now, as while what's here is saved. */
   off?: boolean;
   /** One has been picked, and is being read, as a large photo takes a moment to shrink. Resolves to whether it was added. */
@@ -152,7 +163,7 @@ function AddAttachment(props: {
 }) {
   const { layout } = useApp();
   const { subject = '' } = props;
-  const { offered, usage } = useStorage();
+  const { offered, usage, known } = useStorage();
   const [linking, setLinking] = useState(props.start === 'link');
   const [problem, setProblem] = useState('');
   const problemId = useId();
@@ -172,6 +183,11 @@ function AddAttachment(props: {
   const [added, setAdded] = useState('');
   const limit = useRef<HTMLParagraphElement>(null);
   const atLimit = props.count >= MAX_PER_TASK;
+  // Those there, and those on their way to being: another lot can be let go before the first is in.
+  const tally = useRef({ count: props.count, coming: 0 });
+  const was = tally.current;
+  if (props.count !== was.count) tally.current = { count: props.count, coming: Math.max(0, was.coming - Math.max(0, props.count - was.count)) };
+  const limitLine = `A ${props.on} can have up to ${MAX_PER_TASK} attachments.`;
   useEffect(() => {
     if (atLimit && added) limit.current?.focus();
   }, [atLimit]);
@@ -201,22 +217,63 @@ function AddAttachment(props: {
     drawNow();
     return done;
   };
+  /**
+   * One after another, each checked, and what was added said once. With several, what wasn't is named. Resolves to whether
+   * all of them were.
+   */
+  const addAll = async (files: readonly File[], read: typeof readFile): Promise<boolean> => {
+    setProblem('');
+    setAdded('');
+    const names: string[] = [];
+    const refused: string[] = [];
+    let used = usage?.used ?? 0;
+    for (const file of files) {
+      const room = tally.current.count + tally.current.coming < MAX_PER_TASK;
+      if (room) tally.current.coming++;
+      const a = room ? await read(file) : limitLine;
+      const why = typeof a === 'string' ? a : usage && used + a.size > usage.quota ? storageFull(used, usage.quota) : '';
+      if (typeof a === 'string' || why) {
+        if (room) tally.current.coming--;
+        refused.push(files.length > 1 ? `${file.name}: ${why}` : why);
+        continue;
+      }
+      // One that couldn't be saved is held, and says so itself.
+      if ((await props.onAdd(a)) === false) {
+        tally.current.coming--;
+        continue;
+      }
+      names.push(a.name);
+      used += a.size;
+    }
+    if (names.length) setAdded(`Added ${new Intl.ListFormat('en').format(names)}.`);
+    setProblem(refused.join(' '));
+    drawNow();
+    return names.length === files.length;
+  };
+  const start = (files: readonly File[], read: typeof readFile) => {
+    const added = addAll(files, read);
+    props.onReading?.(files[0]!.name, added);
+    return added;
+  };
   const choose = (read: typeof readFile) => (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = '';
-    if (!file) return;
-    const added = take(file, read);
-    props.onReading?.(file.name, added);
+    if (file) void start([file], read);
   };
-  const take = async (file: File, read: typeof readFile): Promise<boolean> => {
-    setProblem('');
-    const a = await read(file);
-    const why = typeof a === 'string' ? a : usage && usage.used + a.size > usage.quota ? storageFull(usage.used, usage.quota) : '';
-    if (typeof a !== 'string' && !why) return addStored(a);
-    setProblem(why);
-    drawNow();
-    return false;
-  };
+  // Files let go over the window, here or before this opened, go the same way as those from Add file.
+  const takeDropped = ({ files, why, done }: Dropped) => (why ? setProblem(why) : void start(files, readFile).then(done));
+  const line = useRef<HTMLParagraphElement>(null);
+  const { dropped, onTaken } = props;
+  useFileDrop(dropped === undefined ? { on: props.on, at: line, take: offered && !atLimit && !full ? takeDropped : null } : null);
+  const took = useRef<Dropped | null>(null);
+  useEffect(() => {
+    if (!dropped || !known || took.current === dropped) return;
+    took.current = dropped;
+    onTaken?.();
+    if (offered) return takeDropped(dropped);
+    setProblem(`Couldn't save ${dropped.files[0]?.name ?? 'it'}.`);
+    dropped.done?.(false);
+  }, [dropped, offered, known]);
 
   /** A button that opens the system's picker, and the picker's own field, which stays hidden. */
   const picker = (kind: 'photo' | 'file', label: string, accept: string, read: typeof readFile) => (
@@ -238,7 +295,7 @@ function AddAttachment(props: {
 
   return (
     <>
-      <p className="sr attachsaid" aria-live="polite">
+      <p ref={line} className="sr attachsaid" aria-live="polite">
         {added}
       </p>
       {problem && (
@@ -265,7 +322,7 @@ function AddAttachment(props: {
       ))}
       {atLimit ? (
         <p ref={limit} className="small quiet" tabIndex={-1}>
-          {`A ${props.on} can have up to ${MAX_PER_TASK} attachments.`}
+          {limitLine}
         </p>
       ) : linking ? (
         <LinkForm onAdd={addLink} onCancel={() => setLinking(false)} />
@@ -316,6 +373,9 @@ export function Attachments(props: {
   labelledBy?: string;
   /** Opened to add one: a link's fields open at once, or Add photo or Add file takes focus. */
   start?: 'link' | 'photo' | 'file';
+  /** Opened by files let go over its caller, which takes them itself (AddAttachment). */
+  dropped?: Dropped | null;
+  onTaken?(): void;
   /**
    * The task's name and description as saved, whose web addresses it offers as links first, one at a time, and what it
    * has answered. Taking one saves the link at once, and tells onTaken, for the name the popup is editing.
@@ -374,7 +434,7 @@ export function Attachments(props: {
     return true;
   };
 
-  if (props.inline && rows.length === 0) return <AddAttachment count={0} on={memoId ? 'note' : 'task'} subject={subject} onAdd={add} start={props.start} />;
+  if (props.inline && rows.length === 0) return <AddAttachment count={0} on={memoId ? 'note' : 'task'} subject={subject} onAdd={add} start={props.start} dropped={props.dropped} onTaken={props.onTaken} />;
   return (
     <section ref={section} className="attachments stack8" aria-labelledby={props.labelledBy ?? label}>
       {!props.labelledBy && (
@@ -402,7 +462,7 @@ export function Attachments(props: {
           ))}
         </ul>
       )}
-      <AddAttachment count={rows.length} on={memoId ? 'note' : 'task'} subject={subject} onAdd={add} start={props.start} />
+      <AddAttachment count={rows.length} on={memoId ? 'note' : 'task'} subject={subject} onAdd={add} start={props.start} dropped={props.dropped} onTaken={props.onTaken} />
     </section>
   );
 }
@@ -415,10 +475,14 @@ export function DraftAttachments(props: {
   drafts: readonly NewAttachment[];
   onChange(change: (drafts: readonly NewAttachment[]) => NewAttachment[]): void;
   /** Those of which only the name is left, as the page has loaded again since. */
-  missing: readonly KeptFile[];
-  onDismiss(file: KeptFile): void;
+  missing?: readonly KeptFile[];
+  onDismiss?(file: KeptFile): void;
+  on?: 'task' | 'note';
   off: boolean;
   onReading(name: string, added: Promise<boolean>): void;
+  /** Files let go over what it's in, which takes them itself, open or not. */
+  dropped: Dropped | null;
+  onTaken(): void;
 }) {
   const { layout } = useApp();
   const label = useId();
@@ -460,14 +524,14 @@ export function DraftAttachments(props: {
           ))}
         </ul>
       )}
-      {props.missing.map((file) => (
+      {(props.missing ?? []).map((file) => (
         <NotSaved
           key={file.name}
           name={file.name}
           why={addAgain(file.name)}
           act={() => {
             section.current?.querySelector<HTMLElement>('.attachadds button')?.focus();
-            props.onDismiss(file);
+            props.onDismiss?.(file);
           }}
         />
       ))}
@@ -476,9 +540,11 @@ export function DraftAttachments(props: {
       </p>
       <AddAttachment
         count={drafts.length}
-        on="task"
+        on={props.on ?? 'task'}
         off={props.off}
         onReading={props.onReading}
+        dropped={props.dropped}
+        onTaken={props.onTaken}
         onAdd={async (a) => {
           setRemoved('');
           // To those there are now, not as it was picked: another may have been read since.

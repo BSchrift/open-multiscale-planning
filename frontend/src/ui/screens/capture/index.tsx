@@ -64,6 +64,8 @@ import type { Fields, LocalDate, Minutes } from '../../../core/types';
 import { recorded } from '../../../core/undo';
 import { plural } from '../../../core/words';
 import { useDrawNow } from '../../app/drawNow';
+import { handOn, useFileDrop } from '../../app/FileDrop';
+import type { Dropped } from '../../app/FileDrop';
 import { addAgain, fromCapture, holdInCapture, holdOnlyInCapture } from '../../app/heldFiles';
 import type { KeptFile } from '../../app/heldFiles';
 import { useOptionalNav } from '../../app/nav';
@@ -72,7 +74,7 @@ import type { Layout, ScreenProps } from '../../app/registry';
 import { useLargeText } from '../../app/largeText';
 import { useApp, useMutation, useQuery, useStickyState, useToday } from '../../app/store';
 import type { BlockKind } from '../../components/blocks/describe';
-import { DraftAttachments, keepBytes, recordOf } from '../../components/attachments/Attachments';
+import { DraftAttachments, keepBytes, MAX_PER_TASK, recordOf, useCanAttach } from '../../components/attachments/Attachments';
 import { dayWord } from '../../components/blocks/describe';
 import type { NewAttachment } from '../../components/attachments/Attachments';
 import { keepFocus, LinkOffer } from '../../components/attachments/LinkOffer';
@@ -429,6 +431,9 @@ export function Capture(props: {
   const [filesFirst] = useState(filesWere.length + missingWere.length > 0);
   const [drafts, setDrafts] = useState(filesWere);
   const [saving, setSaving] = useState(false);
+  // Files let go over the window open the details, which add them.
+  const [dropped, setDropped] = useState<Dropped | null>(null);
+  const attaches = useCanAttach();
   // Those only said to be missing, until they're picked again or dismissed.
   const [missing, setMissing] = useState(missingWere);
   // As they are now, for a save that waited for one: what it began with was drawn before.
@@ -503,6 +508,13 @@ export function Capture(props: {
   const [timeDismissed, setTimeDismissed] = useState<string | null>(was?.timeDismissed ?? null);
   const form = useRef<HTMLFormElement>(null);
   const [saved, setSaved] = useState<string | null>(null);
+  const takeDrop = (dropped: Dropped) => {
+    const { dropped: handed, added } = handOn(dropped);
+    if (added) onReading(dropped.files[0]!.name, added);
+    setDetails(true);
+    setDropped(handed);
+  };
+  useFileDrop({ on: 'task', at: form, take: attaches && !making && !saved && !saving && drafts.length < MAX_PER_TASK ? takeDrop : null });
   const [fade, setFade] = useState(false);
   // On desktop the app's toast says it again with Undo as Capture closes, so the two never show at once. Closed sooner,
   // it says so then, or as soon as it's saved when Esc came while Enter's save was still on its way.
@@ -1287,7 +1299,7 @@ export function Capture(props: {
       />
     </div>
   );
-  const attachments = <DraftAttachments drafts={drafts} onChange={putDrafts} missing={missing} onDismiss={(file) => setMissing((all) => all.filter((m) => m !== file))} off={saving} onReading={onReading} />;
+  const attachments = <DraftAttachments drafts={drafts} onChange={putDrafts} missing={missing} onDismiss={(file) => setMissing((all) => all.filter((m) => m !== file))} off={saving} onReading={onReading} dropped={dropped} onTaken={() => setDropped(null)} />;
   const onKeys = (event: KeyboardEvent<HTMLInputElement>) => {
     // Held down, it's the Enter that chose what's here, not one to save it.
     if (event.key === 'Enter' && event.repeat) return event.preventDefault();

@@ -6,18 +6,23 @@
 
 import { useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
-import { formatDate } from '../../../core/dates';
+import { formatDate, nowInstant } from '../../../core/dates';
+import { withFiles } from '../../../core/files';
 import { addNote, deleteNote, editNote, toTask } from '../../../core/memos';
 import type { NoteEdit } from '../../../core/memos';
-import { getRecord, getSettings } from '../../../core/records';
+import type { RecordWrite } from '../../../core/plan';
+import { getRecord, getSettings, newId } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import { colourOf, setTags, tagsOf } from '../../../core/tags';
 import type { TagChange } from '../../../core/tags';
 import type { Memo, Settings } from '../../../core/types';
 import { recorded } from '../../../core/undo';
+import { handOn, useFileDrop } from '../../app/FileDrop';
+import type { Dropped } from '../../app/FileDrop';
 import { followUnsaved } from '../../app/heldFiles';
 import { useApp, useMutation, useQuery, useToday } from '../../app/store';
-import { Attachments } from '../../components/attachments/Attachments';
+import { Attachments, DraftAttachments, keepBytes, MAX_PER_TASK, recordOf, useCanAttach } from '../../components/attachments/Attachments';
+import type { NewAttachment } from '../../components/attachments/Attachments';
 import { useLeave } from '../../components/editors/useLeave';
 import { NotesField } from '../../components/notes/NotesField';
 import { useToast } from '../../components/Toast';
@@ -51,8 +56,8 @@ export function NotePopup(props: { id: string; close(refocus?: boolean): void })
 }
 
 /**
- * A blank note for a home, which Save makes. Until then there's nothing to delete, to attach to or to make a task of, so
- * those aren't in it, and closed with nothing typed it leaves nothing.
+ * A blank note for a home, which Save makes. Until then there's nothing to delete or to make a task of, so those aren't in
+ * it, nor are attachments until a file is let go over it. Closed with nothing typed or added, it leaves nothing.
  */
 export function NewNote(props: { home: HomeOption; settings: Settings; close(): void }) {
   const [memo] = useState<Memo>({ id: '', title: '', home: props.home.home });
@@ -61,7 +66,7 @@ export function NewNote(props: { home: HomeOption; settings: Settings; close(): 
 
 function Popup(props: { memo: Memo; settings: Settings; close(refocus?: boolean): void; adding?: HomeOption }) {
   const { memo, close, adding } = props;
-  const { layout, clock } = useApp();
+  const { layout, clock, platform } = useApp();
   const toast = useToast();
   const phone = layout === 'phone';
   const [title, setTitle] = useState(memo.title);
@@ -88,11 +93,27 @@ function Popup(props: { memo: Memo; settings: Settings; close(refocus?: boolean)
     const edited = Object.keys(fields).length ? await editNote(w, memo.id, fields) : { writes: [] };
     return recorded(w.sql, { writes: [...edited.writes, ...tagged] });
   });
-  const add = useMutation(async (w, change: TagChange | null) => {
+  const add = useMutation(async (w, change: TagChange | null, files: readonly (readonly [string, NewAttachment])[]) => {
     const made = await addNote(w, { title: name, body: bodyValue, home: current.home, show_on: showOn || null }, clock);
     await retag(w, change, made.id);
-    return { id: made.id, undo: await recorded(w.sql, made.reverse) };
+    for (const [id, a] of files) await w.create('attachment', { memo_id: made.id, ...recordOf(a) }, id);
+    const gone = files.map(([id]): RecordWrite => ({ type: 'attachment', id, fields: { deleted_at: nowInstant(clock) } }));
+    return { id: made.id, undo: await recorded(w.sql, { writes: [...gone, ...made.reverse.writes] }) };
   });
+  // A new note's files, let go over the window, which go in with it as Save makes it. Until one is, it shows none.
+  const [drafts, setDrafts] = useState<NewAttachment[]>([]);
+  const [dropped, setDropped] = useState<Dropped | null>(null);
+  const [attaching, setAttaching] = useState(false);
+  const attaches = useCanAttach();
+  // Those as they are now, for a Save that waited for one still being read, which goes in too.
+  const draftsNow = useRef(drafts);
+  const putDrafts = (change: (all: readonly NewAttachment[]) => NewAttachment[]) => setDrafts((draftsNow.current = change(draftsNow.current)));
+  const [reading, setReading] = useState<readonly Promise<boolean>[]>([]);
+  const readingNow = useRef(reading);
+  const onReading = (_: string, added: Promise<boolean>) => {
+    setReading((readingNow.current = [...readingNow.current, added]));
+    void added.then(() => setReading((readingNow.current = readingNow.current.filter((r) => r !== added))));
+  };
   // The tags as edited go with it, since toTask carries the note's.
   const makeTask = useMutation(async (w, fields: { title: string; body: string | null }, change: TagChange | null) => {
     const tagged = await retag(w, change);
@@ -118,8 +139,17 @@ function Popup(props: { memo: Memo; settings: Settings; close(refocus?: boolean)
   const added = tags.filter((tag) => !openedTags.includes(tag));
   const removed = openedTags.filter((tag) => !tags.includes(tag));
   const tagChange: TagChange | null = added.length || removed.length ? { add: added, remove: removed } : null;
-  const changed = Object.keys(edits).length > 0 || !!tagChange || toInbox;
+  const changed = Object.keys(edits).length > 0 || !!tagChange || toInbox || drafts.length + reading.length > 0;
   const { saveRef, leave } = useLeave(changed, close, setError);
+  const [saving, setSaving] = useState(false);
+  const savingNow = useRef(false);
+  const takeDrop = (dropped: Dropped) => {
+    const { dropped: handed, added } = handOn(dropped);
+    if (added) onReading(dropped.files[0]!.name, added);
+    setAttaching(true);
+    setDropped(handed);
+  };
+  useFileDrop(adding ? { on: 'note', at: saveRef, take: attaches && !saving && drafts.length < MAX_PER_TASK ? takeDrop : null } : null);
   const closePicking = () => {
     setPicking(false);
     requestAnimationFrame(() => belongsRef.current?.focus());
@@ -130,6 +160,17 @@ function Popup(props: { memo: Memo; settings: Settings; close(refocus?: boolean)
     closePicking();
   };
 
+  const addIt = async () => {
+    while (readingNow.current.length) if (!(await Promise.all(readingNow.current)).every(Boolean)) return undefined;
+    const files = draftsNow.current.map((a) => [newId(clock), a] as const);
+    return withFiles(files.map(([id]) => id), async () => {
+      for (const [id, a] of files) {
+        const why = await keepBytes(platform.files, id, a);
+        if (why) return void setError(`${why} Try again.`);
+      }
+      return add.run(tagChange, files);
+    });
+  };
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (!name) return setError('Give it a title.');
@@ -142,7 +183,10 @@ function Popup(props: { memo: Memo; settings: Settings; close(refocus?: boolean)
       return;
     }
     if (adding) {
-      const made = await add.run(tagChange);
+      if (savingNow.current) return;
+      savingNow.current = true;
+      setSaving(true);
+      const made = await addIt().finally(() => (setSaving(false), (savingNow.current = false)));
       if (!made) return;
       close();
       toast.show(`Added ${name}.`, { step: { name: 'Add note', words: `Added note ${name}.`, subject: { type: 'memo', id: made.id }, ...made.undo } });
@@ -243,6 +287,7 @@ function Popup(props: { memo: Memo; settings: Settings; close(refocus?: boolean)
       )}
       <NotesField value={body} onChange={setBody} />
       {!adding && <Attachments memoId={memo.id} />}
+      {attaching && <DraftAttachments on="note" drafts={drafts} onChange={putDrafts} off={saving} onReading={onReading} dropped={dropped} onTaken={() => setDropped(null)} />}
       {share && <div className="row">{share}</div>}
       <p className="small quiet">
         Notes are stored on your devices and, once you sign in, on Amazon Web Services, encrypted there but not end to end. Use a password manager

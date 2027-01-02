@@ -9,6 +9,7 @@ import { getSettings } from '../../core/records';
 import { ToastProvider, useToast } from '../components/Toast';
 import { useNativeAppearance } from './appearance';
 import { byHand, leaveCopy, leaveScreen, showScreen, still } from './motion';
+import { FileDrop } from './FileDrop';
 import { useHeldFiles } from './heldFiles';
 import { FlowFrame, NavProvider, PanePeek, PaneShown, useNav, useOverlay } from './nav';
 import type { Nav, Route } from './nav';
@@ -617,6 +618,7 @@ function Frame() {
       </main>
       {layout === 'phone' && <PhoneNav />}
       <OverlayScreen />
+      <FileDrop />
       <OutOfSight />
       <Tour />
       {(platform.widgets || platform.onAppLink) && (

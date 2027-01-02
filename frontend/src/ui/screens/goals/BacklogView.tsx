@@ -203,18 +203,22 @@ export function BacklogBody(props: {
     else setMenu(on);
   };
 
-  const tick = useMutation(async (w, task: Task, finished: boolean) => {
-    if (finished) {
-      const reverse = await closeTask(w, task.id, 'done', clock);
-      ticked.current.set(task.id, reverse);
-      return { subject: { type: 'task' as const, id: task.id }, ...(await recorded(w.sql, reverse)) };
-    }
-    // Unticking reverses the tick, giving back the time it freed, while that's still known.
-    const reverse = ticked.current.get(task.id);
-    ticked.current.delete(task.id);
-    if (reverse) await applyPlanChange(w, reverse);
-    else await w.set('task', task.id, { done_at: null });
+  const tick = useMutation(async (w, task: Task) => {
+    const reverse = await closeTask(w, task.id, 'done', clock);
+    ticked.current.set(task.id, reverse);
+    return { subject: { type: 'task' as const, id: task.id }, ...(await recorded(w.sql, reverse)) };
   });
+  /** Reverses the tick, giving back the time it freed, while that's still known. */
+  const unticking = useMutation(async (w, id: string) => {
+    const reverse = ticked.current.get(id);
+    if (reverse) await applyPlanChange(w, reverse);
+    else await w.set('task', id, { done_at: null });
+    return true;
+  });
+  const untick = async (id: string) => {
+    // Forgotten once it's saved: the web's database can run the change again (SqlDriver.reopened).
+    if (await unticking.run(id)) ticked.current.delete(id);
+  };
 
   // Comes back with its reverse, for the undo history: the tasks back in their backlog places, and the project deleted.
   const make = useMutation(async (w, ids: readonly string[], fields: Fields<'project'>) => {
@@ -339,8 +343,9 @@ export function BacklogBody(props: {
         onOpen={() => openTask(t.id)}
         onPress={phone && isOpen(t) ? byRow.press(t.id, t.title) : undefined}
         onToggle={(done, box) => {
-          if (!done || showCompleted) return void tick.run(t, done);
-          void tickAway(box, t.title, () => tick.run(t, true));
+          if (!done) return void untick(t.id);
+          if (showCompleted) return void tick.run(t);
+          void tickAway(box, t.title, () => tick.run(t));
         }}
         onContextMenu={
           !phone && isOpen(t) && (laterOn || open.length > 1)
@@ -473,8 +478,8 @@ export function BacklogBody(props: {
                     else bringBacks.current.delete(t.id);
                   }}
                   onToggle={(box) => {
-                    if (showCompleted) return void tick.run(t, true);
-                    void tickAway(box, t.title, () => tick.run(t, true));
+                    if (showCompleted) return void tick.run(t);
+                    void tickAway(box, t.title, () => tick.run(t));
                   }}
                   onBringBack={() => void bringBack(t)}
                 />

@@ -5,6 +5,7 @@ import { localToInstant } from '../../../../core/dates';
 import { getRecord, listRecords, setWeekPick, weekPickId } from '../../../../core/records';
 import type { Writer } from '../../../../core/records';
 import { openPlanning } from '../testing';
+import { runsAgain } from '../../../../platform/testing';
 import { holdDown, holdTimers, pass } from '../../../app/testing';
 import type { HarnessOptions } from '../../../app/testing';
 
@@ -541,6 +542,13 @@ describe('Schedule on desktop', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     expect(await screen.findByText('0 of 4 placed')).toBeInTheDocument();
     expect(await sessions()).toEqual([]);
+  });
+
+  it('Place the rest counts each block once, when the database runs the save again', async () => {
+    const t = await open({ seed: async (w) => (await picked(w), stretch(w)) });
+    runsAgain(t.db);
+    await userEvent.click(await screen.findByRole('button', { name: 'Place the rest at suggested times' }));
+    expect(await screen.findByText('Placed 6 blocks')).toBeInTheDocument();
   });
 
   it("Place the rest puts each session at its own day's time, and one Undo takes them all off", async () => {

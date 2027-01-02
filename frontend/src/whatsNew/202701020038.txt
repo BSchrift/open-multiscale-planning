@@ -1,0 +1,1 @@
+In Safari, the web app goes on saving after a long time in the background.

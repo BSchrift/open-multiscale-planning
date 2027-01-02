@@ -28,6 +28,15 @@ export interface TestPlatform extends Platform {
   readonly saved: { name: string; text: string }[];
 }
 
+/** Has the database run each change from here on again, as the web's does where its file closes under it (SqlDriver.reopened). */
+export function runsAgain(db: Db): void {
+  const { transaction } = db;
+  db.transaction = async (fn) => {
+    await transaction(async (tx) => Promise.reject(await fn(tx).then(() => new Error('undone')))).catch(() => undefined);
+    return transaction(fn);
+  };
+}
+
 export async function createTestPlatform(db?: Db): Promise<TestPlatform> {
   const links = deepLinks();
   const ownLinks = appLinks();

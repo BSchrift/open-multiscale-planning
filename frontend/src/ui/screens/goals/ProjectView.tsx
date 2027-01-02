@@ -211,18 +211,22 @@ export function ProjectBody(props: {
   );
 
   const undo = useMutation((w, p: ProjectPlan) => undoProjectChange(w, p, clock));
-  const tick = useMutation(async (w, task: Task, done: boolean) => {
-    if (done) {
-      const reverse = await closeTask(w, task.id, 'done', clock);
-      ticked.current.set(task.id, reverse);
-      return { subject: { type: 'task' as const, id: task.id }, ...(await recorded(w.sql, reverse)) };
-    }
-    // Unticking reverses the tick, giving back the time it freed, while that's still known.
-    const reverse = ticked.current.get(task.id);
-    ticked.current.delete(task.id);
-    if (reverse) await applyPlanChange(w, reverse);
-    else await w.set('task', task.id, { done_at: null });
+  const tick = useMutation(async (w, task: Task) => {
+    const reverse = await closeTask(w, task.id, 'done', clock);
+    ticked.current.set(task.id, reverse);
+    return { subject: { type: 'task' as const, id: task.id }, ...(await recorded(w.sql, reverse)) };
   });
+  /** Reverses the tick, giving back the time it freed, while that's still known. */
+  const unticking = useMutation(async (w, id: string) => {
+    const reverse = ticked.current.get(id);
+    if (reverse) await applyPlanChange(w, reverse);
+    else await w.set('task', id, { done_at: null });
+    return true;
+  });
+  const untick = async (id: string) => {
+    // Forgotten once it's saved: the web's database can run the change again (SqlDriver.reopened).
+    if (await unticking.run(id)) ticked.current.delete(id);
+  };
 
   const taskRow = (t: Task, locked: boolean) => {
     const from = t.moved_from ? plan.milestones.find((m) => m.id === t.moved_from)?.title : undefined;
@@ -251,8 +255,9 @@ export function ProjectBody(props: {
         {...(locked || t.cancelled_at ? {} : { onOpen: () => openTask(t.id) })}
         onPress={phone && live && !locked ? press(t.id, t.title) : undefined}
         onToggle={(done, box) => {
-          if (!done || showCompleted) return void tick.run(t, done);
-          void tickAway(box, t.title, () => tick.run(t, true));
+          if (!done) return void untick(t.id);
+          if (showCompleted) return void tick.run(t);
+          void tickAway(box, t.title, () => tick.run(t));
         }}
       >
         {past ? <LateWarning text={plannedLateText(past)} /> : lateBy && <LateWarning text={lateText(lateBy)} />}

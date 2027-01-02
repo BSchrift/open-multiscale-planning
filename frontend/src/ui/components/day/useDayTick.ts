@@ -22,25 +22,30 @@ export function useDayTick() {
   });
   const untick = useMutation(async (w, row: DayListRow) => {
     const { task } = row;
+    // Forgotten once it's saved, not here: the web's database can run this again (SqlDriver.reopened).
     const reverse = reverses.current.get(task.id);
-    reverses.current.delete(task.id);
     if (reverse) await applyPlanChange(w, reverse);
     else if (row.completion) await untickOneOff(w, row.completion.id, clock);
     else await w.set('task', task.id, { done_at: null });
     return true;
   });
+  const back = async (row: DayListRow) => {
+    const done = await untick.run(row);
+    if (done) reverses.current.delete(row.task.id);
+    return done;
+  };
   return {
     /** Ticks an open row, saying so with Undo, which calls onUndo once it's back. */
     tick: async (row: DayListRow, onUndo?: () => void) => {
       if (!(await tick.run(row))) return false;
       toast.show(`Marked ${row.task.title} done.`, {
         undo: async () => {
-          await untick.run(row);
+          await back(row);
           onUndo?.();
         },
       });
       return true;
     },
-    untick: (row: DayListRow) => untick.run(row),
+    untick: back,
   };
 }

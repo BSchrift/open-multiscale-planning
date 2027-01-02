@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fixedClock } from '../../core/clock';
 import { inboxTasks, taskAttachments } from '../../core/queries';
 import { getRecord } from '../../core/records';
-import { createTestPlatform } from '../../platform/testing';
+import { createTestPlatform, runsAgain } from '../../platform/testing';
 import { ToastProvider } from '../components/Toast';
 import { useShareImport } from './shareImport';
 import { AppProvider } from './store';
@@ -55,6 +55,20 @@ describe('share import', () => {
     await waitFor(async () => expect(await t.titles()).toEqual(['Paint the fence', 'Learn to bake bread']));
     expect(t.transaction).toHaveBeenCalledTimes(1);
     await waitFor(() => expect(t.queue).toEqual([]));
+  });
+
+  it('counts and names only what was saved, when the database runs the save again', async () => {
+    const long = 'Paint the fence '.repeat(40);
+    const t = await mount([[], [long, 'Learn to bake bread']]);
+    await waitFor(() => expect(t.peek).toHaveBeenCalled());
+    runsAgain(t.base.db);
+    act(() => t.base.lifecycle.foreground());
+    expect(await screen.findByText('Added 2 shared items to the Inbox.')).toBeVisible();
+    const tasks = await inboxTasks(t.base.db);
+    expect(tasks).toHaveLength(2);
+    // Process says a long one was cut by its id, so each kept is a task's.
+    const cut = JSON.parse(localStorage.getItem('multiscale.cutShares') ?? '[]') as string[];
+    expect(cut.filter((id) => !tasks.some((task) => task.id === id))).toEqual([]);
   });
 
   it('says what it added to the Inbox, with Undo, which takes the shared items and their links away again', async () => {

@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getRecord, outcomeId, setWeekPick } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import { listRecords } from '../../../core/records';
+import { runsAgain } from '../../../platform/testing';
 import { holdDown, renderApp, renderScreen } from '../../app/testing';
 import { DAY, NOW, ZONE, at, block, dayPx, dialog, open, planned, task } from './today-testing';
 
@@ -105,6 +106,21 @@ describe("Today's list on phone", () => {
     expect(ticked).toBeChecked();
     await userEvent.click(ticked);
     await waitFor(async () => expect((await getRecord(t.db, 'task', 'a3'))?.done_at).toBeNull());
+  });
+
+  it('unticking gives back what the tick took off the week, when the database runs the save again', async () => {
+    const t = await open(async (w) => (await day(w), void (await setWeekPick(w, DAY, 'a2', 15))), { layout: 'phone' });
+    const picks = async () => (await listRecords(t.db, 'week_pick')).length;
+    const list = await band();
+    await userEvent.click(within(list).getByRole('checkbox', { name: 'Email Sam the figures done' }));
+    await waitFor(async () => expect(await picks()).toBe(0));
+    act(() => fade(list));
+    await userEvent.click(await within(list).findByRole('button', { name: /^\d more$/ }));
+    await userEvent.click(await within(list).findByRole('button', { name: '1 done' }));
+    runsAgain(t.db);
+    await userEvent.click(within(list).getByRole('checkbox', { name: 'Email Sam the figures done' }));
+    await waitFor(async () => expect((await getRecord(t.db, 'task', 'a2'))?.done_at).toBeNull());
+    expect(await picks()).toBe(1);
   });
 
   it('folds to its heading, which keeps its count, and stays folded on this device', async () => {

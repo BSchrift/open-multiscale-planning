@@ -1,8 +1,9 @@
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { getRecord } from '../../../core/records';
+import { getRecord, listRecords, setWeekPick } from '../../../core/records';
 import type { Writer } from '../../../core/records';
+import { runsAgain } from '../../../platform/testing';
 import { holdTimers, pass, pickFrom, renderScreen, sayDelete, typeTime } from '../../app/testing';
 import type { Harness } from '../../app/testing';
 import { EST_STEPS } from '../../components/EstimateSlider';
@@ -932,6 +933,20 @@ describe('A project’s page', () => {
       await userEvent.click(within(popup).getByRole('button', { name: 'Cancel' }));
       expect(screen.queryByRole('dialog')).toBeNull();
       expect((await record(t, 'task', 't2'))?.title).toBe('Feed the starter');
+    });
+
+    it('unticking gives back what the tick took off the week, when the database runs the save again', async () => {
+      localStorage.setItem('multiscale.showCompleted', 'true');
+      const t = await project(layout, async (w) => (await more(w), void (await setWeekPick(w, '2026-11-02', 't2', 60))));
+      const picks = async () => (await listRecords(t.db, 'week_pick')).length;
+      const tick = within(await starter()).getByRole('checkbox', { name: 'Feed the starter done' });
+      await userEvent.click(tick);
+      await waitFor(() => expect(tick).toBeChecked());
+      expect(await picks()).toBe(0);
+      runsAgain(t.db);
+      await userEvent.click(tick);
+      await waitFor(() => expect(tick).not.toBeChecked());
+      expect(await picks()).toBe(1);
     });
 
     it('shown, as kept from before, a completed task unticks and ticks again in place', async () => {

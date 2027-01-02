@@ -3,11 +3,15 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 import { addToBacklog } from '../../../core/backlog';
 import { fixedClock } from '../../../core/clock';
-import { getRecord, listRecords } from '../../../core/records';
+import { getRecord, listRecords, setWeekPick } from '../../../core/records';
 import type { Writer } from '../../../core/records';
+import { runsAgain } from '../../../platform/testing';
 import { renderScreen, sayDelete } from '../../app/testing';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+});
 
 // The harness clock is Monday Nov 2, 2026, in Chicago.
 async function bread(w: Writer) {
@@ -111,6 +115,25 @@ describe('A goal backlog in its goal, desktop', () => {
     expect((await backlogTasks(t)).find((x) => x.title.startsWith('Ask Sam'))?.done_at).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(async () => expect((await backlogTasks(t)).find((x) => x.title.startsWith('Ask Sam'))?.done_at).toBeNull());
+  });
+
+  it('unticking gives back what the tick took off the week, when the database runs the save again', async () => {
+    localStorage.setItem('multiscale.showCompleted', 'true');
+    const t = await open(async (w) => {
+      await bread(w);
+      const [ask] = await w.sql.all<{ id: string }>("SELECT id FROM task WHERE title LIKE 'Ask Sam%'");
+      await setWeekPick(w, '2026-11-02', ask!.id, 20);
+    });
+    const picks = async () => (await listRecords(t.db, 'week_pick')).length;
+    await userEvent.click(screen.getByRole('button', { name: /^No project, 2 tasks/ }));
+    const tick = screen.getByRole('checkbox', { name: 'Ask Sam for his focaccia recipe done' });
+    await userEvent.click(tick);
+    await waitFor(async () => expect(await picks()).toBe(0));
+    await waitFor(() => expect(tick).toBeChecked());
+    runsAgain(t.db);
+    await userEvent.click(tick);
+    await waitFor(() => expect(tick).not.toBeChecked());
+    expect(await picks()).toBe(1);
   });
 
   it('undoes a task added, ticked or moved from the history, after their toasts have gone, focus landing back on the tick', async () => {

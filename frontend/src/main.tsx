@@ -9,8 +9,9 @@ import { configureRetention } from './core/retention';
 import type { Fields, RecordChange, RecordType } from './core/types';
 import { startAppSync } from './core/syncRunner';
 import { createUpdater } from './core/updates';
-import { createPlatform } from './platform';
+import { createPlatform, onWeb } from './platform';
 import { AREAS } from './ui/app/registry';
+import { CantOpenData } from './ui/app/DatabaseLost';
 import { diagnosticsKept } from './ui/app/diagnostics';
 import { forgetScreenState } from './ui/app/screenState';
 import { Shell } from './ui/app/Shell';
@@ -98,6 +99,6 @@ createPlatform(__APP_CONFIG__.env).then(
   (error: unknown) => {
     console.error('Startup failed', error);
     const elsewhere = error instanceof Error && error.name === 'InAnotherTab';
-    root.render(<div className="boot">{elsewhere ? error.message : "Couldn't open your data. Restart the app to try again."}</div>);
+    root.render(elsewhere ? <div className="boot">{error.message}</div> : <CantOpenData web={onWeb()} />);
   },
 );

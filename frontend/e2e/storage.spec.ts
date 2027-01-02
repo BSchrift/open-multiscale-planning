@@ -305,6 +305,32 @@ test('the database file closed under the page is opened again, and each change a
   await context.close();
 });
 
+test('when the database cannot be opened as the page starts, the web says to reload, and does', async ({ playwright, browserName }, info) => {
+  const context = await profile(playwright, browserName, info);
+  const page = await context.newPage();
+  await openSeeded(page, START);
+  await saved(page, 'Fix the gate');
+  // The next load's worker alone can't.
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem('refuse')) return;
+    sessionStorage.removeItem('refuse');
+    const Real = window.Worker;
+    window.Worker = class extends Real {
+      override postMessage(request: { id: number }) {
+        const error = { name: 'SQLite3Error', message: 'SQLITE_IOERR: sqlite3 result code 10: disk I/O error' };
+        this.dispatchEvent(new MessageEvent('message', { data: { id: request.id, error } }));
+      }
+    };
+  });
+  await page.evaluate(() => sessionStorage.setItem('refuse', 'yes'));
+  await page.reload();
+  await expect(page.getByText("Couldn't open your data. Reload the page.")).toBeVisible();
+  await page.screenshot({ path: info.outputPath(`start-${info.project.name}.png`) });
+  await page.getByRole('button', { name: 'Reload' }).click();
+  await expectInInbox(page, ['Fix the gate', 'Call the bank']);
+  await context.close();
+});
+
 const LETTERS = Array.from({ length: 20 }, (_, i) => `Letter ${i + 1}`);
 const networking = () => execSync('ps -Ao pid,command').toString().split('\n').filter((line) => /playwright.*WebKit\.Networking/i.test(line)).map((line) => Number.parseInt(line, 10));
 

@@ -510,7 +510,8 @@ export function ScheduleStep(props: ScheduleStepProps) {
       for (const p of placed) writes.unshift(...(await placeBlock(w, p.id, slotInstants(p, zone), clock)).writes);
       if (rest.some((r) => r.practice)) {
         const sessions = await placeWeekPractices(w, week, clock, choices.unscheduled);
-        count += sessions.writes.filter((x) => x.type === 'time_block').length;
+        // Worked out afresh, as the web's database can run this again (SqlDriver.reopened).
+        count = placed.length + sessions.writes.filter((x) => x.type === 'time_block').length;
         writes.unshift(...sessions.writes);
       }
       return { writes };

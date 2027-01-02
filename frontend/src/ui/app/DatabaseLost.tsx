@@ -6,6 +6,21 @@ import { Button } from '../components/ds/Button';
 import { Sheet } from '../components/Sheet';
 import { useApp } from './store';
 
+/** In place of the app, when its data can't be opened as it starts. */
+export function CantOpenData(props: { web: boolean }) {
+  if (!props.web) return <div className="boot">Couldn't open your data. Restart the app to try again.</div>;
+  return (
+    <div className="boot">
+      <div className="stack8">
+        <p>Couldn't open your data. Reload the page.</p>
+        <Button variant="primary" type="button" onClick={() => location.reload()}>
+          Reload
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 export function DatabaseLost() {
   const { platform } = useApp();
   const [lost, setLost] = useState(false);

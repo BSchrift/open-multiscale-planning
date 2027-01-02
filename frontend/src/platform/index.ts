@@ -11,6 +11,9 @@ declare global {
   }
 }
 
+/** In a browser, rather than the Mac or iPhone app. */
+export const onWeb = (): boolean => !window.multiscaleElectron && !Capacitor.isNativePlatform();
+
 /** env keeps each environment's data apart where the install doesn't already: Electron's data folder is per environment. */
 export async function createPlatform(env: AppEnv): Promise<Platform> {
   if (window.multiscaleElectron) return (await import('./electron')).createElectronPlatform();

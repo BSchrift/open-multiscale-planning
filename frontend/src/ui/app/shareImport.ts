@@ -31,9 +31,10 @@ export function useShareImport(): void {
     const run = async () => {
       const items = await share.peek();
       if (items.length === 0) return;
-      const cut: string[] = [];
-      const added: { id: string; title: string }[] = [];
-      const undo = await transact(db, clock, async (w) => {
+      const { cut, added, undo } = await transact(db, clock, async (w) => {
+        // Made here, as the web's database can run this again (SqlDriver.reopened).
+        const cut: string[] = [];
+        const added: { id: string; title: string }[] = [];
         const gone = { deleted_at: nowInstant(clock) };
         const writes: RecordWrite[] = [];
         for (const { text } of items) {
@@ -46,7 +47,7 @@ export function useShareImport(): void {
           writes.push({ type: 'task', id, fields: gone });
           if (shared.cut) cut.push(id);
         }
-        return recorded(w.sql, { writes });
+        return { cut, added, undo: await recorded(w.sql, { writes }) };
       });
       const [first] = added;
       if (first) {

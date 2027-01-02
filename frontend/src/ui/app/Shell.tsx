@@ -7,7 +7,7 @@ import type { Updater } from '../../core/updates';
 import { inboxCount } from '../../core/queries';
 import { getSettings } from '../../core/records';
 import { ToastProvider, useToast } from '../components/Toast';
-import { DatabaseLost } from './DatabaseLost';
+import { CantOpenData, DatabaseLost } from './DatabaseLost';
 import { useNativeAppearance } from './appearance';
 import { byHand, leaveCopy, leaveScreen, showScreen, still } from './motion';
 import { FlowFrame, NavProvider, PanePeek, PaneShown, useNav, useOverlay } from './nav';
@@ -722,7 +722,7 @@ export function Shell(props: { initial?: Route }) {
     if (firstRun && showsWhatsNew(platform)) void import('./WhatsNew').then((m) => m.markAllSeen());
   }, [firstRun, platform]);
   if (!settings.data || out.data === undefined) {
-    return settings.error || out.error ? <div className="boot">Couldn't open your data. Restart the app to try again.</div> : null;
+    return settings.error || out.error ? <CantOpenData web={platform.kind === 'web'} /> : null;
   }
   // Toasts sit inside the layout, which is what styles them.
   return (

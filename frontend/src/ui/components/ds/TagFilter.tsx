@@ -12,7 +12,7 @@ import { suggestTags } from '../../../core/tags';
 import type { TagColour, TagFilter as Filter } from '../../../core/tags';
 import type { LocalDate } from '../../../core/types';
 import { useOptionalNav } from '../../app/nav';
-import { PaneShown, useApp, useQuery, useStickyState, useToday } from '../../app/store';
+import { PaneShown, stickyNow, useApp, useQuery, useStickyState, useToday } from '../../app/store';
 import { Sheet } from '../Sheet';
 import { useKeepIn } from '../keepIn';
 import { useDialogFocus } from '../useDialogFocus';
@@ -347,28 +347,30 @@ export function useTagFilter(known?: readonly string[]): { filter: Filter | null
   const live = liveOf(stored, today);
 
   // Checked against the tags as they are now, not `known`, which a screen hidden behind another read before a rename in
-  // Settings or its Undo. Settings renames it in the filter as the rename is saved, before any read after it is back.
+  // Settings or its Undo. Both write the rename first and then set the filter, at once, so a read begun after the write
+  // comes back to the new filter: what's checked is the filter as stored by then, not as it was when the read began.
   useEffect(() => {
     if (!known || !live || !shown) return;
     let over = false;
-    const check = async (): Promise<void> => {
+    const check = async () => {
       await cachedTagList(db);
-      if (over) return;
+      // Changed while it was read, so read once more. Changed again, as in a long sync, it's left to the next change.
+      if (!over && !heldTagList(db)) await cachedTagList(db);
       const now = heldTagList(db);
-      // Changed again while it was read.
-      if (!now) return check();
-      const kept = live.tags.filter((tag) => now.some((t) => t.tag === tag));
-      if (kept.length === live.tags.length) return;
-      if (kept.length) return setStored({ ...live, tags: kept });
+      const latest = liveOf(stickyNow<unknown>('tagFilter', null), today);
+      if (over || !now || !latest) return;
+      const kept = latest.tags.filter((tag) => now.some((t) => t.tag === tag));
+      if (kept.length === latest.tags.length) return;
+      if (kept.length) return setStored({ ...latest, tags: kept });
       setStored(null);
-      setNotice(`No item has ${tagsNamed(live)} any more, so every item shows again.`);
+      setNotice(`No item has ${tagsNamed(latest)} any more, so every item shows again.`);
     };
     // The screen's own read of the tags reports a failure; the filter stays as it is.
     check().catch(() => undefined);
     return () => {
       over = true;
     };
-  }, [known, live, shown, db, setStored]);
+  }, [known, live, shown, db, today, setStored]);
 
   const setFilter = useCallback(
     (next: Filter | null) => {

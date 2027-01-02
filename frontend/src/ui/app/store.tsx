@@ -378,15 +378,18 @@ export function stickyValue<T>(stored: string | null, initial: T): T {
   }
 }
 
+/** What useStickyState's key holds now, which a screen may not have drawn yet; the initial value where storage is blocked. */
+export function stickyNow<T>(key: string, initial: T): T {
+  try {
+    return stickyValue(localStorage.getItem(`multiscale.${key}`), initial);
+  } catch {
+    return initial;
+  }
+}
+
 export function useStickyState<T>(key: string, initial: T): [T, (next: T) => void] {
   const storageKey = `multiscale.${key}`;
-  const [value, setValue] = useState<T>(() => {
-    try {
-      return stickyValue(localStorage.getItem(storageKey), initial);
-    } catch {
-      return initial;
-    }
-  });
+  const [value, setValue] = useState<T>(() => stickyNow(key, initial));
   useEffect(() => {
     const listeners = stickyListeners.get(storageKey) ?? new Set();
     stickyListeners.set(storageKey, listeners);

@@ -218,9 +218,10 @@ describe('a screen filtered by a tag that is renamed in Settings', () => {
   /** The app on the Inbox, showing only these tags, then in Settings. The Inbox stays open behind it, as every tab does. */
   const openSettings = async (...tags: string[]) => {
     localStorage.setItem('multiscale.tagFilter', JSON.stringify({ tags, match: 'any', day: '2026-11-02' }));
-    await renderApp({ now: NOW, seed, initial: { area: 'inbox', params: {} } });
+    const t = await renderApp({ now: NOW, seed, initial: { area: 'inbox', params: {} } });
     await screen.findByRole('button', { name: `Filter by tag, showing only #${tags[0]}` });
     await userEvent.click(tab('Settings'));
+    return t;
   };
   const rename = async (from: string, to: string) => {
     await userEvent.click(await screen.findByRole('button', { name: `Rename tag ${from}` }));
@@ -262,6 +263,29 @@ describe('a screen filtered by a tag that is renamed in Settings', () => {
     await userEvent.click(tab('Inbox'));
     await screen.findByRole('button', { name: 'Filter by tag, showing all' });
     expect(filter()).toBeUndefined();
+  });
+
+  it('stops at a renamed tag once it is deleted, with its old name back on a new item', async () => {
+    const t = await openSettings('town');
+    await rename('town', 'city');
+    await screen.findByRole('button', { name: 'Rename tag city' });
+    await act(() => t.write((w) => w.create('task', { kind: 'inbox', title: 'Town hall', tags: ['town'] }, 'i5')));
+    await screen.findByRole('button', { name: 'Rename tag town' });
+    await userEvent.click(screen.getByRole('button', { name: 'Delete tag city' }));
+    await sayDelete('#city');
+    await screen.findByText('Deleted #city from 2 tasks.');
+    await userEvent.click(tab('Inbox'));
+    await screen.findByRole('button', { name: 'Filter by tag, showing all' });
+    expect(filter()).toBeUndefined();
+  });
+
+  it('follows a tag renamed twice', async () => {
+    await openSettings('town');
+    await rename('town', 'city');
+    await rename('city', 'metro');
+    await screen.findByText('Renamed #city to #metro.');
+    await userEvent.click(tab('Inbox'));
+    expect(await screen.findByRole('button', { name: 'Filter by tag, showing only #metro' })).toBeVisible();
   });
 
   it('still stops filtering by a tag that was deleted, and says so', async () => {

@@ -346,6 +346,12 @@ const renamed = new Map<string, string>();
  * With null the name goes nowhere, as when it's deleted, or a merge is undone and both are tags again.
  */
 export function tagRenamed(from: string, to: string | null): void {
+  // What was renamed to this one goes on with it, and nowhere once it's deleted.
+  for (const [old, now] of renamed) {
+    if (now !== from) continue;
+    if (to === null) renamed.delete(old);
+    else renamed.set(old, to);
+  }
   renamed.delete(from);
   if (to === null) return;
   renamed.delete(to);

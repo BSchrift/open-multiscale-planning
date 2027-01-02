@@ -218,12 +218,15 @@ test("doesn't leave Process once something's chosen there, and what was chosen s
   await expect(page.locator('.pxgo')).toHaveText('Add to One offs');
 });
 
-/** Somebody set up, part way through the first week, back in the app. */
+/** Somebody set up, part way through the first week and done with the other two, back in the app. */
 async function partWay(page: Page, pages: string[], more: Seed[] = []) {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.clock.setFixedTime(new Date(HISTORY.now));
   await openSeeded(page, [...USED.filter((seed) => seed.type !== 'week_plan'), ...more]);
-  await page.evaluate((pages) => localStorage.setItem('multiscale.tour.first-week', JSON.stringify({ here: true, pages })), pages);
+  await page.evaluate((pages) => {
+    localStorage.setItem('multiscale.tour.first-week', JSON.stringify({ here: true, pages }));
+    for (const other of ['around', 'first-stretch']) localStorage.setItem(`multiscale.tour.${other}`, JSON.stringify({ pages: [], over: 'skipped' }));
+  }, pages);
   // What was seeded is written down first.
   await page.waitForTimeout(600);
   await page.goto('/');
@@ -231,20 +234,19 @@ async function partWay(page: Page, pages: string[], more: Seed[] = []) {
 }
 const ITEM: Seed[] = [{ type: 'task', id: 'item', fields: { kind: 'inbox', title: 'Call the plumber' } }];
 
-test('has no Back out of Process opened from the Inbox, or from planning a stretch', async ({ page }) => {
-  await partWay(page, ['hours', 'mind', 'inbox'], ITEM);
-  await nav(page).getByRole('button', { name: /^Inbox/ }).click();
-  await press(page, 'Process 1 item');
-  await at(page, 'process-time');
-  await expect(back(page)).toHaveCount(0);
-  await partWay(page, ['hours', 'mind', 'inbox']);
-  await nav(page).getByRole('button', { name: 'Plan', exact: true }).click();
-  await planStretch(page);
-  await step(page, 'Inbox');
-  await press(page, 'Process 1 item');
-  await at(page, 'process-time');
-  await expect(back(page)).toHaveCount(0);
-});
+for (const from of ['the Inbox', 'planning a stretch'])
+  test(`has no Back out of Process opened from ${from}`, async ({ page }) => {
+    await partWay(page, ['hours', 'mind', 'inbox'], ITEM);
+    if (from === 'the Inbox') await nav(page).getByRole('button', { name: /^Inbox/ }).click();
+    else {
+      await nav(page).getByRole('button', { name: 'Plan', exact: true }).click();
+      await planStretch(page);
+      await step(page, 'Inbox');
+    }
+    await press(page, 'Process 1 item');
+    await at(page, 'process-time');
+    await expect(back(page)).toHaveCount(0);
+  });
 
 const dates = (page: Page) => page.locator('.wkdates');
 /** Planning next week, with this one not planned, which is the one planning opens on by itself. */
@@ -255,6 +257,7 @@ async function planNext(page: Page, phone: boolean) {
   } else {
     await nav(page).getByRole('button', { name: 'Week' }).click();
     await page.getByRole('button', { name: 'Next week' }).first().click();
+    await expect(page.getByRole('heading', { name: 'Next week', level: 1 })).toBeVisible();
     await page.getByRole('button', { name: /^Plan next week|^Start planning/ }).first().click();
   }
   await at(page, 'week-steps');

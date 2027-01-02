@@ -274,12 +274,16 @@ test.describe('on a slow device', () => {
       await at(page, 'capture');
       await next(page);
       await expect(page.locator('.tour .tour-tip[data-step]')).toHaveCount(0);
-      if (way === 'Escape') await page.keyboard.press('Escape');
-      else {
-        await expect(page.getByRole('button', { name: way })).toBeVisible();
-        if (process.env.SHOTS_DIR) await page.screenshot({ path: `${process.env.SHOTS_DIR}/waiting.png` });
-        await press(page, way);
+      // Not before there's a way out to see: till then there's nothing it could be meant for.
+      if (way === 'Escape') {
+        await page.keyboard.press('Escape');
+        await page.waitForTimeout(200);
+        await expect(page.locator('.tour')).toHaveCount(1);
       }
+      await expect(page.getByRole('button', { name: 'Skip tutorial' })).toBeVisible();
+      if (process.env.SHOTS_DIR) await page.screenshot({ path: `${process.env.SHOTS_DIR}/waiting.png` });
+      if (way === 'Escape') await page.keyboard.press('Escape');
+      else await press(page, way);
       await gone(page);
       await page.waitForTimeout(3000);
       await gone(page);

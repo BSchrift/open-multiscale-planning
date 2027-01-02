@@ -7,6 +7,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { answerBlock, answerBlocks, endNow, extendBlock, resumeBlock, startBlock, swapBlocks, unscheduleBlock, workMinutes } from '../../core/blocks';
 import type { Clock } from '../../core/clock';
+import type { PlanChange } from '../../core/plan';
 import { addWeeks, dayRange, instantMs, localDate, thisWeek, today, weekStart } from '../../core/dates';
 import { perf } from '../../core/perf';
 import { planCard, planningReminder, planningWeekOf } from '../../core/planning';
@@ -258,14 +259,19 @@ export function useReminders(): void {
         return answerBlock(w, id, { result: 'not' }, tap);
       case A.taskFinished: {
         const title = (await blockRow(w.sql, id))?.title ?? 'Time block';
-        // From its start or Have you started?, while its time runs: the block ends now, as Mark done now on Today's card
-        // ends it. A practice marked done from its start was done before, so it logs all its time rather than none.
         const kind = reminder_id.split(' ')[1];
-        if ((kind === 'block_start' || kind === 'check_in') && instantMs(block.end) > tap.now()) {
-          const all = kind === 'block_start' && block.practice_id ? { logged_min: workMinutes(block) } : {};
-          const now: Finished = { finished: `Marked ${title} done.`, subject: { type: 'time_block', id }, done: await recorded(w.sql, await endNow(w, id, { result: 'done', ...all }, tap)) };
-          return now;
+        const asked = kind === 'block_start' || kind === 'check_in';
+        const all = { logged_min: workMinutes(block) };
+        const marked = async (done: PlanChange): Promise<Finished> => ({ finished: `Marked ${title} done.`, subject: { type: 'time_block', id }, done: await recorded(w.sql, done) });
+        // From its start or Have you started?, while its time runs: the block ends now, as Mark done now on Today's card
+        // ends it, and never before its start, which would take it off the calendar. A practice marked done from its
+        // start was done before, so it logs all its time rather than none.
+        if (asked && instantMs(block.end) > tap.now()) {
+          const then: Clock = { now: () => Math.max(tap.now(), instantMs(block.start)), zone: () => tap.zone() };
+          return marked(await endNow(w, id, { result: 'done', ...(kind === 'block_start' && block.practice_id ? all : {}) }, then));
         }
+        // Pressed once its time has gone, a practice was done in that time.
+        if (asked && block.practice_id) return marked(await answerBlock(w, id, { result: 'done', ...all }, tap));
         // At its end only a task's notification offers it. As the missed blocks sheet's Done: the task finishes as of the
         // block's end, and its later missed blocks go with it.
         if (!block.task_id) return STALE;

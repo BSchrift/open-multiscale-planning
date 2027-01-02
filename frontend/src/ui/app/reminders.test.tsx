@@ -429,6 +429,17 @@ describe('reminders', () => {
     await act(async () => within(toast).getByRole('button', { name: 'Undo' }).click());
     await waitFor(async () => expect((await getRecord(t.db, 'task', 't1'))?.done_at).toBeFalsy());
     expect((await getRecord(t.db, 'time_block', 'b1'))?.ended_at).toBeFalsy();
+    expect((await getRecord(t.db, 'block_outcome', outcomeId('b1')))?.deleted_at).toBeTruthy();
+  });
+
+  it("a start's Mark done that reaches the app just before the block starts keeps the block, ended at its start", async () => {
+    const t = await open();
+    t.clock.set(at(14, 59));
+    await respond(t, REMINDER_ACTION.taskFinished, 'start');
+    await waitFor(async () => expect((await getRecord(t.db, 'task', 't1'))?.done_at).toBeTruthy());
+    const block = await getRecord(t.db, 'time_block', 'b1');
+    expect(block?.cancelled).toBeFalsy();
+    expect(block?.ended_at).toBe(at(15));
   });
 
   it("a check-in's Mark done tapped after the block ended finishes the task as of the block's end", async () => {
@@ -550,7 +561,15 @@ describe('reminders', () => {
       await waitFor(async () => expect(await getRecord(t.db, 'block_outcome', outcomeId('b1'))).toMatchObject({ result: 'done', logged_min: 60 }));
     });
 
-    it('Mark done, which it never offers, logs nothing and opens Today', async () => {
+    it.each(['start', 'check_in'] as const)("Mark done on its %s, pressed after its time, logs all of it", async (kind) => {
+      const t = await open({ seed: practice });
+      t.clock.set(at(16, 30));
+      await respond(t, REMINDER_ACTION.taskFinished, kind);
+      await waitFor(async () => expect(await getRecord(t.db, 'block_outcome', outcomeId('b1'))).toMatchObject({ result: 'done', logged_min: 60 }));
+      expect(await screen.findByText('Marked Piano practice done.')).toBeVisible();
+    });
+
+    it('Mark done, which its end never offers, logs nothing and opens Today', async () => {
       const t = await open({ seed: practice, initial: { area: 'week', params: {} } });
       t.clock.set(at(16, 1));
       await respond(t, REMINDER_ACTION.taskFinished);

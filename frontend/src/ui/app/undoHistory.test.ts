@@ -264,6 +264,43 @@ describe('the undo history', () => {
     expect((await task())?.estimate_min).toBe(30);
   });
 
+  it('says when an undo or a redo fails to save, and keeps the step to try again', async () => {
+    const { db, history, estimate, rename, task } = await setup();
+    const first = await estimate(30);
+    await rename('Paint the gate');
+    const full = () => vi.spyOn(db, 'transaction').mockRejectedValueOnce(new Error('The disk is full'));
+
+    full();
+    expect(undoMessage(await history.undo({ step: first }))).toBe("Couldn't undo. Try again.");
+    full();
+    expect(undoMessage(await history.undo())).toBe("Couldn't undo. Try again.");
+    expect(await task()).toMatchObject({ title: 'Paint the gate', estimate_min: 30 });
+    // Each where it was, newest first.
+    expect(undoMessage(await history.undo())).toBe('Undid: Renamed to Paint the gate.');
+    full();
+    expect(undoMessage(await history.redo())).toBe("Couldn't redo. Try again.");
+    expect(undoMessage(await history.redo())).toBe('Redid: Renamed to Paint the gate.');
+    expect(undoMessage(await history.undo())).toBe('Undid: Renamed to Paint the gate.');
+    expect(undoMessage(await history.undo())).toBe('Undid: Set Paint the fence to 30 min.');
+    expect(undoMessage(await history.undo())).toBe('Nothing to undo.');
+  });
+
+  it('puts a step that failed back under a change made while it waited', async () => {
+    const { db, clock, sync, history, estimate, rename } = await setup();
+    await estimate(30);
+    clock.set(clock.now() + 60_000);
+    // Older than its toast, so it waits for a sync, and a change comes meanwhile.
+    let synced = () => {};
+    sync.mockImplementationOnce(() => new Promise<void>((resolve) => (synced = resolve)));
+    const waiting = history.undo();
+    await rename('Paint the gate');
+    vi.spyOn(db, 'transaction').mockRejectedValueOnce(new Error('The disk is full'));
+    synced();
+    expect(undoMessage(await waiting)).toBe("Couldn't undo. Try again.");
+    expect(undoMessage(await history.undo())).toBe('Undid: Renamed to Paint the gate.');
+    expect(undoMessage(await history.undo())).toBe('Undid: Set Paint the fence to 30 min.');
+  });
+
   it('leaves out a change with nothing to undo', async () => {
     const { history } = await setup();
     history.push({ name: 'Mark done', words: 'Marked Paint the fence done.', subject: { type: 'task', id: 't' }, reverse: { writes: [] }, wrote: [] });

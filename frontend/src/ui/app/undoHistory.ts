@@ -58,13 +58,15 @@ export interface HeldStep extends UndoStep {
 export type UndoOutcome =
   | { kind: 'done'; redo: boolean; step: UndoStep }
   | { kind: 'refused'; redo: boolean; reason: Refusal; title: string | null }
-  | { kind: 'empty'; redo: boolean };
+  | { kind: 'empty'; redo: boolean }
+  | { kind: 'failed'; redo: boolean };
 
 /** What the toast says after an undo or a redo. */
 export function undoMessage(outcome: UndoOutcome): string {
   const verb = outcome.redo ? 'redo' : 'undo';
   if (outcome.kind === 'done') return `${outcome.redo ? 'Redid' : 'Undid'}: ${outcome.step.words}`;
   if (outcome.kind === 'empty') return `Nothing to ${verb}.`;
+  if (outcome.kind === 'failed') return `Couldn't ${verb}. Try again.`;
   return outcome.reason === 'past' ? `Can't ${verb}: that time has gone by.` : `Can't ${verb}: ${outcome.title ?? 'it'} changed since.`;
 }
 
@@ -91,7 +93,8 @@ export function createUndoHistory(deps: { db: Db; clock: Clock; sync: () => Prom
   let changes = 0;
 
   /**
-   * Undoes the newest step, or redoes the newest undone. A step that fails its checks leaves the history. showing: from
+   * Undoes the newest step, or redoes the newest undone. A step that fails its checks leaves the history; one that
+   * couldn't be saved stays, to try again. showing: from
    * its toast, still up, so the step isn't older than its toast however long the mouse or focus has held it. picked: that
    * step, as push returned it, rather than the newest. Its checks are all it needs, so it can have been kept elsewhere, as
    * planning a stretch keeps them, and be one this history never had or has let go.
@@ -100,6 +103,7 @@ export function createUndoHistory(deps: { db: Db; clock: Clock; sync: () => Prom
     const at = undos.findIndex((x) => x.id === picked?.id);
     const step = !picked ? (redo ? redos : undos).pop() : at >= 0 ? undos.splice(at, 1)[0] : undone.has(picked.id) ? undefined : picked;
     if (!step) return { kind: 'empty', redo };
+    const place = picked ? at : (redo ? redos : undos).length;
     const before = changes;
     // So a change another device has already sent is checked against. Offline, or with no answer in a moment, the check goes
     // ahead without it: the next undo waits for this one.
@@ -109,7 +113,13 @@ export function createUndoHistory(deps: { db: Db; clock: Clock; sync: () => Prom
       if (typeof checked === 'string') return { refused: checked, title: await titleOf(w, step.subject) };
       const reverse = step.apply ? await step.apply(w) : await applyPlanChange(w, checked);
       return { refused: null, reverse, wrote: reverse ? await readWrote(w.sql, reverse) : [] };
-    });
+    }).catch((error: unknown) => console.error('An undo failed', error));
+    if (!result) {
+      // Back where it was, but for one that was never in the history, or a redo a change made since has let go.
+      if (place >= 0 && (!redo || changes === before)) (redo ? redos : undos).splice(place, 0, step);
+      tell();
+      return { kind: 'failed', redo };
+    }
     if (result.refused) {
       tell();
       return { kind: 'refused', redo, reason: result.refused, title: result.title };

@@ -357,7 +357,8 @@ describe('a screen filtered by a tag that is renamed in Settings', () => {
     await screen.findByText('Renamed #town to #city.');
     const failing = vi.spyOn(t.db, 'transaction').mockRejectedValueOnce(new Error('The disk is full'));
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
-    await waitFor(() => expect(failing).toHaveBeenCalled());
+    expect(await screen.findByText("Couldn't undo. Try again.")).toBeVisible();
+    expect(failing).toHaveBeenCalled();
     expect(filter()).toEqual(['city']);
     await act(() => t.write((w) => w.create('task', { kind: 'inbox', title: 'Town hall', tags: ['town'] }, 'i5')));
     await userEvent.click(tab('Inbox'));

@@ -24,6 +24,10 @@ export function DropMilestone(props: { plan: ProjectPlan; ctx: PlanContext; mile
   const drop = async () => {
     const reverse = await apply((work) => withStatusLine(plan, dropMilestone(plan, milestoneId, { cancelOpen: cancel, ...work }, ctx), ctx), {
       closing: cancel ? open.map((t) => t.id) : [],
+      message: `Dropped ${m.title}${cancel && open.length ? ` and ${open.length} ${open.length === 1 ? 'task' : 'tasks'}` : ''}.`,
+      name: 'Drop',
+      subject: { type: 'milestone', id: m.id },
+      focusUndo: true,
     });
     if (reverse) props.onDone?.();
   };

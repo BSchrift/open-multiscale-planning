@@ -1,5 +1,5 @@
-// A project: its status with Mark done, then milestones as collapsible groups of tasks, then its pace or timeline, the
-// overdue question and the latest change with Undo. The same body opens in place on desktop, folded but for what's next,
+// A project: its status with Mark done, then milestones as collapsible groups of tasks, then its pace or timeline and the
+// overdue question. The same body opens in place on desktop, folded but for what's next,
 // and on a page of its own, where all of it is in sight: every milestone still to do open, the overdue question in its
 // milestone's card, and its notes beside the tasks, or under them where there's no room. Its name on the page, or its pen
 // in place, opens its popup (screens/project), where everything else about it is changed.
@@ -25,7 +25,7 @@ import { dayLine, isRepeating, pastDeadline } from '../../../core/schedule';
 import { status } from '../../../core/status';
 import { colourOf, hereCounts, matchesFilter, tagsOf, tagsShown } from '../../../core/tags';
 import type { TagColour, TagFilter as Filter } from '../../../core/tags';
-import { closeTask, undoProjectChange } from '../../../core/tasks';
+import { closeTask } from '../../../core/tasks';
 import { recorded } from '../../../core/undo';
 import type { Milestone, Project, Settings, Task } from '../../../core/types';
 import { plural } from '../../../core/words';
@@ -187,11 +187,6 @@ export function ProjectBody(props: {
   const badge = replannedBadge(plan);
   // With no Project end to say it. In place its row does, but for one that starts later, whose row says when it starts.
   const ends = !hasMilestones(plan) && (page || st.pill === 'Not started') ? `${st.ended ? 'Ended' : 'Ends'} ${formatDate(plan.project.end)}`.replaceAll(' ', '\u00a0') : '';
-  const log = plan.project.slip_log ?? [];
-  const latest = log.at(-1);
-  // On its page, a change made to a milestone since it opened is said on that milestone's card, where it was made.
-  const [atOpen] = useState(latest?.at);
-  const changed = page && latest?.at !== atOpen ? latest?.milestone_id : undefined;
   const milestones = sortedMilestones(plan, ctx);
   const live = milestones.filter((m) => !m.dropped_at);
   const known = new Set(plan.milestones.map((m) => m.id));
@@ -214,7 +209,6 @@ export function ProjectBody(props: {
     </>
   );
 
-  const undo = useMutation((w, p: ProjectPlan) => undoProjectChange(w, p, clock));
   const tick = useMutation(async (w, task: Task, done: boolean) => {
     if (done) {
       const reverse = await closeTask(w, task.id, 'done', clock);
@@ -314,18 +308,6 @@ export function ProjectBody(props: {
     </button>
   );
 
-  const changeLine = (here: boolean) => (
-    <div className="row small changeline" role="status">
-      {here && latest?.text && (
-        <>
-          <span className="grow">{latest.text}</span>
-          <button className="link small" type="button" onClick={() => void undo.run(plan)}>
-            Undo
-          </button>
-        </>
-      )}
-    </div>
-  );
   const work = (
     <>
       <div className="stack8 groups">
@@ -371,7 +353,6 @@ export function ProjectBody(props: {
                 {taskRows(own, !!m.dropped_at, m.title, !m.dropped_at && addTaskButton(m.id, m))}
               </Fold>
               {page && late && <OverdueFix plan={plan} ctx={ctx} within />}
-              {page && (late || m.id === changed) && changeLine(m.id === changed)}
             </div>
           );
         })}
@@ -416,8 +397,6 @@ export function ProjectBody(props: {
       <ProjectProgress plan={plan} ctx={ctx} st={st} />
 
       {!page && <OverdueFix plan={plan} ctx={ctx} />}
-
-      {changeLine(!milestones.some((m) => m.id === changed))}
 
       {st.ended && (
         <div className="panel stack8">

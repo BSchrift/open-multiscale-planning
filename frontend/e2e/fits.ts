@@ -99,6 +99,14 @@ export const misfits = (page: Page) =>
       const sideways = e.scrollWidth - e.clientWidth;
       if (sideways > 1 && (e === document.documentElement || (/auto|scroll/.test(style(e).overflowX) && !strip(e)))) found.add(`${name(e)} scrolls sideways by ${sideways}px`);
     }
+    // iOS 26 doesn't count the room a column or a grid keeps in its own padding as somewhere to scroll to, while what's in it
+    // fits without it: what's last stayed behind the tab bar, and the page didn't move (ScrollUITests, GoalsUITests.swift).
+    // Room for something drawn over the box's foot is kept in a box of its own (.pane::after, shell.css); less than 40px is
+    // only the space after what's last, which is in sight without it. No browser here does that, so the styles are checked.
+    for (const e of all) {
+      const s = style(e);
+      if (document.querySelector('[data-layout=phone]') && /auto|scroll/.test(s.overflowY) && /flex|grid/.test(s.display) && parseFloat(s.paddingBottom) > 40) found.add(`${name(e).split(' “')[0]} keeps ${s.paddingBottom} at its end in its padding`);
+    }
     // A list's bullet, or its number, is drawn before its words, in the room they leave: about one letter's height.
     for (const e of all.filter((el) => style(el).display === 'list-item' && style(el).listStyleType !== 'none' && style(el).listStylePosition === 'outside')) {
       const clip = up(e, (p) => style(p).overflowX !== 'visible')?.getBoundingClientRect().left ?? 0;

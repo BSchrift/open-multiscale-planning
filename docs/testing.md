@@ -15,7 +15,7 @@ gets named in it. [test-strategy.md](test-strategy.md) has the strategy and the 
 | Journeys | `frontend/e2e/journeys/` | Web desktop, web phone and the Mac app | The browser's in e2e-browser; the Mac app's in e2e-electron (project `journeys`), every PR and push to main |
 | Two devices on the local stack | `frontend/e2e/stack/` | Web desktop | `scripts/e2e.sh stack`, CI's e2e-stack, every PR and push to main |
 | The Mac app's own | `frontend/electron/e2e/` | Mac app (Electron, real main process, preload and SQLite) | `scripts/e2e.sh electron`, CI's e2e-electron (project `mac`), every PR and push to main |
-| The last release beside this one, then this one beside itself, on one device, as it will be once it's the last release | `frontend/e2e/compat/` | Web desktop | `scripts/e2e.sh compat`, CI's e2e-compat, every PR and push to main. The second part, about 3.5 minutes, runs where the checkout differs from main, so a test that would fail once its PR is released fails on the PR |
+| The last release beside this one, then this one beside itself, on one device, as it will be once it's the last release | `frontend/e2e/compat/` | Web desktop | `scripts/e2e.sh compat`, CI's e2e-compat, every PR and push to main. The second part, about 3.5 minutes, runs where the checkout differs from main, here and with staging's retention below, so a test that would fail once its PR is released fails on the PR |
 | Sync and the last release, with staging's retention | `frontend/e2e/stack/`, `frontend/e2e/compat/` | Web desktop | `RETENTION=staging scripts/e2e.sh stack compat`, CI's e2e-staging-retention, every PR and push to main. Staging runs both suites on every release with its retention of minutes ([config/retention.yaml](../config/retention.yaml)), where the local stack and CI's other jobs keep records for years, so a test that needs an old record to stay fails here first |
 | iPhone | `frontend/ios/App/UITests/` | iPhone Simulator | `make test-ios`, CI's ios, every push to main and a PR whose changes reach native code or that has the `ios` label ([When the iPhone tests run](#when-the-iphone-tests-run)): each build, extensions off and on, on a Mac of its own (`ios-simulator`), with each test run in one build only: the native checks, the shell's, Today's, Week's, Done's, Settings' and the reminders' tests with the extensions on; the offline tests, Capture's, the task popup's, Inbox and Process's, the goals', planning's and Analytics' with them off. Its signed-in tests (`SignedInUITests`) need a backend, and GitHub's Macs have no Docker for the local stack, so CI's ios skips them; `.github/workflows/ios-staging.yml` runs them against staging every night |
 | iPhone widgets | `frontend/ios/App/MultiscaleWidgets/` (a Swift package); the contract fixtures it shares with `frontend/src/core/widgetFixtures.test.ts` | macOS, no Simulator; the renders on the iPhone Simulator | `make test-widgets` and `scripts/test-widget-renders.sh`, CI's widgets, every PR and push to main. The fixtures are written by the app's own code and checked by the frontend job, so the app and the widgets can't drift |
@@ -224,6 +224,21 @@ gh workflow run ios-by-hand.yml --ref <branch>
 - **What it leaves out** is the frontend job, which the pull request's own CI runs, and the widgets' tests, which that
   CI runs when their code changes.
 - **Starting it again** on a branch cancels the run before it.
+
+**The iPhone tests on iOS 26** run every night at 08:23 UTC, as an iPhone 13 Pro, and by hand on any branch. CI's run on
+the newest iOS only, and a page that couldn't be scrolled on iOS 26 scrolled there. By hand they take one test class, or
+all of them without `tests`, and any iPhone that Xcode names. One class takes about 17 minutes, its build 8 of them:
+
+```sh
+gh workflow run ios-26.yml --ref <branch> -f tests=ScrollUITests -f device="iPhone 17"
+gh run download <run> -n ios-results-NO
+```
+
+- **To look into a fault someone saw,** write their steps as a test on a branch and run it there on their iOS. The
+  result bundle has a recording of each test, pictures and the Simulator's log: `open extensions-NO.xcresult`.
+- **The app is built with iOS 26's SDK,** not the newest, which the released app is built with. The page is drawn by the
+  Simulator's own WebKit either way, but what the system draws around it can look older.
+- **Its checks** are `ios-26 (NO)` and `ios-26 (YES)`, and no required check has those names.
 
 **Run some browser tests on GitHub** for a branch that's pushed and has no pull request yet, when they'd take too long
 on the Mac. A push alone starts nothing. The tests are what `playwright test` takes, and the run's check,

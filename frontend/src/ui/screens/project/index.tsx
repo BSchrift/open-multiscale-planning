@@ -82,7 +82,6 @@ function ProjectPopup(props: { plan: ProjectPlan; goals: readonly Objective[]; c
   const [error, setError] = useState('');
   const tie = useFieldError(error !== UNSAVED && error);
   const st = status(plan, ctx);
-  const older = (project.slip_log ?? []).slice(0, -1).reverse();
   const edit = (fields: Partial<typeof live>) => {
     setEdits({ ...edits, ...fields });
     setError('');
@@ -183,16 +182,6 @@ function ProjectPopup(props: { plan: ProjectPlan; goals: readonly Objective[]; c
         </div>
         {project.state === 'active' && (
           <EstimateSlider kind="aim" label="Weekly aim" noneLabel="None" value={form.weekly_aim} onChange={(aim) => edit({ weekly_aim: aim || null })} />
-        )}
-        {older.length > 0 && (
-          <div className="stack8">
-            <h3>Earlier changes</h3>
-            {older.map((entry) => (
-              <div key={entry.at + entry.text} className="small">
-                {entry.text}
-              </div>
-            ))}
-          </div>
         )}
       </PopupShell>
       {closing.dialog}

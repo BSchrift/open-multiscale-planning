@@ -3,34 +3,15 @@
 // file goes when its attachment's record leaves the device (Files.sweep in core/files.ts), and all of them when another
 // account signs in here.
 
+import { idbStore } from './idb-store';
 import type { FileStore } from './types';
 
-const DB = 'multiscale-attachments';
-const STORE = 'files';
+const files = idbStore('multiscale-attachments', 'files');
 
-let opened: Promise<IDBDatabase> | null = null;
-const open = () =>
-  (opened ??= new Promise((resolve, reject) => {
-    const request = indexedDB.open(DB, 1);
-    request.onupgradeneeded = () => request.result.createObjectStore(STORE);
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => {
-      opened = null;
-      reject(request.error);
-    };
-  }));
-
-async function run<T>(mode: IDBTransactionMode, act: (files: IDBObjectStore) => IDBRequest): Promise<T> {
-  const tx = (await open()).transaction(STORE, mode);
-  const request = act(tx.objectStore(STORE));
-  return new Promise((resolve, reject) => {
-    tx.oncomplete = () => resolve(request.result as T);
-    tx.onerror = () => reject(tx.error);
-    tx.onabort = () => reject(tx.error);
-  });
-}
-
-/** A file as Safari's private windows keep one: they refuse a Blob, and take its bytes. */
+/**
+ * As files are kept: their bytes, not a Blob, whose own bytes WebKit holds outside the page, where they can go before it's
+ * written. Safari's private windows refuse a Blob too. Apps from before kept one.
+ */
 interface Bytes {
   bytes: ArrayBuffer;
   type: string;
@@ -38,18 +19,15 @@ interface Bytes {
 
 export const indexedDbFiles: FileStore = {
   get: async (id) => {
-    const kept = await run<Blob | Bytes | undefined>('readonly', (files) => files.get(id));
-    return !kept ? null : kept instanceof Blob ? kept : new Blob([kept.bytes], { type: kept.type });
+    const kept = await files.run<Blob | Bytes | undefined>('readonly', (table) => table.get(id));
+    // Not by instanceof: a Blob from another frame's indexedDB isn't this page's Blob.
+    return !kept ? null : 'arrayBuffer' in kept ? kept : new Blob([kept.bytes], { type: kept.type });
   },
   put: async (id, file) => {
-    try {
-      await run('readwrite', (files) => files.put(file, id));
-    } catch {
-      const kept: Bytes = { bytes: await file.arrayBuffer(), type: file.type };
-      await run('readwrite', (files) => files.put(kept, id));
-    }
+    const kept: Bytes = { bytes: await file.arrayBuffer(), type: file.type };
+    await files.run('readwrite', (table) => table.put(kept, id));
   },
-  remove: async (id) => void (await run('readwrite', (files) => files.delete(id))),
-  ids: async () => (await run<IDBValidKey[]>('readonly', (files) => files.getAllKeys())).map(String),
-  clear: async () => void (await run('readwrite', (files) => files.clear())),
+  remove: async (id) => void (await files.run('readwrite', (table) => table.delete(id))),
+  ids: async () => (await files.run('readonly', (table) => table.getAllKeys())).map(String),
+  clear: async () => void (await files.run('readwrite', (table) => table.clear())),
 };

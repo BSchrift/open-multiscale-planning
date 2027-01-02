@@ -203,7 +203,8 @@
 /* Over the look the field's own class gives both, such as Process's title's: the layer shows only its fills, and the
    field them through it. */
 [data-layout] .tagfills > .tagfillslayer {
-  color: transparent;
+  /* Not color, which a form's own rule for its fields gives the layer too: Add task's on phone drew every title twice. */
+  -webkit-text-fill-color: transparent;
 }
 
 [data-layout] .tagfills > .tagfillsfield {

@@ -8,8 +8,10 @@
 //   await files.open(id);        // the bytes, downloaded once and kept
 //   await files.sweep();         // after expiry: removes the bytes of attachments that went
 
+import { parseClock } from './clock';
 import type { Clock } from './clock';
 import { nowInstant } from './dates';
+import { getMeta, META } from './db';
 import type { Db } from './db';
 import { transact } from './records';
 import type { Instant } from './types';
@@ -46,7 +48,9 @@ export type UploadState =
   /** Refused for good, as a type or size no app sends. */
   | { kind: 'refused' }
   /** Its record changed after its upload was granted, so no upload under its id can match. Refused for good. */
-  | { kind: 'changed' };
+  | { kind: 'changed' }
+  /** Added on this device, which no longer has its bytes, so no device will ever send it. */
+  | { kind: 'lost' };
 
 export interface Usage {
   used: number;
@@ -70,6 +74,22 @@ interface Pending {
 const body = async (res: Response) => (await res.json().catch(() => null)) as Record<string, unknown> | null;
 
 const BATCH = 100;
+
+/** Files being kept whose records are still to be written. */
+const arriving = new Set<string>();
+
+/**
+ * Runs a write that keeps files under these ids first, and then makes the records that name them, as any must: a record
+ * without its file is a name that never opens, on any device. No sweep takes a file between the two.
+ */
+export async function withFiles<T>(ids: readonly string[], write: () => Promise<T>): Promise<T> {
+  ids.forEach((id) => arriving.add(id));
+  try {
+    return await write();
+  } finally {
+    ids.forEach((id) => arriving.delete(id));
+  }
+}
 
 export function createFiles(deps: { db: Db; clock: Clock; store: FileBytes; api: FilesApi }) {
   const { db, clock, store, api } = deps;
@@ -96,12 +116,18 @@ export function createFiles(deps: { db: Db; clock: Clock; store: FileBytes; api:
        ORDER BY a.id`,
     );
 
+  /** Whether this device added it, by the clock its kind was written with, which nothing writes again. */
+  async function addedHere(id: string): Promise<boolean> {
+    const made = await db.get<{ clock: string | null }>("SELECT json_extract(clocks, '$.kind') AS clock FROM records WHERE id = :id", { id });
+    return !!made?.clock && parseClock(made.clock).device === (await getMeta(db, META.deviceId));
+  }
+
   async function uploadOne(id: string): Promise<'next' | 'stop' | 'limit'> {
     const state = states.get(id);
     if (state?.kind === 'full' || state?.kind === 'tooMany' || state?.kind === 'refused' || state?.kind === 'changed') return 'next';
     const bytes = await store.get(id);
-    // Added on another device, which uploads it.
-    if (!bytes) return 'next';
+    // Without them here, it's another device's to upload, or lost.
+    if (!bytes) return (await addedHere(id)) && set(id, { kind: 'lost' }), 'next';
     const res = await api.grantUpload(id);
     const answer = await body(res);
     if (res.status === 403 && answer?.error === 'quota_exceeded') return set(id, { kind: 'full' }), 'next';
@@ -217,11 +243,13 @@ export function createFiles(deps: { db: Db; clock: Clock; store: FileBytes; api:
     /**
      * Removes the files kept here whose attachment this device no longer holds: expired, or left out of a pull of
      * everything. A removed attachment's record stays until it expires, and its file with it, so Undo brings back both.
-     * A new attachment's record is written before its file, so a file is never removed for a record still to come.
+     * A new attachment's file is kept before its record is written, and stays meanwhile (withFiles).
      * Returns how many it removed.
      */
     async sweep(): Promise<number> {
       const ids = await store.ids();
+      // As of that list: one that's done arriving by now has its record, read next.
+      const coming = new Set(arriving);
       let removed = 0;
       for (let i = 0; i < ids.length; i += BATCH) {
         const batch = ids.slice(i, i + BATCH);
@@ -229,7 +257,7 @@ export function createFiles(deps: { db: Db; clock: Clock; store: FileBytes; api:
         const list = batch.map((_, n) => `:id${n}`).join(', ');
         const held = new Set((await db.all<{ id: string }>(`SELECT id FROM records WHERE type = 'attachment' AND id IN (${list})`, params)).map((r) => r.id));
         for (const id of batch) {
-          if (held.has(id)) continue;
+          if (held.has(id) || coming.has(id)) continue;
           await store.remove(id);
           removed++;
         }

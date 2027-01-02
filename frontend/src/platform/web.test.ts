@@ -151,12 +151,14 @@ describe('signing out, whichever database the page opened', () => {
     vi.stubGlobal('window', { addEventListener() {}, removeEventListener() {}, open() {} });
     vi.stubGlobal('location', { origin: HOME.slice(0, -1), href: HOME, replace: (url: string) => void went.push(url) });
     vi.stubGlobal('navigator', { storage: { getDirectory: async () => ({}) }, locks: { request: async (_: string, __: unknown, hold: () => unknown) => void hold() }, userAgent: '' });
-    vi.stubGlobal('document', { addEventListener() {}, visibilityState: 'visible' });
+    vi.stubGlobal('document', { addEventListener() {}, visibilityState: 'visible', createElement: () => ({ remove() {} }), body: { append() {} } });
     vi.stubGlobal('BroadcastChannel', class { onmessage = null; postMessage() {} });
   });
   afterEach(() => vi.unstubAllGlobals());
 
+  /** A new page, with nothing of the last one's but what the browser keeps. */
   async function open() {
+    vi.resetModules();
     const { createWebPlatform } = await import('./web');
     const platform = await createWebPlatform();
     const clock = fixedClock(NOW);

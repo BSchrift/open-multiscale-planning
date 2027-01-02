@@ -13,7 +13,7 @@ import { deepLinks, memoryLifecycle, memoryNotifications } from './memory';
 import type { OpfsCall, OpfsResponse } from './opfs.worker';
 import { databaseFrom, sqliteWasmDriver } from './sqlite-wasm-driver';
 import type { Notifications, Platform } from './types';
-import { FILE, get, openStore, put, STORE } from './web-file';
+import { FILE, get, put, remove } from './web-file';
 import { webNotifications } from './web-notifications';
 
 /** SQLite on OPFS, in its worker. Undefined where this browser can't run it. */
@@ -91,27 +91,13 @@ async function openInIndexedDb() {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const saveNow = async () => {
     clearTimeout(timer);
-    await put({ [FILE]: capi.sqlite3_js_db_export(sqlite) });
+    await put(FILE, capi.sqlite3_js_db_export(sqlite));
   };
   db.subscribe(() => {
     clearTimeout(timer);
     timer = setTimeout(() => void saveNow().catch(() => undefined), 200);
   });
   return { db, saveNow };
-}
-
-/**
- * Sign-in, beside the database rather than in localStorage, which erasing another account's data clears.
- * shortcut: a browser has no keychain, so any script on the page could read it. The host's security policy runs only the
- * app's own scripts. Move the refresh token to an HttpOnly cookie on the API if that's not enough.
- */
-async function tokenRequest<T>(mode: IDBTransactionMode, op: (files: IDBObjectStore) => IDBRequest<T>): Promise<T> {
-  const files = (await openStore()).transaction(STORE, mode).objectStore(STORE);
-  return new Promise((resolve, reject) => {
-    const request = op(files);
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
-  });
 }
 
 /**
@@ -208,10 +194,13 @@ export async function createWebPlatform(): Promise<Platform> {
     // The worker can stop later, which the diagnostic log notes as a warning.
     database: opfs ? 'sqlite-wasm on OPFS' : 'sqlite-wasm in IndexedDB',
     notifications: tabNotifications(),
+    // Sign-in, beside the database rather than in localStorage, which erasing another account's data clears.
+    // shortcut: a browser has no keychain, so any script on the page could read it. The host's security policy runs only
+    // the app's own scripts. Move the refresh token to an HttpOnly cookie on the API if that's not enough.
     tokens: {
-      get: async (key) => ((await tokenRequest('readonly', (files) => files.get(`token:${key}`))) as string | undefined) ?? null,
-      set: async (key, value) => void (await tokenRequest('readwrite', (files) => files.put(value, `token:${key}`))),
-      remove: async (key) => void (await tokenRequest('readwrite', (files) => files.delete(`token:${key}`))),
+      get: async (key) => (await get<string>(`token:${key}`)) ?? null,
+      set: (key, value) => put(`token:${key}`, value),
+      remove: (key) => remove(`token:${key}`),
     },
     lifecycle,
     files: indexedDbFiles,

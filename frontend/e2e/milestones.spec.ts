@@ -33,7 +33,7 @@ async function openProject(page: Page, overdue = false) {
 
 const milestone = (page: Page, name: string) => page.getByRole('button', { name: new RegExp(`^Milestone: ${name},`) });
 const group = (page: Page, name: string) => page.getByRole('group', { name: `Milestone: ${name}` });
-const changeLine = (page: Page) => page.locator('.changeline:not(:empty)');
+const toast = (page: Page) => page.locator('.toast');
 
 test("a milestone's popover renames and re-dates it with the project's status previewed, keeps unsaved changes on Esc, and Undo puts both back", async ({ page }, info) => {
   const phone = info.project.name === 'phone';
@@ -63,7 +63,6 @@ test("a milestone's popover renames and re-dates it with the project's status pr
   await expect(editor).toHaveCount(0);
   await expect(page.getByText('Saved First two loaves.')).toBeVisible();
   await expect(milestone(page, 'First two loaves')).toHaveAccessibleName('Milestone: First two loaves, 0 of 2 done, due Dec 10, was Nov 20');
-  await expect(changeLine(page)).toContainText('Nov 2: Moved First loaf from Nov 20 to Dec 10.');
 
   await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();
   await expect(milestone(page, 'First loaf')).toHaveAccessibleName('Milestone: First loaf, 0 of 2 done, due Nov 20');
@@ -77,7 +76,7 @@ test("a milestone's popover renames and re-dates it with the project's status pr
   expect(errors).toEqual([]);
 });
 
-test('Mark done and Mark not done are in the popover of a milestone with no tasks, and the change line undoes them', async ({ page }, info) => {
+test('Mark done and Mark not done are in the popover of a milestone with no tasks, and each toast undoes it', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const errors = await openProject(page);
   const editor = page.getByRole('dialog', { name: 'Edit milestone' });
@@ -94,8 +93,8 @@ test('Mark done and Mark not done are in the popover of a milestone with no task
   await met.click();
   await expect(editor).toHaveCount(0);
   await expect(milestone(page, 'Bake for friends')).toHaveAccessibleName('Milestone: Bake for friends, Done Nov 2');
-  await expect(changeLine(page)).toContainText('Nov 2: Marked Bake for friends done.');
-  await changeLine(page).getByRole('button', { name: 'Undo' }).click();
+  await expect(toast(page)).toContainText('Marked Bake for friends done.');
+  await toast(page).getByRole('button', { name: 'Undo' }).click();
   await expect(milestone(page, 'Bake for friends')).toHaveAccessibleName('Milestone: Bake for friends, due Dec 5');
 
   // Done again, Mark not done takes it back from the popover.
@@ -111,7 +110,7 @@ test('Mark done and Mark not done are in the popover of a milestone with no task
   await notMet.click();
   await expect(editor).toHaveCount(0);
   await expect(milestone(page, 'Bake for friends')).toHaveAccessibleName('Milestone: Bake for friends, due Dec 5');
-  await expect(changeLine(page)).toContainText('Nov 2: Marked Bake for friends not done.');
+  await expect(toast(page)).toContainText('Marked Bake for friends not done.');
   expect(errors).toEqual([]);
 });
 
@@ -133,14 +132,15 @@ test('Drop milestone keeps done tasks, moves open ones to the next milestone or 
   await editor.getByRole('button', { name: 'Drop milestone' }).click();
   await expect(editor).toHaveCount(0);
 
+  await expect(toast(page)).toContainText('Dropped First loaf.');
   await expect(group(page, 'First loaf')).toContainText('Dropped Nov 2');
   await expect(milestone(page, 'First loaf')).toHaveCount(0);
   // Folded in place on desktop, where only what's next starts open; on its page all that's still to do does.
   await expect(page.getByRole('button', { name: 'Bake for friends tasks' })).toHaveAttribute('aria-expanded', String(phone));
   await unfold(page, 'Bake for friends');
   await expect(group(page, 'Bake for friends').locator('.taskline')).toHaveText([/Shape the dough.*4h, from First loaf/, /Proof the dough.*1h, from First loaf/]);
-  await expect(changeLine(page)).toContainText('Nov 2: Dropped First loaf.');
-  await changeLine(page).getByRole('button', { name: 'Undo' }).click();
+  // Its toast has gone with the press that unfolded them, and Cmd+Z still takes the drop back.
+  await page.keyboard.press('ControlOrMeta+z');
   await expect(milestone(page, 'First loaf')).toHaveAccessibleName('Milestone: First loaf, 0 of 2 done, due Nov 20');
   await expect(group(page, 'Bake for friends').locator('.taskline')).toHaveCount(0);
 
@@ -154,7 +154,7 @@ test('Drop milestone keeps done tasks, moves open ones to the next milestone or 
   await unfold(page, 'First loaf');
   await expect(dropped.getByRole('checkbox', { name: 'Shape the dough done' })).toBeDisabled();
   await expect(dropped).toContainText('Dropped');
-  await changeLine(page).getByRole('button', { name: 'Undo' }).click();
+  await page.keyboard.press('ControlOrMeta+z');
   await expect(taskRow(page, 'Shape the dough')).toContainText('4h');
   expect(errors).toEqual([]);
 });
@@ -182,8 +182,8 @@ test("the overdue question's Drop milestone and Mark done each answer it with Un
   await fix.getByRole('button', { name: 'Drop milestone' }).click();
   await expect(fix).toHaveCount(0);
   await expect(group(page, 'Make a starter')).toContainText('Dropped Nov 2');
-  await expect(changeLine(page)).toContainText('Nov 2: Dropped Make a starter.');
-  await changeLine(page).getByRole('button', { name: 'Undo' }).click();
+  await expect(toast(page)).toContainText('Dropped Make a starter.');
+  await toast(page).getByRole('button', { name: 'Undo' }).click();
   await expect(fix).toBeVisible();
 
   const mark = fix.getByRole('button', { name: 'Mark 1 task done' });
@@ -192,7 +192,7 @@ test("the overdue question's Drop milestone and Mark done each answer it with Un
   await expect(fix).toHaveCount(0);
   await expect(milestone(page, 'Make a starter')).toHaveAccessibleName('Milestone: Make a starter, Done Nov 2');
   await expect(page.getByRole('checkbox', { name: 'Feed the starter done' })).toHaveCount(0);
-  await changeLine(page).getByRole('button', { name: 'Undo' }).click();
+  await toast(page).getByRole('button', { name: 'Undo' }).click();
   await expect(fix).toBeVisible();
   await expect(taskRow(page, 'Feed the starter')).toContainText('2h');
   expect(errors).toEqual([]);

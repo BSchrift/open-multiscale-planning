@@ -1,0 +1,51 @@
+# CI's iPhone tests on iOS 26, as an iPhone 13 Pro, every night and by hand ("The iPhone tests on iOS 26" in
+# docs/testing.md). CI runs them on the newest iOS, where a page that couldn't be scrolled on iOS 26 scrolled. By hand, on
+# a branch, with one test class or all of them, and on another iPhone:
+#   gh workflow run ios-26.yml --ref <branch> -f tests=ScrollUITests -f device="iPhone 17"
+# Each run keeps its result bundle, with a recording of every test and the Simulator's log.
+name: iPhone tests on iOS 26
+
+on:
+  schedule:
+    # After the iPhone's tests against staging, which hold a Mac for about 30 minutes from 06:41.
+    - cron: '23 8 * * *'
+  workflow_dispatch:
+    inputs:
+      tests:
+        description: One test class, such as ScrollUITests, or nothing for all of them
+        default: ''
+      device:
+        description: The iPhone, by its name in Xcode
+        default: iPhone 13 Pro
+
+permissions:
+  contents: read
+
+# Starting it again on a branch cancels the branch's run before it, so that doesn't hold two more Macs.
+concurrency:
+  group: ios-26-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # ci.yml's ios-simulator job, but for the Mac, its Xcode and the iPhone. infrastructure/test/ci-changes.test.ts keeps the
+  # rest the same.
+  ios-26:
+    if: ${{ !github.event.repository.fork }}
+    # An iPhone draws the app with its own iOS's WebKit, whatever the app was built with. So this Xcode, which can't build
+    # with the newest SDK as the released app is, still shows what someone on iOS 26 gets, but for what the system itself
+    # draws around the app. Its newest Simulator is iOS 26.5.
+    runs-on: macos-26
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+      IOS_DEVICE: ${{ inputs.device || 'iPhone 13 Pro' }}
+      MULTISCALE_ONLY: ${{ inputs.tests }}
+    strategy:
+      fail-fast: false
+      matrix:
+        extensions: [NO, YES]
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: ./.github/actions/ios-simulator
+        with:
+          extensions: ${{ matrix.extensions }}

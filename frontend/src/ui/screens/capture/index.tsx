@@ -53,7 +53,8 @@ import type { Plan } from '../../../core/schedule';
 import { newProjectEnd, NO_ESTIMATE_MIN } from '../../../core/plan';
 import type { PlanChange, RecordWrite } from '../../../core/plan';
 import { inboxCount } from '../../../core/queries';
-import { dueBlockId, getSettings, listRecords, setWeekPick } from '../../../core/records';
+import { withFiles } from '../../../core/files';
+import { dueBlockId, getSettings, listRecords, newId, setWeekPick } from '../../../core/records';
 import { DRAWN_DAY, GRID, slotInstants, weekContext } from '../../../core/slots';
 import type { Slot, WorkKind } from '../../../core/slots';
 import { addHome } from '../../../core/tasks';
@@ -61,12 +62,14 @@ import type { Home } from '../../../core/tasks';
 import type { Fields, LocalDate, Minutes } from '../../../core/types';
 import { recorded } from '../../../core/undo';
 import { plural } from '../../../core/words';
+import { useDrawNow } from '../../app/drawNow';
 import { useOptionalNav } from '../../app/nav';
+import type { Nav } from '../../app/nav';
 import type { Layout, ScreenProps } from '../../app/registry';
 import { useLargeText } from '../../app/largeText';
 import { useApp, useMutation, useQuery, useStickyState, useToday } from '../../app/store';
 import type { BlockKind } from '../../components/blocks/describe';
-import { DraftAttachments, recordOf } from '../../components/attachments/Attachments';
+import { DraftAttachments, keepBytes, recordOf } from '../../components/attachments/Attachments';
 import { dayWord } from '../../components/blocks/describe';
 import type { NewAttachment } from '../../components/attachments/Attachments';
 import { keepFocus, LinkOffer } from '../../components/attachments/LinkOffer';
@@ -278,6 +281,11 @@ const withWords = (name: string, { was, now, words }: TakenWords) => (name === n
 /** The last of those that Undo took back, for the Capture it opens, by the id it opens it with. In memory, for its files. */
 let undone: { id: string; was: Whole } | null = null;
 let opens = 0;
+/** For the undo history, which holds up to 50 of these: made out here, so each holds `was` and nothing else of its Capture. */
+const reopen = (nav: Nav | null, was: Whole) => () => {
+  undone = { id: `undo${++opens}`, was };
+  nav?.openOverlay('capture', { id: undone.id });
+};
 
 /**
  * `day` is the day it opens on, as from Add task on a day's list, which is still there to take focus back. `untagged` is
@@ -454,17 +462,10 @@ export function Capture(props: {
   // Pressed with Capture already open, it opened nothing to time.
   useEffect(() => () => perf.cancel('capture.control'), []);
   const ids = { field: useId(), where: useId(), when: useId(), overlap: useId(), note: useId(), left: useId(), nameless: useId() };
-  const save = useMutation(async (w, fields: Fields<'task'>, drafts: readonly NewAttachment[], at: Slot | undefined, into: WeekChoice) => {
+  const save = useMutation(async (w, fields: Fields<'task'>, drafts: readonly (readonly [string, NewAttachment])[], at: Slot | undefined, into: WeekChoice) => {
     const goal = where.startsWith(BACKLOG) ? where.slice(BACKLOG.length) : null;
     const task = goal ? await addToBacklog(w, goal, fields, clock) : await w.create('task', fields);
-    // Each attachment goes in with the task; a photo's or file's bytes are kept once both are saved.
-    const kept: [string, Blob][] = [];
-    const attached: string[] = [];
-    for (const a of drafts) {
-      const id = await w.create('attachment', { task_id: task, ...recordOf(a) });
-      attached.push(id);
-      if (a.kind !== 'link') kept.push([id, a.file]);
-    }
+    for (const [id, a] of drafts) await w.create('attachment', { task_id: task, ...recordOf(a) }, id);
     // A one off's block for its day goes under the id set times use, so they never place a second.
     const placed = at ? await placeBlock(w, task, slotInstants(at, clock.zone()), clock, fields.kind === 'one_off' ? dueBlockId(task, at.date) : undefined) : null;
     // Next week is the same pick, dated a week later. With no estimate it counts as Process counts it: an hour in a
@@ -476,11 +477,11 @@ export function Capture(props: {
     const undo: PlanChange = {
       writes: [
         ...(placed?.writes ?? []),
-        ...attached.map((id): RecordWrite => ({ type: 'attachment', id, fields: gone })),
+        ...drafts.map(([id]): RecordWrite => ({ type: 'attachment', id, fields: gone })),
         { type: 'task', id: task, fields: gone },
       ],
     };
-    return { waiting: await inboxCount(w.sql), kept, task, undo: await recorded(w.sql, undo) };
+    return { waiting: await inboxCount(w.sql), task, undo: await recorded(w.sql, undo) };
   });
   const make = useMutation(async (w, chosen: Home) => {
     // Enter can come before the settings are read below, so the stretch's end is read again here.
@@ -809,13 +810,9 @@ export function Capture(props: {
     });
   };
   /** Undo takes it away and opens Capture as it was just before it saved, with the estimate, the days and the files too. */
-  const sayMade = (message: string, made: Omit<ToastStep, 'after'>) => {
-    const was: Whole = { ...keeping, details, estimate, rowSetTime, sched, due, taken, timeDismissed, week, drafts, tags: tagged.extra };
-    const after = () => {
-      undone = { id: `undo${++opens}`, was };
-      nav?.openOverlay('capture', { id: undone.id });
-    };
-    toast.show(message, { step: { ...made, after }, focusUndo: true, stay: true });
+  const sayMade = (message: string, made: Omit<ToastStep, 'after'>, files = drafts) => {
+    const was: Whole = { ...keeping, details, estimate, rowSetTime, sched, due, taken, timeDismissed, week, drafts: files, tags: tagged.extra };
+    toast.show(message, { step: { ...made, after: reopen(nav, was) }, focusUndo: true, stay: true });
   };
   const makeIt = async (kind: MakeKind, title: string) => {
     const home = toMake(kind, title, fields, dates, goals);
@@ -831,8 +828,7 @@ export function Capture(props: {
     close();
   };
 
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
+  const saveIt = async () => {
     const title = captureTitle(tagged.title);
     if (saved || save.pending || make.pending) return;
     if (!title) {
@@ -853,13 +849,20 @@ export function Capture(props: {
     // One kept from before may be done since.
     const into = openMilestones ? (ms ? milestone : null) : milestone;
     const task = { ...fieldsFor(title, where, into, est, notes, today, at, day, dueDate), ...tagged.fields };
-    const done = await save.run(answered.length ? { ...task, link_offers_answered: answered.slice(-MAX_ANSWERED) } : task, [...drafts, ...taken], at, chosenWeek);
+    const attached = [...drafts, ...taken].map((a) => [newId(clock), a] as const);
+    const done = await withFiles(attached.map(([id]) => id), async () => {
+      for (const [id, a] of attached) {
+        if (await keepBytes(platform.files, id, a)) continue;
+        toast.show(`Couldn't save ${a.name}. Try again.`);
+        return undefined;
+      }
+      return save.run(answered.length ? { ...task, link_offers_answered: answered.slice(-MAX_ANSWERED) } : task, attached, at, chosenWeek);
+    });
     if (done === undefined) return perf.cancel('capture.save');
     setKept(aside);
     if (at) addedToWeek(weekStart(at.date));
     else if (chosenWeek) addedToWeek(addWeeks(thisWeek(clock), chosenWeek === 'next' ? 1 : 0));
-    const { waiting, kept: files, task: id, undo } = done;
-    for (const [id, file] of files) await platform.files.put(id, file);
+    const { waiting, task: id, undo } = done;
     if (at || dayAlone || dueDate || step) {
       const word = dayAlone && dayWord(dayAlone, today);
       const planned = at
@@ -869,7 +872,8 @@ export function Capture(props: {
       const message = step ? `${said}.` : said;
       const saving = { name: 'Save', subject: { type: 'task' as const, id }, ...undo };
       if (slot) toast.show(message, { step: saving });
-      else if (step) sayMade(message, { ...saving, name: 'Add task' });
+      // The files are in this device's store now, so Undo needs only where.
+      else if (step) sayMade(message, { ...saving, name: 'Add task' }, attached.slice(0, drafts.length).map(([kept, a]) => (a.kind === 'link' ? a : { ...a, bytes: kept })));
       else {
         // The control that saved goes with Capture, so focus moves to Undo, which holds the toast until the next tap,
         // and a screen reader hears what was placed, and beside what. Opened for a day, focus goes back to what opened it,
@@ -899,6 +903,22 @@ export function Capture(props: {
       setSaved(message);
     }
     perf.stopAfterPaint('capture.save');
+  };
+
+  // One save at a time: a second press while the files are being kept would save the task twice.
+  const submitting = useRef(false);
+  const drawNow = useDrawNow();
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (submitting.current) return;
+    submitting.current = true;
+    try {
+      await saveIt();
+    } finally {
+      submitting.current = false;
+      // Left on the screen with its task saved, it would be saved again.
+      drawNow();
+    }
   };
 
   const places = { projects, milestones, goals, whens };

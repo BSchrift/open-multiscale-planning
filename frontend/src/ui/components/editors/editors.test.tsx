@@ -45,7 +45,7 @@ describe('editors after a failed save', () => {
     await failed();
     expect(within(editor).getByLabelText('Name')).toHaveValue('Sand the fence');
     expect(within(editor).getByLabelText('Due date')).toHaveValue('2026-11-25');
-    expect(within(editor).getByRole('status')).toBeEmptyDOMElement();
+    expect(screen.queryByText(/^Added /)).toBeNull();
     expect(within(editor).getByRole('button', { name: 'Cancel' })).toBeVisible();
   });
 

@@ -86,6 +86,7 @@ describe('scripts/ci-changes.sh', () => {
       'site/index.html',
       '.github/workflows/mac-release.yml',
       '.github/workflows/ios-by-hand.yml',
+      '.github/workflows/ios-26.yml',
       '.github/workflows/browser-by-hand.yml',
       'compose.yaml',
     ]) {
@@ -484,6 +485,29 @@ describe('the iPhone tests started by hand, .github/workflows/ios-by-hand.yml', 
 
   it("run once per branch, a newer start taking the older one's Macs", () => {
     assert.deepEqual(byHand.concurrency, { group: 'ios-by-hand-${{ github.ref }}', 'cancel-in-progress': true });
+  });
+});
+
+describe('the iPhone tests on iOS 26, .github/workflows/ios-26.yml', () => {
+  const older = workflow('ios-26.yml');
+
+  it('start every night and by hand', () => {
+    assert.deepEqual(Object.keys(older.on).sort(), ['schedule', 'workflow_dispatch']);
+  });
+
+  it("are CI's iPhone job but for the Mac, its Xcode and the iPhone", () => {
+    const { needs, if: when, 'runs-on': newest, env, ...job } = workflow('ci.yml').jobs['ios-simulator']!;
+    const { if: unlessForked, 'runs-on': mac, env: set, ...same } = older.jobs['ios-26']!;
+    assert.ok(needs && when && env && unlessForked);
+    assert.deepEqual(same, job);
+    assert.notEqual(mac, newest);
+    assert.deepEqual(Object.keys(set!).sort(), ['DEVELOPER_DIR', 'IOS_DEVICE', 'MULTISCALE_ONLY']);
+  });
+
+  it("report under a name that is no other workflow's", () => {
+    const others = readdirSync(join(repo, '.github/workflows')).filter((file) => file !== 'ios-26.yml');
+    const names = others.flatMap((file) => Object.entries(workflow(file).jobs).flatMap(([id, job]) => [id, job.name ?? id]));
+    assert.deepEqual(names.filter((name) => name.startsWith('ios-26')), []);
   });
 });
 

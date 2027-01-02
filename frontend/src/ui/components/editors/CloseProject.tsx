@@ -1,6 +1,6 @@
 // Mark done, Update end date and Drop for a project. On a project with open tasks, Mark done and Drop open one dialog,
-// a sheet on phone, that asks where each task goes: its goal's backlog, One offs, the Inbox, another project or one of
-// its milestones, Mark done or Delete. Nothing is dropped unless that's chosen, and one Undo reverses it all. Every place
+// a sheet on phone, that asks where each task goes: Mark done, its goal's backlog, One offs, the Inbox, another project
+// or one of its milestones, or Delete. Nothing is dropped unless that's chosen, and one Undo reverses it all. Every place
 // that closes a project opens this same dialog. With no open tasks they ask a short question in place.
 
 import { useId, useLayoutEffect, useRef, useState } from 'react';
@@ -44,7 +44,8 @@ function ChangeEndDate(props: { plan: ProjectPlan; ctx: PlanContext; onDone?(): 
 
   const save = async () => {
     if (error) return;
-    if (await apply(() => moveDone(plan, date, ctx))) props.onDone?.();
+    const { id: project, title } = plan.project;
+    if (await apply(() => moveDone(plan, date, ctx), { message: `${title} now ends ${formatDate(date)}.`, name: 'Update end date', subject: { type: 'project', id: project }, focusUndo: true })) props.onDone?.();
   };
 
   return (
@@ -134,9 +135,9 @@ const ALL = 'all';
 const tasksWord = (n: number) => `${n} ${n === 1 ? 'task' : 'tasks'}`;
 
 /**
- * The places a task of this project can go, as Belongs to offers them but for this project itself: its goal's backlog,
- * One offs, the Inbox, then other projects, each with its open milestones under it, then Mark done and Delete. Keyed as
- * the dialog keeps them, each with its name and where it sends the task.
+ * Where a task of this project can go: Mark done, which most do as the project is done, then the places Belongs to offers
+ * but for this project itself, its goal's backlog, One offs, the Inbox and other projects, each with its open milestones
+ * under it, then Delete. Keyed as the dialog keeps them, each with its name and where it sends the task.
  */
 function placesOf(project: Project, homes: Awaited<ReturnType<typeof taskHomes>> | undefined, whens: ReadonlyMap<string, string>) {
   const goal = homes?.goals.find((g) => g.id === project.objective_id);
@@ -159,16 +160,13 @@ function placesOf(project: Project, homes: Awaited<ReturnType<typeof taskHomes>>
       goes.set(`m:${m.id}`, { project: p.id, milestone: m.id });
     }
   }
-  const ends: PlaceOption[] = [
-    { key: 'done', label: 'Mark done' },
-    { key: 'delete', label: 'Delete', danger: true },
-  ];
   const groups: PlaceGroup[] = [
+    { key: 'done', pinned: 'head', options: [{ key: 'done', label: 'Mark done', kind: 'done' }] },
     { key: 'near', options: near },
     ...(other.length ? [{ key: 'other', label: 'Other projects', options: other }] : []),
-    { key: 'ends', pinned: true, options: ends },
+    { key: 'delete', pinned: 'foot', options: [{ key: 'delete', label: 'Delete', danger: true }] },
   ];
-  return { groups, goes, labels: new Map([...near, ...other, ...ends].map((o) => [o.key, o.label])) };
+  return { groups, goes, labels: new Map(groups.flatMap((g) => g.options).map((o) => [o.key, o.label])) };
 }
 
 /**

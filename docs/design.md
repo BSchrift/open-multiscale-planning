@@ -819,7 +819,7 @@ and screen-reader names. A state word is what a thing is called once the verb ha
 | Put it somewhere else | **Move to…**, **Move here** | | Moved {name} to {where}. | a block to another time, a task to a day or another milestone |
 | Clear days something has taken, and keep them clear | **Shift days** | Kept free | Moved {n} blocks. {n} unscheduled. | days of this week |
 | Let a day kept free take work again | **Stop keeping {day} free** | | Stopped keeping {day} free. | a day kept free |
-| Change when it's due | **Update date**, **Update end date** | | {name} due {date}. {Project} ends {date}. | a milestone, project or one off |
+| Change when it's due | **Update date**, **Update end date** | | {name} now due {date}. {Project} now ends {date}. | a milestone, project or one off |
 | Keep it in this week with no time | **Leave unscheduled** | Unscheduled | Left {name} unscheduled. | a task or practice being placed in planning |
 | Come back to it after the others | **Place later** | | Moved {name} to the end of the list. | a task or practice being placed in planning |
 | Not this time; it carries on | **Skip**, **Skip for now** | Skipped | Skipped {name} on {day}. | a day of a repeating task, a practice or aim this week, a step, a prompt |
@@ -835,7 +835,8 @@ and screen-reader names. A state word is what a thing is called once the verb ha
   exception, since closing it closes its open tasks too. With no open tasks, Mark done runs at once, as a task's does, and
   Drop asks in place, as in Drop Kitchen renovation? with Cancel and Yes, drop.
   With open tasks both open one dialog, Mark Kitchen renovation done? over 4 open tasks, 5h, where All 4 tasks or each
-  task's row sets where it goes, and Yes with a task still on Choose asks Where do these 2 tasks go? with Back and Drop 2
+  task's row sets where it goes, from a list with Mark done first and Delete last, both in sight as the places between
+  them scroll, and Yes with a task still on Choose asks Where do these 2 tasks go? with Back and Drop 2
   tasks. Its toast says what each went to, verbs first: Marked Kitchen renovation done. Moved 2 tasks, marked 1 done,
   deleted 1.
 - **Done is the only word for finished.** Finished, Completed and Met never appear. A project's last checkpoint is

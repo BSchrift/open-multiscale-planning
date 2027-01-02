@@ -15,7 +15,7 @@ import { nextStretch } from '../core/plan';
 import { weekPlanningId, weekPlanningTitle } from '../core/planning';
 import { applyAsLaunched, historyChanges } from '../core/history-testing';
 import { KEEP, KEPT } from '../core/perf';
-import { applyRemote, getSettings, outcomeId, setWeekPick, transact, updateSettings, weekPlanId } from '../core/records';
+import { applyRemote, getRecord, getSettings, outcomeId, setWeekPick, transact, updateSettings, weekPlanId } from '../core/records';
 import type { Writer } from '../core/records';
 import type { Retention } from '../core/retention';
 import type { Fields, LocalDate, Reminder } from '../core/types';
@@ -483,6 +483,33 @@ button('Seed goals overdue', () =>
         done_at: toInstant(s.now - 10 * 24 * 60 * MINUTE_MS),
       });
       await w.create('task', { kind: 'project', project_id: s.project, milestone_id: late, title: 'Feed the starter', estimate_min: 120 });
+    },
+  }),
+);
+// Pages to scroll (ScrollUITests.swift): a project with seven tasks to do and twelve done, longer than the screen, and the
+// owner's two that ended behind the tab bar but on the screen: one past its end date with one task, and a done one.
+button('Seed long project', () =>
+  seed(platform.db, [], [], [], {
+    more: async (w, s) => {
+      await w.set('project', s.project, { start: addDays(s.on, -30) });
+      for (let i = 1; i <= 7; i++) await w.create('task', { kind: 'project', project_id: s.project, milestone_id: null, title: `Shape loaf ${i}`, estimate_min: 30 });
+      for (let i = 1; i <= 12; i++)
+        await w.create('task', { kind: 'project', project_id: s.project, milestone_id: null, title: `Weigh loaf ${i}`, estimate_min: 30, done_at: toInstant(s.now - (40 - i) * 24 * 60 * MINUTE_MS) });
+      const goal = (await getRecord(w.sql, 'project', s.project))?.objective_id ?? null;
+      const late = await w.create('project', { objective_id: goal, title: 'Build a proofing box', state: 'active', start: addDays(s.on, -30), end: addDays(s.on, -2) });
+      await w.create('task', { kind: 'project', project_id: late, milestone_id: null, title: 'Cut the plywood', estimate_min: 60 });
+      // One left to do, and a list that ends behind the tab bar but on the screen once it's done, when its page shows them all.
+      const logs = await w.create('project', { objective_id: goal, title: 'Stack the firewood', state: 'active', start: addDays(s.on, -30), end: addDays(s.on, 15) });
+      for (let i = 1; i <= 11; i++)
+        await w.create('task', { kind: 'project', project_id: logs, milestone_id: null, title: `Carry load ${i}`, estimate_min: 30, ...(i > 1 ? { done_at: toInstant(s.now - (40 - i) * 24 * 60 * MINUTE_MS) } : {}) });
+    },
+  }),
+);
+button('Seed long goal', () =>
+  seed(platform.db, [], [], [], {
+    more: async (w, s) => {
+      const goal = (await getRecord(w.sql, 'project', s.project))?.objective_id ?? null;
+      for (let i = 1; i <= 12; i++) await w.create('project', { objective_id: goal, title: `Oven project ${i}`, state: 'active', start: addDays(s.on, -3), end: addDays(s.on, 20 + i) });
     },
   }),
 );

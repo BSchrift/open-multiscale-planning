@@ -123,14 +123,18 @@ test('once its last open task is ticked, Plan says it has none open, in grey, an
   expect(errors).toEqual([]);
 });
 
-test('an answer to the late milestone’s question is said where it was asked, with Undo in sight', async ({ page }) => {
+test('an answer to the late milestone’s question is said in a toast, whose Undo asks it again', async ({ page }) => {
   const errors = await open(page);
   const starter = shown(page).getByRole('group', { name: 'Milestone: Make a starter' });
   await starter.getByRole('button', { name: 'Update date' }).click();
   await starter.getByRole('button', { name: 'Move to Nov 9' }).click();
-  await expect(starter).toContainText('Nov 2: Moved Make a starter from Oct 25 to Nov 9.');
-  const undo = starter.getByRole('button', { name: 'Undo' });
+  const toast = page.locator('.toast');
+  await expect(toast).toContainText('Make a starter now due Nov 9.');
+  const undo = toast.getByRole('button', { name: 'Undo' });
+  await expect(undo).toBeFocused();
   await expect(undo).toBeInViewport({ ratio: 1 });
+  // Said there alone, as everywhere else.
+  await expect(page.getByRole('button', { name: 'Undo' })).toHaveCount(1);
   await undo.click();
   await expect(starter.getByRole('group', { name: 'Make a starter was due Oct 25' })).toBeVisible();
   expect(errors).toEqual([]);

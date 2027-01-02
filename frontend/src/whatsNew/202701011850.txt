@@ -1,0 +1,1 @@
+A project's popup no longer lists its earlier changes.

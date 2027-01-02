@@ -351,6 +351,42 @@ test('a day and time typed in the name is offered, and taking it fills Day and S
   await expect(page.locator('.toast')).toContainText('Saved to Inbox, Thu Dec 3, 3pm to 3:30pm');
 });
 
+const LONG = 'Ask the bakery on the corner about the sourdough class for beginners and what to bring along';
+const typing = (page: Page) =>
+  name(page).evaluate((el: HTMLInputElement) => ({ before: el.value.slice(0, el.selectionStart!), at: [el.selectionStart, el.selectionEnd], left: el.scrollLeft, toEnd: el.scrollWidth - el.clientWidth - el.scrollLeft }));
+
+test('a day taken while typing a long name leaves the cursor after the last word, in view, to type on', async ({ page }, info) => {
+  await open(page, info.project.name === 'phone');
+  await capture(page, info.project.name === 'phone');
+  await name(page).click();
+  await page.keyboard.type(`${LONG} tomorrow`);
+  await sheet(page).getByRole('button', { name: /^Add this day and time: Tomorrow$/ }).click();
+  await expect(name(page)).toHaveValue(LONG);
+  await expect(day(page)).toHaveValue('2026-12-02');
+  await expect(name(page)).toBeFocused();
+  expect(await typing(page)).toMatchObject({ before: LONG, at: [LONG.length, LONG.length] });
+  expect((await typing(page)).left).toBeGreaterThan(50);
+  expect((await typing(page)).toEnd).toBeLessThan(2);
+  await shoot(page, info, 'typing-on');
+  await page.keyboard.type(' by phone');
+  await expect(name(page)).toHaveValue(`${LONG} by phone`);
+});
+
+test('a day and time taken with the cursor inside the name leaves it between the same words', async ({ page }, info) => {
+  await open(page, info.project.name === 'phone');
+  await capture(page, info.project.name === 'phone');
+  await name(page).click();
+  await page.keyboard.type(`Tomorrow 4pm ${LONG}`);
+  for (let i = 0; i < ' and what to bring along'.length; i++) await page.keyboard.press('ArrowLeft');
+  await sheet(page).getByRole('button', { name: /^Add this day and time: Tomorrow, 4pm$/ }).click();
+  await expect(name(page)).toHaveValue(LONG);
+  await expect(starts(page)).toHaveValue('16:00');
+  await expect(name(page)).toBeFocused();
+  expect((await typing(page)).before).toMatch(/for beginners$/);
+  await page.keyboard.type(' on Saturdays');
+  await expect(name(page)).toHaveValue(LONG.replace('for beginners', 'for beginners on Saturdays'));
+});
+
 test('a deadline typed in the name is offered, and taken fills Day with Deadline on and no time, and saves it', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   await open(page, phone);
@@ -368,9 +404,8 @@ test('a deadline typed in the name is offered, and taken fills Day with Deadline
   await expect(deadline).toHaveValue('2026-12-04');
   await expect(day(page)).toHaveCount(0);
   await expect(sheet(page).getByText('Due Fri Dec 4', { exact: true })).toBeVisible();
-  // A date field in focus opens iOS's calendar over the sheet, and the next tap, on Save, only closes that.
-  if (phone) await expect(sheet(page).locator('.capwhen')).toBeFocused();
-  else await expect(name(page)).toBeFocused();
+  // Still in the name, as it was: a date field in focus opens iOS's calendar over the sheet.
+  await expect(name(page)).toBeFocused();
   await expect(name(page)).toHaveValue('Renew the car insurance');
   if (phone) await expectTapTarget(deadline);
   await shoot(page, info, 'deadline');

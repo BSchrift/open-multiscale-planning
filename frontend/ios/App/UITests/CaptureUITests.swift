@@ -276,6 +276,23 @@ final class CaptureUITests: ShellTestCase {
         exists(app.webButton("Undo"))
     }
 
+    /// The owner, Jan 1: a day taken while typing closed the keyboard and sent a long name back to its start. It stays as it
+    /// was, so what's typed next goes after the last word.
+    func testADayTakenWhileTypingKeepsTheKeyboardAndTheCursorAfterALongName() {
+        let app = launchApp(seed: "Seed plan")
+        let field = app.captureField
+        app.tapWeb("Capture a task", until: field)
+        let name = "Ask the bakery on the corner about the class for beginners"
+        app.type("\(name) tomorrow", into: field)
+        let keyboard = app.keyboards.element
+        XCTAssertTrue(keyboard.waitForExistence(timeout: patience), "no software keyboard came up, as when the Mac's keyboard is connected. On screen:\n\(app.debugDescription)")
+        app.tapWeb("Add this day and time: Tomorrow", until: app.webButton("Clear day"))
+        XCTAssertTrue(keyboard.exists, "the keyboard went as the day was taken")
+        app.typeText(" by phone")
+        let typed = expectation(for: NSPredicate(format: "value == %@", "\(name) by phone"), evaluatedWith: field)
+        XCTAssertEqual(XCTWaiter.wait(for: [typed], timeout: patience), .completed, "the name says \(String(describing: field.value))")
+    }
+
     /// Capture's Time, chosen by its two buttons: a day and time taken from the name fills Day and Starts at on Set time,
     /// Time range takes Starts at away for a range starting on its hours, the line says the range, and Save saves the
     /// task with that day and range and no block, its toast saying so, with Undo.

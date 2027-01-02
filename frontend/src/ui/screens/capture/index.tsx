@@ -648,20 +648,47 @@ export function Capture(props: {
     setFocusTo('addDue');
   };
   /**
+   * Puts `put` in place of the name from `at` to `end`, as an edit of the field, so the field's own undo takes it back, and
+   * the caret stays between the words it was between, in view, with the phone's keyboard up. After this click's updates, so
+   * React takes the field's new value as it takes typing, rather than putting the old one back for a moment, which leaves
+   * the browser's undo unable to step back.
+   */
+  const editName = (input: HTMLInputElement, at: number, end: number, put: string, then: () => void) => {
+    const caret = input.selectionEnd ?? text.length;
+    const back = caret >= end ? caret - end + at + put.length : Math.min(caret, at);
+    queueMicrotask(() => {
+      input.setSelectionRange(at, end);
+      if (!document.execCommand?.(put ? 'insertText' : 'delete', false, put)) type(text.slice(0, at) + put + text.slice(end));
+      input.setSelectionRange(back, back);
+      then();
+    });
+  };
+  /**
    * Fills the fields with what was found in the name, which comes out of it: Day, and Starts at when there's a time, a time
    * range on Time range, or a deadline on Deadline.
    */
   const takeWhen = (from: FoundWhen) => {
     setTaken({ ...taken, [from.deadline ? 'due' : 'when']: { was: text, now: from.name, words: from.words } });
-    type(from.name);
+    // Pressed while typing in the name, it stays there, to go on typing.
+    const input = nameRef.current === document.activeElement ? nameRef.current : null;
     // On desktop a day's own button would open its calendar on Enter, so focus goes to the name, where Enter saves.
     const alone = from.start === null && !from.between;
     const inName = !phone && alone;
     // Said here unless focus goes to the line that says it: a day alone has none.
-    setNotice(`${inName || (alone && !from.deadline) ? `${offerWords(from, today)} added. ` : ''}Name changed to ${from.name}.`);
+    const said = `${input || inName || (alone && !from.deadline) ? `${offerWords(from, today)} added. ` : ''}Name changed to ${from.name}.`;
+    if (input) {
+      let at = 0;
+      while (at < from.name.length && text[at] === from.name[at]) at++;
+      let after = 0;
+      while (after < from.name.length - at && text.at(-1 - after) === from.name.at(-1 - after)) after++;
+      editName(input, at, text.length - after, from.name.slice(at, from.name.length - after), () => setNotice(said));
+    } else {
+      type(from.name);
+      setNotice(said);
+    }
     if (from.deadline) {
       setDue(from.date);
-      return setFocusTo(inName ? 'name' : 'taken');
+      return input ? undefined : setFocusTo(inName ? 'name' : 'taken');
     }
     const timed = from.start !== null;
     if (timed) toStartsAt();
@@ -671,7 +698,9 @@ export function Capture(props: {
     setSched({ date: settled.date, at: settled.at, ...range, note: settled.note });
     sayIn.current = null;
     setWhenStatus('');
-    setFocusTo(inName ? 'name' : 'row');
+    // The line, with any clash, is said if focus doesn't go to what reads it.
+    if (!input) setFocusTo(inName ? 'name' : 'row');
+    else if (!alone) say(0);
   };
   const clearDay = () => {
     sayIn.current = null;
@@ -1140,18 +1169,7 @@ export function Capture(props: {
     const said = now !== text ? `Link added. Name: ${now}.` : 'Link added.';
     if (now === text || !input) return setNotice(said);
     const at = text.indexOf(link.inTitle!);
-    const end = at + link.inTitle!.length;
-    // The caret goes back where it was, as typing left it, moved with the text after the address.
-    const caret = input.selectionEnd ?? text.length;
-    const back = caret >= end ? caret - end + at + link.site.length : Math.min(caret, at);
-    // After this click's updates, so React takes the field's new value as it takes typing, rather than putting the old
-    // one back for a moment, which leaves the browser's undo unable to step back to the address.
-    queueMicrotask(() => {
-      input.setSelectionRange(at, end);
-      if (!document.execCommand?.('insertText', false, link.site)) type(now);
-      input.setSelectionRange(back, back);
-      setNotice(said);
-    });
+    editName(input, at, at + link.inTitle!.length, link.site, () => setNotice(said));
   };
   // Remove brings the offer back, and the address too if the name is as the site's name left it.
   const removeLink = (entry: (typeof links)[number]) => {

@@ -2,10 +2,10 @@
 
 How Multiscale is tested, on one page: the rules every change follows, the layers of tests and how many there are, where
 each suite runs, what covers each platform, and the gates a change passes from its first push to prod. The details live
-elsewhere: [AGENTS.md](../AGENTS.md#tests) has the commands for each layer, [testing.md](testing.md) maps features to
+elsewhere: [README.md](../README.md#tests) has the commands for each layer, [testing.md](testing.md) maps features to
 end-to-end tests, [performance.md](performance.md) has the budgets and KPIs, and [releasing.md](releasing.md) has the
-release pipeline. The numbers here are from `main` at 6aaa9166 on 13 December 2026. Times are in UTC, with Pacific
-time beside them.
+release pipeline. The numbers here are from `main` at 6aaa9166 on 13 December 2026. Times are in UTC, with Pacific time
+beside them.
 
 ## The strategy
 
@@ -207,7 +207,7 @@ the wait for a runner, from `gh run list --workflow ci.yml --status success` and
 | author | no | that the owner opened the pull request, since a merge releases (`author.yml`) | seconds | seconds |
 | frontend | yes | typecheck, Vitest, the build, and the bundle bytes against their budget, which block | 4.0 min | 4.6 min |
 | backend | yes | `make test-backend`: Go tests in `config` and `backend` | 1.0 min | 1.1 min |
-| infrastructure | yes | `make test-infra`: infrastructure tests and `cdk synth` | 3.3 min | 4.4 min |
+| infrastructure | yes | `make test-infra`: infrastructure tests and `cdk synth`. On a PR, also that each commit changing the app or the server changes a test or says why not (`scripts/commit-tests.sh`), and, report-only through January 8, 2027, that a new unit test fails against the old code (`scripts/fails-first.sh`) | 3.3 min | 4.4 min |
 | local-suite | yes | `make test-integration`: the Go integration suite on Docker stand-ins | 11.0 min | 12.5 min |
 | e2e-browser | yes | `scripts/e2e.sh browser`: the motion spec on a production build in phone WebKit, then screens and journeys, desktop Chromium and phone WebKit, now as three shards (see below) | 32.2 min on one runner | 41.0 min on one runner |
 | e2e-stack | yes | `scripts/e2e.sh stack`: two signed-in browsers, and the five-year journey | 7.8 min | 8.7 min |
@@ -265,14 +265,14 @@ decides whether a PR runs them, and the run's summary says why. Every push to ma
 of `ci.yml` started by hand runs both. `gh workflow run ios-by-hand.yml --ref <branch>` runs the two iPhone jobs and
 nothing else, as `ios-by-hand (NO)` and `ios-by-hand (YES)`.
 
-A PR runs the iPhone jobs when it has the `ios` label, or when a changed path is the iPhone's native code
-(`frontend/ios/`), its app shell (what the iPhone's shell hash is made of: `frontend/ios/`, `capacitor.config.json` and
-the packages; and Capacitor's adapter and the native checks, which only the iPhone runs), or what builds the app and
-runs its tests (`cap sync`'s and `make test-ios`'s scripts, the Makefile, `ci.yml` and its iPhone action). The rest of
-the web app, its build and its config run in the iPhone's WebKit as they do in the browser suite's phone project, which
-every PR runs, so they skip the iPhone jobs, and main runs them after the merge.
-[testing.md](testing.md#when-the-iphone-tests-run) says which changes should carry the label. The widgets job runs for
-the widgets' Swift package, the widget and share extensions and what they share with the app.
+A PR runs the iPhone jobs when a changed path is the iPhone's native code (`frontend/ios/`), its app shell (what the
+iPhone's shell hash is made of: `frontend/ios/`, `capacitor.config.json` and the packages; and Capacitor's adapter and
+the native checks, which only the iPhone runs), or what builds the app and runs its tests (`cap sync`'s and `make
+test-ios`'s scripts, the Makefile, `ci.yml` and its iPhone action). The rest of the web app, its build and its config
+run in the iPhone's WebKit as they do in the browser suite's phone project, which every PR runs, so they skip the iPhone
+jobs, and main runs them after the merge. [testing.md](testing.md#when-the-iphone-tests-run) says which changes need
+them started by hand before the merge, where a red run stops it as any check does. The widgets job runs for the widgets'
+Swift package, the widget and share extensions and what they share with the app.
 
 ```mermaid
 flowchart TB

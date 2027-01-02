@@ -68,6 +68,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          # Every commit of a pull request, for the two checks below that its tests came first. Its checkout is the merge
+          # of the branch into its base: the first parent is the base, the second the branch.
+          fetch-depth: 0
+      # Here, since this job is one a merge needs. First, as it takes a second.
+      - if: github.event_name == 'pull_request'
+        run: scripts/commit-tests.sh HEAD^1 HEAD^2
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 26
@@ -77,6 +84,9 @@ jobs:
       - run: npm ci --ignore-scripts
         working-directory: frontend
       - run: make test-infra
+      # Only reports, through January 8, 2027. To make it block, take out "|| true" here and in fails-first.test.ts.
+      - if: github.event_name == 'pull_request'
+        run: timeout 5m scripts/fails-first.sh HEAD^1 || true
 
   # The whole local suite with its Docker stand-ins. It needs no secrets, so it also runs on forks.
   local-suite:

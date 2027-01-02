@@ -15,6 +15,7 @@ import { count, mark, optionId, RowName, SearchList, step } from '../SearchList'
 import type { Choice, ChoiceGroup } from '../SearchList';
 import { Sheet } from '../Sheet';
 import { useDialogFocus } from '../useDialogFocus';
+import { giveBack } from '../giveBack';
 import './close.css';
 
 export interface PlaceOption {
@@ -77,12 +78,12 @@ export function PlacePicker(props: {
   const lit = at ?? (typed ? step(choices, -1, 1) : -1);
 
   const close = () => {
-    props.anchor?.focus();
+    giveBack(props.anchor);
     props.onClose();
   };
   const choose = (c: Choice | undefined) => {
     if (!c) return;
-    props.anchor?.focus();
+    giveBack(props.anchor);
     props.onChoose(c.key);
   };
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {

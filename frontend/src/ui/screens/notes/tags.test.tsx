@@ -95,6 +95,22 @@ describe.each(['desktop', 'phone'] as const)('tags in Notes, on %s', (layout) =>
     expect((await t.db.all<{ tags: string }>("SELECT tags FROM memo WHERE title = 'Candles'"))[0]!.tags).toBe('["gifts"]');
   });
 
+  it('shows a new note whose picked tag was taken off: the filter ends, and a search that has it stays', async () => {
+    filtered({ tags: ['gifts'], match: 'any' });
+    await renderScreen('notes', { seed, layout });
+    await waitFor(() => expect(titles()).toEqual(['Wine for the party', 'Gift ideas for Mum']));
+    await userEvent.type(search(), 'bike');
+    await userEvent.click(screen.getByRole('button', { name: 'Add note' }));
+    const adding = await screen.findByRole('dialog', { name: 'Add note' });
+    await userEvent.type(within(adding).getByLabelText('Name'), 'Bike lock');
+    await userEvent.click(within(adding).getByRole('button', { name: 'Remove tag gifts' }));
+    await userEvent.click(within(adding).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(titles()).toHaveLength(2));
+    expect(titles()).toEqual(expect.arrayContaining(['Bike lock', 'Bike tyres']));
+    expect(search()).toHaveValue('bike');
+    expect(screen.queryByRole('button', { name: /^Filter by tag, showing only/ })).toBeNull();
+  });
+
   it('says so where the list would be when no note has the tag', async () => {
     filtered({ tags: ['errands'], match: 'any' });
     await renderScreen('notes', { seed, layout });

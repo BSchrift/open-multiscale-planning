@@ -7,7 +7,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { formatDate } from '../../../core/dates';
-import { addNote, deleteNote, editNote, toTask } from '../../../core/memos';
+import { addNote, deleteNote, editNote, recordedNote, toTask } from '../../../core/memos';
 import type { NoteEdit } from '../../../core/memos';
 import { getRecord, getSettings } from '../../../core/records';
 import type { Writer } from '../../../core/records';
@@ -92,7 +92,7 @@ function Popup(props: { memo: Memo; settings: Settings; close(refocus?: boolean)
   const add = useMutation(async (w) => {
     const made = await addNote(w, { title: name, body: bodyValue, home: current.home, show_on: showOn || null }, clock);
     await retag(w, tags.length ? { add: tags, remove: [] } : null, made.id);
-    return { id: made.id, undo: await recorded(w.sql, made.reverse) };
+    return { id: made.id, undo: await recordedNote(w.sql, made) };
   });
   // The tags as edited go with it, since toTask carries the note's.
   const makeTask = useMutation(async (w, fields: { title: string; body: string | null }, change: TagChange | null) => {

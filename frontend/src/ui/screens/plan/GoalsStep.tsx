@@ -46,6 +46,7 @@ import { Fold } from '../../components/ds/Fold';
 import { TagPills } from '../../components/ds/TagPill';
 import { MAX_TITLE } from '../../../core/captureTitle';
 import { useFieldError } from '../../components/ds/Controls';
+import { giveBack } from '../../components/giveBack';
 
 /** Put off past the stretch being planned. One put off until that stretch isn't, though planning opens before it starts. */
 const resting = (g: Objective, st: Stretch, on: string) => g.state === 'not_now' && !!g.not_now_until && g.not_now_until > on && g.not_now_until > st.start;
@@ -562,7 +563,7 @@ export function GoalsStep(props: {
             submit="Add goal"
             autoFocus={goals.length > 0}
             onAdd={async (title) => !!(await add.goal(title))}
-            {...(goals.length ? { onCancel: () => (setNewOpen(false), setTimeout(() => newRef.current?.focus())) } : {})}
+            {...(goals.length ? { onCancel: () => (setNewOpen(false), setTimeout(() => giveBack(newRef.current))) } : {})}
           />
         ) : (
           <div>

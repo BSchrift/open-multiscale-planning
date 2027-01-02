@@ -28,6 +28,7 @@ import { Button } from '../ds/Button';
 import { Fold } from '../ds/Fold';
 import { useFieldError } from '../ds/Controls';
 import { Icon } from '../ds/Icon';
+import { giveBack } from '../giveBack';
 import './close.css';
 
 /** A new end date, with 2 weeks, 1 month and 3 months as shortcuts from the end, or from today once it has passed. */
@@ -93,7 +94,7 @@ export function DropQuestion(props: {
   const cost = props.left > 0 ? formatMinutes(props.left) : '';
   const no = () => {
     flushSync(props.onNo);
-    props.back()?.focus();
+    giveBack(props.back());
   };
   return (
     <div
@@ -298,7 +299,7 @@ export function CloseDialog(props: {
   };
   const no = () => {
     flushSync(props.onNo);
-    props.back()?.focus();
+    giveBack(props.back());
   };
   const esc = () => (follow ? back() : no());
 

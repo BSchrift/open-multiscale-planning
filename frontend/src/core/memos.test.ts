@@ -6,12 +6,13 @@ import { MAX_TITLE } from './captureTitle';
 import { fixedClock, formatClock } from './clock';
 import type { Db } from './db';
 import { backfillExpiry } from './expiry';
-import { addNote, clampText, deleteNote, editNote, noteId, restore, saveAsNote, toTask } from './memos';
+import { addNote, clampText, deleteNote, editNote, noteId, recordedNote, restore, saveAsNote, toTask } from './memos';
 import { MAX_NOTES } from './notes';
 import { applyPlanChange } from './plan';
 import { applyRemote, getRecord, transact } from './records';
 import { deletedNotes, memoAttachments, notesForDay, notesList, taskAttachments } from './queries';
 import { configureRetention } from './retention';
+import { checkUndo } from './undo';
 import type { Retention } from './retention';
 import { openTestDb } from '../platform/node-sqlite';
 
@@ -85,6 +86,27 @@ describe('a note', () => {
     expect(await notesList(db)).toEqual([]);
     // It was never kept, so it isn't one to restore, as one deleted from its popup is.
     expect(await deletedNotes(db)).toEqual([]);
+  });
+
+  it("keeps what another device has written in it since, so Undo of adding it is refused", async () => {
+    const made = await transact(db, clock, (w) => addNote(w, { title: 'Gate code' }, clock));
+    const step = await transact(db, clock, (w) => recordedNote(w.sql, made));
+    const undo = () => transact(db, clock, (w) => checkUndo(w, step.reverse, step.wrote, clock, clock.now()));
+    expect(await undo()).toEqual(made.reverse);
+    for (const fields of [{ body: 'Now 4471' }, { title: 'Side gate' }, { tags: ['allotment'] }, { home: { type: 'project' as const, id: 'p1' } }, { show_on: '2026-11-18' }]) {
+      const was = (await getRecord(db, 'memo', made.id))!;
+      await transact(db, clock, (w) => w.set('memo', made.id, fields));
+      expect(await undo(), Object.keys(fields)[0]).toBe('changed');
+      await transact(db, clock, (w) => w.set('memo', made.id, { title: was.title, body: was.body ?? null, tags: was.tags ?? null, home: was.home ?? null, show_on: was.show_on ?? null }));
+    }
+  });
+
+  it('deleted by hand is there to restore, even one undone here and restored in an app from before', async () => {
+    const made = await transact(db, clock, (w) => addNote(w, { title: 'Gate code' }, clock));
+    await transact(db, clock, (w) => applyPlanChange(w, made.reverse));
+    await transact(db, clock, (w) => w.set('memo', made.id, { deleted_at: null }));
+    await transact(db, clock, (w) => deleteNote(w, made.id, clock));
+    expect((await deletedNotes(db)).map((n) => n.id)).toEqual([made.id]);
   });
 
   it('is listed above the notes saved from the Inbox the same day, as the newest', async () => {

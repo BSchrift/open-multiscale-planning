@@ -21,6 +21,7 @@ import { DeleteGoal } from '../../goals/GoalDialogs';
 import type { PlanData } from '../data';
 import { isGoing } from './model';
 import { useOneSave } from '../../../components/useOneSave';
+import { giveBack } from '../../../components/giveBack';
 
 /** Where a button's menu opens: this far below it, as a block's Move…'s does. */
 const MENU_GAP = 8;
@@ -135,7 +136,7 @@ export function AddGoalOrPractice(props: { data: PlanData; loose: boolean }) {
     return { id, ...(await recorded(w.sql, { writes: [{ type: 'objective', id, fields: { deleted_at: nowInstant(clock) } }] })) };
   });
   const close = () => {
-    button.current?.focus();
+    giveBack(button.current);
     setOpen(false);
   };
   const submit = useOneSave(async () => {

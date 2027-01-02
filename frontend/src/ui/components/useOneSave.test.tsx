@@ -20,11 +20,13 @@ it('saves once while the first is being written, then again once it has been, an
   await press();
   expect(save).toHaveBeenCalledTimes(1);
   waiting[0]!.done();
-  await first;
+  // Nor as it finishes, with the form still there until React draws without it.
+  await act(() => first.then(() => press()));
+  expect(save).toHaveBeenCalledTimes(1);
   const second = press();
   expect(save).toHaveBeenCalledTimes(2);
   waiting[1]!.failed();
-  await expect(second).rejects.toThrow('full');
+  await act(() => expect(second).rejects.toThrow('full'));
   void press();
   expect(save).toHaveBeenCalledTimes(3);
 });

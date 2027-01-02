@@ -94,13 +94,15 @@ export default function Screen(props: ScreenProps) {
     setShown(PAGE);
     if (!text.trim()) setSaid('');
   };
-  // A note just added is brought into sight, after focus is back on + Note. A search it isn't in would hide it, so it ends.
+  // A note just added is brought into sight, after focus is back on + Note. A tag filter or a search that would hide it ends.
   useEffect(() => {
     const id = added.current;
-    if (!id || adding || !notes?.some((n) => n.id === id)) return;
-    if (term && !hits.some((n) => n.id === id)) return search('');
+    const note = id && !adding && notes?.find((n) => n.id === id);
+    if (!note) return;
+    if (!matchesFilter(note.tags, filter)) return setFilter(null);
+    if (term && !hits.includes(note)) return search('');
     added.current = null;
-    const row = rows.current.get(id);
+    const row = rows.current.get(note.id);
     // Low on the screen it's under the toast, and on phone the tab bar.
     if (row && row.getBoundingClientRect().bottom > window.innerHeight * 0.7) row.scrollIntoView({ block: 'center' });
   });
@@ -291,7 +293,7 @@ export default function Screen(props: ScreenProps) {
           settings={data.settings}
           added={(id) => (added.current = id)}
           close={() => {
-            land(() => addRef.current);
+            land(() => addRef.current, { back: true });
             setAdding(false);
           }}
         />

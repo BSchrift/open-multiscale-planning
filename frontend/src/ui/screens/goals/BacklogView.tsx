@@ -449,7 +449,7 @@ export function BacklogBody(props: {
                   goal={goal}
                   onClose={() => {
                     setAdding(false);
-                    land(() => addRef.current);
+                    land(() => addRef.current, { back: true });
                   }}
                 />
               )}

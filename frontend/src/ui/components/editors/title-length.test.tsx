@@ -176,6 +176,21 @@ describe.each(rows)('the title of $name', (row) => {
   });
 });
 
+// The second of two quick presses can come once the form has gone and what opened it has focus again.
+it.each(rows.filter((r) => ['a new goal', 'a project added to a goal', 'a practice added with no goal', 'a new note'].includes(r.name)))('$name: Enter pressed again as its button takes focus back opens nothing', async (row) => {
+  const { field } = await row.open();
+  await userEvent.type(field, 'Once{Enter}');
+  await waitFor(() => expect(document.activeElement?.tagName).toBe('BUTTON'));
+  const button = document.activeElement as HTMLElement;
+  await userEvent.keyboard('{Enter}');
+  await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+  expect(button).toHaveFocus();
+  expect(screen.queryByRole('dialog') ?? screen.queryByRole('menu') ?? screen.queryByRole('textbox', { name: 'New goal' })).toBeNull();
+  // A press on its own opens it as ever.
+  await userEvent.click(button);
+  await waitFor(() => expect(button).not.toHaveFocus());
+});
+
 it.each(rows.filter((r) => r.adds))('$name is added once by Enter pressed twice, before the first is written', async (row) => {
   const { t, field } = await row.open();
   await userEvent.type(field, 'Two in a row');

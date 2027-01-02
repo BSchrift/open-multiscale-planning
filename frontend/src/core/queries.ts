@@ -150,7 +150,8 @@ export const SQL = {
     WHERE memo_id = :memo_id AND deleted_at IS NULL
     ORDER BY id`,
 
-  // Within a day, by when each was made: one saved from the Inbox has the item's id after "note:" (records.noteId).
+  // Within a day, by id, so by when each was written: one saved from the Inbox by when its item was captured, whose id it
+  // has after "note:" (records.noteId).
   notes: `
     SELECT id, title, body, saved_on, home, show_on, tags, deleted_at
     FROM memo

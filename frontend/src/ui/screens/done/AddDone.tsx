@@ -22,6 +22,7 @@ import { emptyDraft, oneOffFields } from '../../components/oneoff/draft';
 import { useToast } from '../../components/Toast';
 import { useTitleTags } from '../capture/tags';
 import { TitleField } from '../capture/TaskSearch';
+import { giveBack } from '../../components/giveBack';
 
 /**
  * Something done that the app didn't capture, added to a day: a one off finished then, now for today and at the day's
@@ -71,7 +72,7 @@ export function AddDone(props: { day: LocalDate; tags: readonly string[] }) {
   useEffect(() => {
     if (open || !refocus.current) return;
     refocus.current = false;
-    root.current?.querySelector('button')?.focus();
+    giveBack(root.current?.querySelector('button'));
   }, [open]);
 
   const close = () => {

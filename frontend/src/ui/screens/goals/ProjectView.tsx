@@ -580,7 +580,7 @@ export function ProjectInPlace(props: { plan: ProjectPlan; ctx: PlanContext; goa
           home={noteHome(project, props.goal)}
           settings={props.settings}
           close={() => {
-            land(() => add.current);
+            land(() => add.current, { back: true });
             setAdding(false);
           }}
         />
@@ -707,7 +707,7 @@ export function ProjectPage(props: {
           settings={props.settings}
           close={() => {
             // The first note takes the button that asked for it away, to the head of the notes' card.
-            land(() => box.current?.querySelector<HTMLElement>('.ppnotes .ppadd'));
+            land(() => box.current?.querySelector<HTMLElement>('.ppnotes .ppadd'), { back: true });
             setAdding(false);
           }}
         />

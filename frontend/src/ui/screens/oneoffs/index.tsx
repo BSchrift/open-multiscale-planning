@@ -181,7 +181,7 @@ export default function OneOffsScreen({ layout }: ScreenProps) {
           </div>
         )}
         {phone ? (
-          <div className="row oohead">
+          <div className="row addhead">
             <Button type="button" onClick={() => setAdding(true)}>
               Add one off
             </Button>

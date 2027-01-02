@@ -127,7 +127,11 @@ export function fixSummary(plan: ProjectPlan, id: string, ctx: PlanContext) {
     doneCount: own.length - open.length,
     target,
     markLabel: open.length ? `Mark ${taskWord(open.length)} done` : 'Mark done',
-    keepLabel: `Move to ${target ? `${target.title}, ${targetDue}` : `Project end, ${formatDate(plan.project.end)}`}`,
+    keepLabel: target
+      ? `Move to ${target.title}, ${targetDue}`
+      : plan.milestones.some((x) => x.id !== id && !x.dropped_at)
+        ? `Move to Project end, ${formatDate(plan.project.end)}`
+        : `Keep ${open.length === 1 ? 'it' : 'them'} in the project`,
     cancelLabel: `Drop ${open.length === 1 ? 'it' : 'them'}${tasksDone ? '' : `, ${formatMinutes(leftMin)} off the project`}`,
   };
 }

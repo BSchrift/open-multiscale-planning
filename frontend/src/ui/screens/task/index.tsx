@@ -16,8 +16,8 @@
 // tasks does.
 // Its frame, PopupShell, is the one a practice's and a planning block's popups have too.
 
-import { useEffect, useId, useRef, useState } from 'react';
-import type { FormEvent, ReactNode } from 'react';
+import { useEffect, useId, useState } from 'react';
+import type { ReactNode } from 'react';
 import { backlogGoal, backlogTitle, fileToBacklog, isBacklog } from '../../../core/backlog';
 import { formatDate, formatWeekday, localDate } from '../../../core/dates';
 import { onDayList } from '../../../core/dayList';
@@ -116,8 +116,8 @@ async function loadTask(sql: Sql, id: string, clock: Clock) {
     ...goals.map((g) => ({ value: `b:${g.id}`, label: backlogTitle(g.title), goalId: g.id, goalTitle: g.title })),
     ...projects.flatMap((p) => [
       ...milestones.filter((m) => m.project_id === p.id).map((m) => ({ value: `m:${m.id}`, label: `${p.title}, ${m.title}`, projectId: p.id, milestoneId: m.id })),
-      // No milestone: it sits under the project's Done.
-      { value: `p:${p.id}`, label: `${p.title}, Project end`, projectId: p.id },
+      // No milestone: it sits under Project end, or in a project with no milestones, just in the project.
+      { value: `p:${p.id}`, label: milestones.some((m) => m.project_id === p.id) ? `${p.title}, Project end` : p.title, projectId: p.id },
     ]),
   ];
   // A new repeat counts from the latest finish, as One offs counts it.
@@ -363,13 +363,8 @@ function TaskPopup(props: {
     close();
     return true;
   };
-  // Pressed again while it saves, or while it asks, it's the one Save.
-  const saving = useRef(false);
-  const save = async (event: FormEvent) => {
-    event.preventDefault();
-    if (saving.current) return;
-    saving.current = true;
-    const saved = await saveEdits().finally(() => (saving.current = false));
+  const save = async () => {
+    const saved = await saveEdits();
     if (saved) perf.stopAfterPaint('popup.save');
     else perf.cancel('popup.save');
   };

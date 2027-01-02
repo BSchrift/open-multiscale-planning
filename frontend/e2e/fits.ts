@@ -274,7 +274,7 @@ async function expectOneTop(sheet: Locator, what: string) {
   const close = sheet.getByRole('button', { name: 'Close', exact: true });
   await expect.soft(close, `${what} has one Close`).toHaveCount(1);
   if ((await close.count()) !== 1) return;
-  const [s, x, head] = [await sheet.boundingBox(), await close.boundingBox(), await sheet.getByRole('heading').or(sheet.locator('.capgrab label, .taskpopname')).first().boundingBox()];
+  const [s, x, head] = [await sheet.boundingBox(), await close.boundingBox(), await sheet.getByRole('heading').or(sheet.locator('.capgrab label, .taskpopname, .taskpopnamefield')).first().boundingBox()];
   // A computer's × is a mouse's size, and its larger text moves the top down by as much.
   const [least, text] = await sheet.evaluate((e) => [e.closest('[data-layout=phone]') ? 44 : 36, { large: 19 / 15, larger: 23 / 15 }[document.documentElement.dataset.textsize ?? ''] ?? 1]);
   expect.soft(x!.x + x!.width, `${what}: the × is at the end`).toBeGreaterThan(s!.x + s!.width - 24);

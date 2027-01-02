@@ -1,6 +1,7 @@
 // A project's own page: every milestone still to do open, a late one's question in its card, its notes beside its tasks or
 // under them, Add note, and what's left of one that's done. What it says and does is goals/project.test.tsx's; here is what
-// needs a browser: where things sit at each width and text size, what's in reach, and what stays after a reload.
+// needs a browser: where things sit at each width and text size, what's in reach, and what stays after a reload. Also a
+// project open in place on a computer: Add note there, and one with no milestones, which has just its tasks.
 
 import { expect, onMac, test } from './platform';
 import type { Locator, Page } from '@playwright/test';
@@ -37,6 +38,12 @@ const records: Seed[] = [
   task('t6', 'p2', 'm4', 'Visit the one on the river', { done_at: '2026-09-18T15:00:00Z' }),
   task('t7', 'p2', null, 'Order a sack', { done_at: '2026-09-28T15:00:00Z' }),
   note('n3', 'What the miller said', 'p2'),
+];
+// Starts later, so it's under Future, with no milestones.
+const trip: Seed[] = [
+  { type: 'project', id: 'trip', fields: { objective_id: 'g1', title: 'Visit a bakery abroad', state: 'active', start: '2027-01-10', end: '2027-03-31' } },
+  task('t8', 'trip', null, 'Ask about the course'),
+  task('t9', 'trip', null, 'Look up trains'),
 ];
 
 const shown = (page: Page) => page.locator('.pane[aria-hidden="false"]');
@@ -161,6 +168,52 @@ test('Add note writes one that belongs to the project, offline too, and it’s t
   await openCards(page);
   await namedProject(page, 'Bake a sourdough loaf').click();
   await expect(notes(page).getByRole('button', { name: /^Hydration/ })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('on a computer, a project open in place under Future takes a note, which shows there', async ({ page }, info) => {
+  test.skip(info.project.name === 'phone', 'a project opens as a page there');
+  const errors = await open(page, [...records, ...trip]);
+  await openCards(page);
+  await openGoal(page, 'Learn to bake bread');
+  const row = shown(page).getByRole('region', { name: 'Future' }).locator('[data-project="trip"]');
+  await row.getByRole('button', { name: /^Visit a bakery abroad, / }).click();
+  const add = row.getByRole('button', { name: 'Add note' });
+  await screenStill(page);
+  expect((await box(add)).y).toBe((await box(row.getByRole('button', { name: 'Add milestone' }))).y);
+  await add.click();
+  await page.getByRole('dialog', { name: 'Add note' }).getByLabel('Name').fill('Opening hours');
+  await page.getByRole('dialog', { name: 'Add note' }).getByRole('button', { name: 'Save' }).click();
+  await expect(row.getByRole('region', { name: 'Notes' }).getByRole('button', { name: /^Opening hours/ })).toBeVisible();
+  await expect(add).toBeFocused();
+  await screenStill(page);
+  await page.screenshot({ path: info.outputPath('note-in-place.png') });
+  expect(errors).toEqual([]);
+});
+
+test('a project with no milestones has its tasks in a card with nothing over them, until its first milestone', async ({ page }, info) => {
+  const errors = await open(page, [...records, ...trip]);
+  await openCards(page);
+  await openGoal(page, 'Learn to bake bread');
+  await shown(page).getByRole('button', { name: /^Visit a bakery abroad, / }).click();
+  await screenStill(page);
+  const at = info.project.name === 'phone' ? shown(page) : shown(page).locator('[data-project="trip"]');
+  await expect(at.getByText('Project end')).toHaveCount(0);
+  const [first, add, card] = [await box(at.locator('.taskline').first()), await box(at.getByRole('button', { name: 'Add task', exact: true })), await box(at.locator('.msgroup'))];
+  // One card, from its first task to Add task, with no more room over them than a row has.
+  expect(first.y - card.y).toBeLessThan(6);
+  expect(add.y).toBeGreaterThan(first.y);
+  expect(add.y + add.height).toBeLessThanOrEqual(card.y + card.height);
+  await expect(at.getByText('Starts Jan 10. Ends Mar 31')).toBeVisible();
+  await noSideways(page);
+  await page.screenshot({ path: info.outputPath('no-milestones.png') });
+
+  await at.getByRole('button', { name: 'Add milestone' }).click();
+  await page.getByLabel('Name').last().fill('Book the train');
+  await page.getByLabel('Due date').fill('2027-02-20');
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(at.getByRole('group', { name: 'Project end, due Mar 31' }).getByText('Ask about the course')).toBeVisible();
+  await expect(at.getByRole('group', { name: 'Milestone: Book the train' })).toBeVisible();
   expect(errors).toEqual([]);
 });
 

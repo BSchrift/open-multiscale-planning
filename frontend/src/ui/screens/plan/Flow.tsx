@@ -75,6 +75,7 @@ import { Fold } from '../../components/ds/Fold';
 import { Icon } from '../../components/ds/Icon';
 import { MAX_TITLE } from '../../../core/captureTitle';
 import { useFieldError } from '../../components/ds/Controls';
+import { giveBack } from '../../components/giveBack';
 
 const STEPS: StepKey[] = ['goals', 'practices', 'projects', 'inbox', 'finish'];
 const NAMES: Record<StepKey, string> = { start: 'Start', goals: 'Goals', practices: 'Practices', projects: 'Projects', inbox: 'Inbox', finish: 'Finish' };
@@ -696,7 +697,7 @@ export function PlanFlow(props: { data: PlanData; tour: boolean; layout: Layout;
   // Back to what opened the form, named here: the menu item that did has gone.
   const doneAdding = () => {
     setAdding(null);
-    setTimeout(() => addRef.current?.focus());
+    setTimeout(() => giveBack(addRef.current));
   };
 
   const count = data.plans.reduce((n, p) => n + plannedIds(p, st).length, 0);

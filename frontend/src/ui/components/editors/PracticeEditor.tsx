@@ -5,7 +5,7 @@
 // moved by hand stay put. The practice's popup (screens/practice) shares the draft and the actions.
 
 import { useEffect, useRef, useState } from 'react';
-import type { FormEvent, Ref } from 'react';
+import type { Ref } from 'react';
 import type { Clock } from '../../../core/clock';
 import { instantMs, localDate, nowInstant, thisWeek, weekday, weekRange } from '../../../core/dates';
 import { applyPlanChange } from '../../../core/plan';
@@ -27,6 +27,7 @@ import { useLeave } from './useLeave';
 import { Button } from '../ds/Button';
 import { MAX_TITLE } from '../../../core/captureTitle';
 import { useFieldError } from '../ds/Controls';
+import { useOneSave } from '../useOneSave';
 import './editors.css';
 
 export { practiceRule };
@@ -324,8 +325,7 @@ export function PracticeAdd(props: {
     return { id, said, added: await recorded(w.sql, added) };
   });
 
-  const save = async (event: FormEvent) => {
-    event.preventDefault();
+  const save = useOneSave(async () => {
     const name = title.trim();
     if (!name) return setError('Give it a name.');
     if (!schedule.days.length) {
@@ -347,7 +347,7 @@ export function PracticeAdd(props: {
       });
     }
     props.onClose();
-  };
+  });
 
   return (
     <SheetOnPhone label="Add practice" title="Add practice" onClose={leave}>

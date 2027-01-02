@@ -28,7 +28,7 @@ import { useOpenTask } from '../../../components/task/TaskName';
 import { useFocusLanding } from '../../../components/useFocusLanding';
 import { BacklogBody, backlogSummary } from '../../goals/BacklogView';
 import { DeleteGoal, RenameGoal } from '../../goals/GoalDialogs';
-import { ProjectBody } from '../../goals/ProjectView';
+import { ProjectInPlace } from '../../goals/ProjectView';
 import { GoalNotes } from '../../notes/NoteList';
 import { beginFlow } from '../flowState';
 import { CadenceEditor } from '../Cadence';
@@ -146,13 +146,10 @@ const Key = () => (
 /** A project open in place under its row, on desktop. */
 function InPlace(props: { plan: PlanModel; row: StretchRow; open: boolean; id: string }) {
   const { ctx, data } = props.plan;
+  const { project } = props.row.plan;
   return (
     <Fold open={props.open} id={props.id} className="stdetail">
-      <ProjectBody
-        plan={props.row.plan}
-        ctx={ctx}
-        colourOf={(tag) => colourOf(tag, data.settings)}
-      />
+      <ProjectInPlace plan={props.row.plan} ctx={ctx} goal={data.objectives.find((o) => o.id === project.objective_id)?.title} settings={data.settings} />
     </Fold>
   );
 }
@@ -169,7 +166,7 @@ function ProjectItem(props: { plan: PlanModel; row: StretchRow; goal?: string | 
   // With none open its state says so already.
   const tasks = lookOf(row) === 'is-idle' ? '' : plural(row.tasks, 'task');
   const early = row.early.map((m) => `${m.title}, due ${m.due}`);
-  const name = `${project.title}, ${row.st.pill}. ${[row.next.text, ...early].filter(Boolean).join('. ')}. ${tasks && `${tasks}. `}${goal ? `${goal}. ` : ''}${aim ? `${aim.text}. ` : ''}${row.span}`;
+  const name = [`${project.title}, ${row.st.pill}`, [row.next.text, ...early].filter(Boolean).join('. '), tasks, goal, aim?.text, row.span].filter(Boolean).join('. ');
   return (
     <div className="pcproj" data-project={project.id}>
       <button

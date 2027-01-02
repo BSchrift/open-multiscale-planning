@@ -16,6 +16,7 @@ import {
   doneInPlan,
   dropMilestone,
   effectiveDue,
+  hasMilestones,
   markMilestoneDone,
   moveDone,
   moveMilestone,
@@ -301,6 +302,7 @@ function ProjectRow(props: RowProps) {
       return pa < pb ? -1 : pa > pb ? 1 : a.id < b.id ? -1 : 1;
     });
   const doneOn = doneInPlan(plan, st);
+  const milestoned = hasMilestones(plan);
   const hours = planMinutes(plan, st);
   const nothing = plannedIds(plan, st).length === 0;
   const late = (m: Milestone) => !msReached(plan, m) && msLate(m, ctx);
@@ -343,7 +345,7 @@ function ProjectRow(props: RowProps) {
       day: dayOf('done', project.end),
       cls: `done${doneOn ? ' on' : ''}${project.end < on ? ' late' : ''}`,
       fixed: false,
-      tip: `Project end, ${formatDate(dayOf('done', project.end))}${doneOn ? ', in this plan' : ', not in this plan'}`,
+      tip: `${milestoned ? 'Project end,' : 'Ends'} ${formatDate(dayOf('done', project.end))}${doneOn ? ', in this plan' : ', not in this plan'}`,
       grab: grab('done', (d) => (d < lowest ? lowest : d), (d) => d !== project.end && run(doneTo(plan, d, st, ctx))),
       edit: edit('done'),
     },
@@ -376,20 +378,20 @@ function ProjectRow(props: RowProps) {
     }),
     {
       key: 'done',
-      name: 'Project end',
+      name: milestoned ? 'Project end' : 'Ends',
       on: doneOn,
       cls: `done${doneOn ? ' on' : ''}`,
       late: project.end < on,
       when: formatDate(project.end),
-      nameLabel: project.state === 'paused' ? `Resume ${project.title}` : `Project end, ${doneOn ? 'in' : 'not in'} this plan. Update end date`,
+      nameLabel: project.state === 'paused' ? `Resume ${project.title}` : `${milestoned ? 'Project end' : `Ends ${formatDate(project.end)}`}, ${doneOn ? 'in' : 'not in'} this plan. Update end date`,
       dateLabel: `Update end date: ${project.title}, ${formatDate(project.end)}`,
       toggle: project.state === 'paused' ? pause : edit('done'),
       openDate: edit('done'),
     },
   ];
 
-  const inNames = [...open.filter((m) => msInPlan(plan, m, st)).map((m) => m.title), ...(doneOn ? ['Project end'] : [])];
-  const outNames = [...open.filter((m) => !msInPlan(plan, m, st)).map((m) => m.title), ...(doneOn ? [] : ['Project end'])];
+  const inNames = [...open.filter((m) => msInPlan(plan, m, st)).map((m) => m.title), ...(doneOn ? [milestoned ? 'Project end' : 'its end'] : [])];
+  const outNames = [...open.filter((m) => !msInPlan(plan, m, st)).map((m) => m.title), ...(doneOn ? [] : [milestoned ? 'Project end' : 'its end'])];
   const alt = `${project.title}, ${formatDate(project.start)} to ${formatDate(project.end)}. In this plan: ${inNames.join(', ') || 'nothing'}. Not in this plan: ${outNames.join(', ') || 'nothing'}.`;
   const start = dayOf('start', project.start);
   const end = dayOf('done', project.end);
@@ -504,11 +506,11 @@ function ProjectRow(props: RowProps) {
   const dateForm = editing === 'done' ? (
     <DateForm
       key="done"
-      label="Project end"
+      label={milestoned ? 'Project end' : 'End date'}
       initial={project.end}
       min={lowest}
       phone={phone}
-      hint={doneOn ? `Project end is in this plan while its date is on or before ${by}. Set a later date to take it out.` : `Project end joins this plan when its date is on or before ${by}.`}
+      hint={doneOn ? `${milestoned ? 'Project end is in this plan while its date' : 'The project is in this plan while its end date'} is on or before ${by}. Set a later date to take it out.` : `${milestoned ? 'Project end joins this plan when its date' : 'The project joins this plan when its end date'} is on or before ${by}.`}
       onSet={(date) => {
         if (!isDay(date) || date < on) return 'Pick today or a later date.';
         const error = doneDateError(plan, date);

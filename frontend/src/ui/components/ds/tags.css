@@ -540,3 +540,17 @@
     flex-wrap: wrap;
   }
 }
+
+/* Phone, on One offs and Notes: what adds one, and the tag filter at the list's right edge, on one line. Show all and
+   the count go under the filter, and at the large text sizes, with no room beside Add, the filter does too. */
+[data-layout='phone'] .addhead {
+  align-items: flex-start;
+}
+
+[data-layout='phone'] .addhead .tagslot {
+  min-width: min(100%, 9em);
+}
+
+[data-layout='phone'] .addhead :is(.tagslot, .tagslotwrap) {
+  justify-content: flex-end;
+}

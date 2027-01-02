@@ -1,11 +1,16 @@
 /* Notes: the search that leads the page, then rows marked by a folded page in ink. Notes add no colour. */
 
-/* Desktop: the tag filter's slot after the title, on its line. */
+/* Desktop: the tag filter's slot after the title, and + Note at the end, on its line. */
 [data-layout='desktop'] .notestitle {
   display: flex;
   align-items: center;
   gap: var(--space-4);
   min-width: 0;
+}
+
+[data-layout='desktop'] .notestitle > .btn {
+  flex: none;
+  margin-left: auto;
 }
 
 [data-layout] .notesearchwrap {

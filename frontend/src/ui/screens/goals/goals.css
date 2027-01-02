@@ -295,6 +295,11 @@
   border-top: 1px solid var(--hairline);
 }
 
+/* With no milestone over them. */
+[data-layout] .mstasks.plain {
+  border-top: 0;
+}
+
 [data-layout] .addrow {
   align-self: flex-start;
 }

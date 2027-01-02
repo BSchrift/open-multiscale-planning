@@ -92,7 +92,7 @@ const walks: [name: string, records: Seed[], stops: Stop[]][] = [
   ]],
   ['More', planned, [
     ['More', (page) => tab(page, 'More')],
-    ['Notes', (page) => more(page, 'Notes'), [/^Shops on the high street/]],
+    ['Notes', (page) => more(page, 'Notes'), ['Add note', /^Shops on the high street/]],
     ["a note's Belongs to", async (page) => (await press(page, /^Shops on the high street/), await press(page, /^Belongs to/))],
     ['Analytics', (page) => more(page, 'Analytics')],
     ['this stretch', (page) => press(page, 'This stretch')],

@@ -51,9 +51,12 @@ export interface Recorded {
   wrote: RecordWrite[];
 }
 
-/** The reverse a change returned, with what it wrote. Call it in the change's own transaction. */
-export async function recorded(sql: Sql, reverse: PlanChange): Promise<Recorded> {
-  return { reverse, wrote: await readWrote(sql, reverse) };
+/**
+ * The reverse a change returned, with what it wrote. Call it in the change's own transaction. also is what it wrote that
+ * the reverse doesn't put back, such as the words of something it made: changed since, they're kept, and it's refused.
+ */
+export async function recorded(sql: Sql, reverse: PlanChange, also: readonly RecordWrite[] = []): Promise<Recorded> {
+  return { reverse, wrote: await readWrote(sql, { writes: [...reverse.writes, ...also] }) };
 }
 
 /** The records that point at a record of each type, by the field that holds its id. */

@@ -8,15 +8,16 @@ import {
   currentStretch,
   doneInPlan,
   effectiveDue,
+  hasMilestones,
   msInPlan,
   msLate,
   msReached,
   nextStretch,
   planMinutes,
-  planningDue,
-  planningOpens,
   plannable,
   plannedIds,
+  planningDue,
+  planningOpens,
   planStretch,
   sortedMilestones,
   withNoEstimate,
@@ -218,9 +219,9 @@ export function planGroups(data: PlanData, st: Stretch, ctx: PlanContext): PlanG
       const late = project.end < on;
       items.push({
         key: `done:${project.id}`,
-        name: 'Project end',
+        name: hasMilestones(plan) ? 'Project end' : 'Ends',
         state: { on: true, done: true, late },
-        when: late ? lateText(project.end) : `due ${formatDate(project.end)}`,
+        when: late ? lateText(project.end) : `${hasMilestones(plan) ? 'due ' : ''}${formatDate(project.end)}`,
         late,
         reached: false,
       });
@@ -334,14 +335,15 @@ export function stretchRows(data: PlanData, stretch: Stretch, ctx: PlanContext):
         ? { text: `${st.late.title}, ${days(diffDays(effectiveDue(plan, st.late, ctx), on))} late`, late: true }
         : st.ended
           ? { text: `End date ${formatDate(project.end)} · ${st.tasksDone ?? st.leftWords}`, late: true }
-          : { text: !upcoming ? `Project end, ${dayDate(project.end)}` : early.includes(upcoming) ? '' : `${upcoming.title}, ${dayDate(effectiveDue(plan, upcoming, ctx))}`, late: false };
+          : { text: !upcoming ? `${live.length ? 'Project end,' : 'Ends'} ${dayDate(project.end)}` : early.includes(upcoming) ? '' : `${upcoming.title}, ${dayDate(effectiveDue(plan, upcoming, ctx))}`, late: false };
       const marks: StretchRow['marks'] = live
         .filter((m) => inside(effectiveDue(plan, m, ctx)))
         .map((m) => ({ key: m.id, date: effectiveDue(plan, m, ctx), state: msReached(plan, m) ? { met: true } : { on: true, late: msLate(m, ctx) } }));
       if (inside(project.end)) marks.push({ key: 'end', date: project.end, state: { on: true, done: true } });
       const span = [
         project.start > stretch.start ? `starts ${formatDate(project.start)}` : '',
-        project.end > stretch.end ? `runs past ${formatDate(stretch.end)}` : `${project.end < on ? 'ended' : 'ends'} ${dayDate(project.end)}`,
+        // Said already, in place of its next milestone.
+        !live.length && !st.ended && project.end <= stretch.end ? '' : project.end > stretch.end ? `runs past ${formatDate(stretch.end)}` : `${project.end < on ? 'ended' : 'ends'} ${dayDate(project.end)}`,
       ]
         .filter(Boolean)
         .join(', ');

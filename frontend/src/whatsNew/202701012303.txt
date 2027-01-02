@@ -1,0 +1,1 @@
+Write a new note right in Notes, with + Note at the top.

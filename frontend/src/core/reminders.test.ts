@@ -58,7 +58,7 @@ describe('which reminders a block gets', () => {
     const later = block('b', day('13:00'), day('14:00'));
     const [start, check, end] = remindersToSchedule([a, later], settings, [], clock);
     expect(start).toMatchObject({ title: 'Paint the fence' });
-    expect(titles(start)).toEqual(['Start', 'Do next block instead']);
+    expect(titles(start)).toEqual(['Start', 'Mark done', 'Do next block instead']);
     expect(check).toMatchObject({ title: 'Have you started?', body: 'Paint the fence' });
     expect(titles(check)).toEqual(['Yes, started', 'Mark done', 'Ask again in 10 minutes', 'Do next block instead', 'Skip, choose a new time later']);
     expect(end).toMatchObject({ title: 'Block ended', body: 'Is Paint the fence done?' });
@@ -141,7 +141,7 @@ describe('Do next block instead', () => {
 
   it("isn't offered by a block with nothing after it", () => {
     const [start, check] = forA([]);
-    expect(titles(start)).toEqual(['Start']);
+    expect(titles(start)).toEqual(['Start', 'Mark done']);
     expect(titles(check)).toEqual(['Yes, started', 'Mark done', 'Ask again in 10 minutes', 'Skip, choose a new time later']);
   });
 

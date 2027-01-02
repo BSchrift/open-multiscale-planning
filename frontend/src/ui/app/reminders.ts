@@ -5,7 +5,7 @@
 // block is still the one the notification was about.
 
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { answerBlock, answerBlocks, extendBlock, markDoneNow, resumeBlock, startBlock, swapBlocks, unscheduleBlock, workMinutes } from '../../core/blocks';
+import { answerBlock, answerBlocks, endNow, extendBlock, resumeBlock, startBlock, swapBlocks, unscheduleBlock, workMinutes } from '../../core/blocks';
 import type { Clock } from '../../core/clock';
 import { addWeeks, dayRange, instantMs, localDate, thisWeek, today, weekStart } from '../../core/dates';
 import { perf } from '../../core/perf';
@@ -258,9 +258,12 @@ export function useReminders(): void {
         return answerBlock(w, id, { result: 'not' }, tap);
       case A.taskFinished: {
         const title = (await blockRow(w.sql, id))?.title ?? 'Time block';
-        // From Have you started?, while its time runs: the block ends now, as Mark done now on Today's card ends it.
-        if (reminder_id.split(' ')[1] === 'check_in' && instantMs(block.end) > tap.now()) {
-          const now: Finished = { finished: `Marked ${title} done.`, subject: { type: 'time_block', id }, done: await recorded(w.sql, await markDoneNow(w, id, tap)) };
+        // From its start or Have you started?, while its time runs: the block ends now, as Mark done now on Today's card
+        // ends it. A practice marked done from its start was done before, so it logs all its time rather than none.
+        const kind = reminder_id.split(' ')[1];
+        if ((kind === 'block_start' || kind === 'check_in') && instantMs(block.end) > tap.now()) {
+          const all = kind === 'block_start' && block.practice_id ? { logged_min: workMinutes(block) } : {};
+          const now: Finished = { finished: `Marked ${title} done.`, subject: { type: 'time_block', id }, done: await recorded(w.sql, await endNow(w, id, { result: 'done', ...all }, tap)) };
           return now;
         }
         // At its end only a task's notification offers it. As the missed blocks sheet's Done: the task finishes as of the

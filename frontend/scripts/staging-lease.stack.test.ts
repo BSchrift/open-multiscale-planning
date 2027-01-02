@@ -85,8 +85,8 @@ describe.skipIf(!ENDPOINT)("scripts/staging-lease.sh, staging's test users one r
   it.concurrent('gives them back when it is stopped', async () => {
     const name = await table();
     // The script takes the signal once its command is over, so the test lasts as long as this sleep.
-    const stopped = lease(name, 'nightly-retention', ['sleep', '5']);
-    await stopped.said('holds staging');
+    const stopped = lease(name, 'nightly-retention', ['sh', '-c', 'echo step started; sleep 5']);
+    await stopped.said('step started');
     stopped.child.kill('SIGTERM');
     expect((await stopped.done).code).toBe(143);
     expect(await items(name)).toBe(0);

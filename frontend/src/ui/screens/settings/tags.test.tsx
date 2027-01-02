@@ -3,7 +3,7 @@
 
 import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getRecord, getSettings, SETTINGS_ID, updateSettings } from '../../../core/records';
 import type { Writer } from '../../../core/records';
 import { tagColour } from '../../../core/tags';
@@ -13,6 +13,7 @@ import type { Harness } from '../../app/testing';
 afterEach(() => {
   cleanup();
   localStorage.clear();
+  vi.restoreAllMocks();
 });
 
 const NOW = '2026-11-02T20:00:00Z';
@@ -286,6 +287,101 @@ describe('a screen filtered by a tag that is renamed in Settings', () => {
     await screen.findByText('Renamed #city to #metro.');
     await userEvent.click(tab('Inbox'));
     expect(await screen.findByRole('button', { name: 'Filter by tag, showing only #metro' })).toBeVisible();
+  });
+
+  const showing = (named: string) => screen.findByRole('button', { name: `Filter by tag, showing ${named}` });
+  const retagged = (t: Harness, tags: Record<string, string[] | null>) =>
+    act(() => t.write((w) => w.setMany(Object.entries(tags).map(([id, to]) => ({ type: 'task' as const, id, fields: { tags: to } })))));
+  const merge = async () => {
+    await rename('errand', 'errands');
+    await userEvent.click(await screen.findByRole('button', { name: 'Merge into #errands' }));
+    await screen.findByText('Merged #errand into #errands.');
+  };
+
+  it('turns off, and says so, when the old name is chosen later and then leaves its last item', async () => {
+    const t = await openSettings('town');
+    await rename('town', 'city');
+    await screen.findByRole('button', { name: 'Rename tag city' });
+    await act(() => t.write((w) => w.create('task', { kind: 'inbox', title: 'Town hall', tags: ['town'] }, 'i5')));
+    await userEvent.click(tab('Inbox'));
+    await userEvent.click(await showing('only #city'));
+    await userEvent.click(await screen.findByRole('option', { name: /town/ }));
+    await userEvent.click(screen.getByRole('option', { name: /city/ }));
+    await showing('only #town');
+    await retagged(t, { i5: null });
+    await showing('all');
+    expect(screen.getAllByText('No item has #town any more, so every item shows again.')[0]).toBeVisible();
+    expect(filter()).toBeUndefined();
+  });
+
+  it.each(['Inbox', 'Today', 'Week', 'One offs', 'Notes', 'Done', 'Settings'])('turns off once another device puts the old name back, with %s showing', async (at) => {
+    const t = await openSettings('town');
+    await rename('town', 'city');
+    await screen.findByText('Renamed #town to #city.');
+    if (at !== 'Settings') {
+      await userEvent.click(tab(at));
+      await showing('only #city');
+    }
+    await retagged(t, { i3: ['town'], i4: ['town'], o1: ['errands', 'town'] });
+    if (at === 'Settings') {
+      await screen.findByRole('button', { name: 'Rename tag town' });
+      await userEvent.click(tab('Inbox'));
+    }
+    await showing('all');
+    expect(screen.getAllByText('No item has #city any more, so every item shows again.')[0]).toBeVisible();
+    expect(filter()).toBeUndefined();
+  });
+
+  it.each([
+    [['errand'], 'only #errand'],
+    [['errand', 'errands'], '#errand or #errands'],
+  ])('comes back as %j when a merge is undone after the Inbox showed it', async (tags, named) => {
+    localStorage.setItem('multiscale.tagFilter', JSON.stringify({ tags, match: 'any', day: '2026-11-02' }));
+    const t = await renderApp({ now: NOW, seed, initial: { area: 'inbox', params: {} } });
+    await showing(named);
+    await userEvent.click(tab('Settings'));
+    await merge();
+    await userEvent.click(tab('Inbox'));
+    await showing('only #errands');
+    await userEvent.keyboard('{Control>}z{/Control}');
+    await waitFor(async () => expect(await tagsOf(t, 'task', 'i2')).toEqual(['errand']));
+    await showing(named);
+    expect(filter()).toEqual(tags);
+    expect(screen.queryByText(/any more, so every item shows again/)).toBeNull();
+  });
+
+  it('keeps to the new name when the Undo fails, and never goes back to the old one by itself', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const t = await openSettings('town');
+    await rename('town', 'city');
+    await screen.findByText('Renamed #town to #city.');
+    const failing = vi.spyOn(t.db, 'transaction').mockRejectedValueOnce(new Error('The disk is full'));
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(failing).toHaveBeenCalled());
+    expect(filter()).toEqual(['city']);
+    await act(() => t.write((w) => w.create('task', { kind: 'inbox', title: 'Town hall', tags: ['town'] }, 'i5')));
+    await userEvent.click(tab('Inbox'));
+    await showing('only #city');
+    await retagged(t, { i3: null, i4: null, o1: ['errands'] });
+    await showing('all');
+    expect(filter()).toBeUndefined();
+  });
+
+  it("has nothing of one account's renames in the next account signed in to on the same page", async () => {
+    await openSettings('calls');
+    await rename('town', 'city');
+    await screen.findByText('Renamed #town to #city.');
+    cleanup();
+    localStorage.setItem('multiscale.tagFilter', JSON.stringify({ tags: ['town'], match: 'any', day: '2026-11-02' }));
+    const other = async (w: Writer) => {
+      await w.create('task', { kind: 'inbox', title: 'Town hall', tags: ['town'] }, 'i1');
+      await w.create('task', { kind: 'inbox', title: 'City hall', tags: ['city'] }, 'i2');
+    };
+    const t = await renderApp({ now: NOW, seed: other, initial: { area: 'inbox', params: {} } });
+    await showing('only #town');
+    await retagged(t, { i1: null });
+    await showing('all');
+    expect(filter()).toBeUndefined();
   });
 
   it('still stops filtering by a tag that was deleted, and says so', async () => {

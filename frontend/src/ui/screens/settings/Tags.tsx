@@ -16,7 +16,7 @@ import { Button } from '../../components/ds/Button';
 import { DeleteQuestion } from '../../components/ds/DeleteQuestion';
 import { Icon } from '../../components/ds/Icon';
 import { TagPill } from '../../components/ds/TagPill';
-import { NO_TAGS_YET, tagRenamed, useTagFilter } from '../../components/ds/TagFilter';
+import { NO_TAGS_YET, useTagFilter } from '../../components/ds/TagFilter';
 import { Sheet } from '../../components/Sheet';
 import { useToast } from '../../components/Toast';
 import { useKeepIn } from '../../components/keepIn';
@@ -127,12 +127,11 @@ function TagList(props: { phone: boolean }) {
   };
 
   const run = async (from: string, to: string | null, merge: boolean) => {
-    // A rename made here carries the tag filter with it, and its Undo carries it back.
-    const before = latestFilter.current;
-    tagRenamed(from, to);
     const done = await doRetag.run(from, to);
     setEditing(null);
     if (!done) return;
+    // A rename made here carries the tag filter with it, and its Undo carries it back.
+    const before = latestFilter.current;
     const after = to === null ? null : carried(before, from, to);
     if (after) setFilter(after);
     // A plan change can't hold a retag, so its undo runs undoRetag, which leaves anything changed since, and has no redo.
@@ -141,11 +140,7 @@ function TagList(props: { phone: boolean }) {
       subject: { type: 'settings' as const, id: SETTINGS_ID },
       reverse: { writes: [] },
       wrote: [],
-      apply: (w: Writer) => {
-        if (merge) tagRenamed(from, null);
-        else if (to !== null) tagRenamed(to, from);
-        return undoRetag(w, done).then(() => null);
-      },
+      apply: (w: Writer) => undoRetag(w, done).then(() => null),
       after: () => {
         if (after && JSON.stringify(latestFilter.current) === JSON.stringify(after)) setFilter(before);
         setFocusPen(from);

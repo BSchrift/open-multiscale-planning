@@ -321,12 +321,6 @@ export function liveOf(stored: unknown, today: string): Stored | null {
 }
 
 /**
- * The tag filter, kept on this device and never synced: every screen showing the slot shares it, until Show all or the
- * day changes. Given the tag list, a chosen tag no item has any more leaves it; with none left the filter turns off,
- * and the notice says so once. The tag list keeps a renamed tag's old name until its last item is renamed, so a rename
- * arriving over two pages of a pull doesn't flicker the filter off.
- */
-/**
  * The tags a screen's tag filter offers, with how many have each, which never hold the screen up: read once the screen's
  * own data is in, which `ready` says, and then only after a change to tags (queries.cachedTagList). Tags already read
  * are there from the first frame. Undefined until read, which useTagFilter takes as not known yet.
@@ -338,43 +332,43 @@ export function useFilterTags(ready: boolean): { tags: { tag: string; n: number 
   return useMemo(() => tags && { tags, known: tags.map((t) => t.tag) }, [tags]);
 }
 
-/** The tags renamed here since the app opened, old name to new. */
-const renamed = new Map<string, string>();
 /**
- * Said as a rename made here is saved, and the other way round on its Undo. A screen's tag list can be read before the
- * filter has the new name, or, hidden behind another, not until it shows again: either way the filter follows the tag.
- * With null the name goes nowhere, as when it's deleted, or a merge is undone and both are tags again.
+ * The tag filter, kept on this device and never synced: every screen showing the slot shares it, until Show all or the
+ * day changes. On a screen that lists the tags (`known`), once it has, a chosen tag no item has any more leaves it; with
+ * none left the filter turns off, and the notice says so once. The tag list keeps a renamed tag's old name until its last
+ * item is renamed, so a rename arriving over two pages of a pull doesn't flicker the filter off.
  */
-export function tagRenamed(from: string, to: string | null): void {
-  // What was renamed to this one goes on with it, and nowhere once it's deleted.
-  for (const [old, now] of renamed) {
-    if (now !== from) continue;
-    if (to === null) renamed.delete(old);
-    else renamed.set(old, to);
-  }
-  renamed.delete(from);
-  if (to === null) return;
-  renamed.delete(to);
-  renamed.set(from, to);
-}
-
 export function useTagFilter(known?: readonly string[]): { filter: Filter | null; setFilter(filter: Filter | null): void; notice: string | null } {
+  const { db } = useApp();
   const today = useToday();
+  const shown = useContext(PaneShown) ?? true;
   const [stored, setStored] = useStickyState<Stored | null>('tagFilter', null);
   const [notice, setNotice] = useState<string | null>(null);
   const live = liveOf(stored, today);
 
+  // Checked against the tags as they are now, not `known`, which a screen hidden behind another read before a rename in
+  // Settings or its Undo. Settings renames it in the filter as the rename is saved, before any read after it is back.
   useEffect(() => {
-    if (!known || !live) return;
-    // A list still with the old name was read before the rename, so the new one is no stranger to it.
-    const older = (tag: string) => [...renamed].some(([from, to]) => to === tag && known.includes(from));
-    const now = live.tags.map((tag) => (known.includes(tag) || older(tag) ? tag : (renamed.get(tag) ?? tag)));
-    const kept = [...new Set(now)].filter((tag) => known.includes(tag) || older(tag));
-    if (kept.join(' ') === live.tags.join(' ')) return;
-    if (kept.length) return setStored({ ...live, tags: kept });
-    setStored(null);
-    setNotice(`No item has ${tagsNamed(live)} any more, so every item shows again.`);
-  }, [known, live, setStored]);
+    if (!known || !live || !shown) return;
+    let over = false;
+    const check = async (): Promise<void> => {
+      await cachedTagList(db);
+      if (over) return;
+      const now = heldTagList(db);
+      // Changed again while it was read.
+      if (!now) return check();
+      const kept = live.tags.filter((tag) => now.some((t) => t.tag === tag));
+      if (kept.length === live.tags.length) return;
+      if (kept.length) return setStored({ ...live, tags: kept });
+      setStored(null);
+      setNotice(`No item has ${tagsNamed(live)} any more, so every item shows again.`);
+    };
+    // The screen's own read of the tags reports a failure; the filter stays as it is.
+    check().catch(() => undefined);
+    return () => {
+      over = true;
+    };
+  }, [known, live, shown, db, setStored]);
 
   const setFilter = useCallback(
     (next: Filter | null) => {

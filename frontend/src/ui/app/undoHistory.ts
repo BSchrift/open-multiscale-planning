@@ -81,7 +81,7 @@ async function titleOf(w: Writer, { type, id }: UndoStep['subject']): Promise<st
 
 export function createUndoHistory(deps: { db: Db; clock: Clock; sync: () => Promise<unknown> }) {
   const { db, clock } = deps;
-  const undos: HeldStep[] = [];
+  let undos: HeldStep[] = [];
   let redos: HeldStep[] = [];
   /** Those undone, by id, so one asked for twice is undone once. */
   const undone = new Set<string>();
@@ -100,10 +100,10 @@ export function createUndoHistory(deps: { db: Db; clock: Clock; sync: () => Prom
    * planning a stretch keeps them, and be one this history never had or has let go.
    */
   async function take(redo: boolean, showing = false, picked?: HeldStep): Promise<UndoOutcome> {
-    const at = undos.findIndex((x) => x.id === picked?.id);
-    const step = !picked ? (redo ? redos : undos).pop() : at >= 0 ? undos.splice(at, 1)[0] : undone.has(picked.id) ? undefined : picked;
+    const list = redo ? redos : undos;
+    const at = picked ? list.findIndex((x) => x.id === picked.id) : list.length - 1;
+    const step = at >= 0 ? list.splice(at, 1)[0] : !picked || undone.has(picked.id) ? undefined : picked;
     if (!step) return { kind: 'empty', redo };
-    const place = picked ? at : (redo ? redos : undos).length;
     const before = changes;
     // So a change another device has already sent is checked against. Offline, or with no answer in a moment, the check goes
     // ahead without it: the next undo waits for this one.
@@ -113,10 +113,10 @@ export function createUndoHistory(deps: { db: Db; clock: Clock; sync: () => Prom
       if (typeof checked === 'string') return { refused: checked, title: await titleOf(w, step.subject) };
       const reverse = step.apply ? await step.apply(w) : await applyPlanChange(w, checked);
       return { refused: null, reverse, wrote: reverse ? await readWrote(w.sql, reverse) : [] };
-    }).catch((error: unknown) => console.error('An undo failed', error));
+    }).catch(console.error);
     if (!result) {
-      // Back where it was, but for one that was never in the history, or a redo a change made since has let go.
-      if (place >= 0 && (!redo || changes === before)) (redo ? redos : undos).splice(place, 0, step);
+      // Back where it was, but for one that was never in the history. A change since has begun a new redo list, and emptying it both.
+      if (at >= 0) list.splice(at, 0, step);
       tell();
       return { kind: 'failed', redo };
     }
@@ -182,7 +182,7 @@ export function createUndoHistory(deps: { db: Db; clock: Clock; sync: () => Prom
     },
     /** Empties it, as on sign-out or switching account. */
     clear(): void {
-      undos.length = 0;
+      undos = [];
       redos = [];
       changes++;
       tell();

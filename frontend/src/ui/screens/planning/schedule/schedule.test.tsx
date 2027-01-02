@@ -1093,6 +1093,16 @@ describe('Schedule on phone', () => {
     await userEvent.click(within(said.closest('.pktoast')!).getByRole('button', { name: 'Undo' }));
     expect(await screen.findByText("Can't undo: Morning stretch changed since.")).toBeInTheDocument();
     expect(await skipped()).toEqual(['pr:2026-11-04', 'pr:2026-11-05']);
+
+    await t.write((w) => w.set('week_plan', `week:${WEEK}`, { skipped_sessions: [] }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Skip Wednesday' }));
+    const again = await screen.findByText('Skipped Morning stretch on Wednesday this week.');
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(t.db, 'transaction').mockRejectedValueOnce(new Error('The disk is full'));
+    await userEvent.click(within(again.closest('.pktoast')!).getByRole('button', { name: 'Undo' }));
+    const failed = await screen.findByText("Couldn't undo. Try again.");
+    await userEvent.click(within(failed.closest('.pktoast')!).getByRole('button', { name: 'Undo' }));
+    await waitFor(async () => expect(await skipped()).toEqual([]));
   });
 
   it("the dock's task name opens the task's popup", async () => {

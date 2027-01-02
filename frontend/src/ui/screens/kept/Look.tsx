@@ -414,6 +414,7 @@ export function useLook(week: LocalDate, plans: readonly WeekPlan[] | undefined,
     const kept = history?.push({ ...step, words: step.words ?? message, after });
     const undo = async () => {
       const outcome = kept && (await history!.undo({ step: kept }));
+      if (outcome?.kind === 'failed') return toast.show(undoMessage(outcome));
       // What it changed has been changed since, so there's nothing left to undo on the row.
       if (outcome?.kind !== 'refused') return;
       forget();

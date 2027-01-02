@@ -167,6 +167,17 @@ describe('Toast', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     expect(await screen.findByText("Can't undo: Paint the shed changed since.")).toBeInTheDocument();
     expect(await title()).toBe('Paint the shed');
+
+    // One that can't be saved has Undo again, as a phone has no other way to try.
+    await userEvent.click(screen.getByText('rename'));
+    await screen.findByText('Renamed to Paint the gate.');
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(platform.db, 'transaction').mockRejectedValueOnce(new Error('The disk is full'));
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(await screen.findByText("Couldn't undo. Try again.")).toBeInTheDocument();
+    expect(await title()).toBe('Paint the gate');
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(async () => expect(await title()).toBe('Paint the shed'));
   });
 
   it('goes away on its own', async () => {

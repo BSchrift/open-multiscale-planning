@@ -622,10 +622,8 @@ export function PlanFlow(props: { data: PlanData; tour: boolean; layout: Layout;
     if (step && history) {
       begin();
       const outcome = await history.undo({ step: { ...step, reverse, words: text, after: () => off(key, step.id) } });
-      if (outcome.kind === 'refused') {
-        keepChange(key);
-        toast.show(undoMessage(outcome));
-      }
+      if (outcome.kind === 'refused') keepChange(key);
+      if (outcome.kind === 'refused' || outcome.kind === 'failed') toast.show(undoMessage(outcome));
       if (outcome.kind !== 'done') return;
     } else {
       if (!(await write.run((w) => applyPlanChange(w, reverse)))) return;

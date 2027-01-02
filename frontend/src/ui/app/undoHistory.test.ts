@@ -301,6 +301,21 @@ describe('the undo history', () => {
     expect(undoMessage(await history.undo())).toBe('Undid: Set Paint the fence to 30 min.');
   });
 
+  it('puts nothing back once the history has been emptied, as on switching account while an undo waits', async () => {
+    const { db, clock, sync, history, estimate } = await setup();
+    await estimate(30);
+    clock.set(clock.now() + 60_000);
+    let synced = () => {};
+    sync.mockImplementationOnce(() => new Promise<void>((resolve) => (synced = resolve)));
+    const waiting = history.undo();
+    await vi.waitFor(() => expect(sync).toHaveBeenCalled());
+    history.clear();
+    vi.spyOn(db, 'transaction').mockRejectedValueOnce(new Error('The disk is full'));
+    synced();
+    await waiting;
+    expect(undoMessage(await history.undo())).toBe('Nothing to undo.');
+  });
+
   it('leaves out a change with nothing to undo', async () => {
     const { history } = await setup();
     history.push({ name: 'Mark done', words: 'Marked Paint the fence done.', subject: { type: 'task', id: 't' }, reverse: { writes: [] }, wrote: [] });

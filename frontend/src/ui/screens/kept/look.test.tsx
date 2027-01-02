@@ -263,6 +263,18 @@ describe('a row dealt with', () => {
     expect((await read(t, 'Stretch'))?.kept_as_is_at).toBe('2026-11-18T20:05:00Z');
   });
 
+  it('says when its Undo can’t be saved, and keeps it to press again', async () => {
+    const t = await plan(some);
+    await userEvent.click(await screen.findByRole('button', { name: 'Keep it as it is, Stretch' }));
+    await undo('Stretch');
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(t.db, 'transaction').mockRejectedValueOnce(new Error('The disk is full'));
+    await userEvent.click(await undo('Stretch'));
+    expect(await screen.findByText("Couldn't undo. Try again.")).toBeVisible();
+    await userEvent.click(await undo('Stretch'));
+    await waitFor(async () => expect((await read(t, 'Stretch'))?.kept_as_is_at).toBeNull());
+  });
+
   it('syncs before its Undo once its change is older than a toast, as Cmd+Z does', async () => {
     const syncNow = vi.fn(async () => undefined);
     const sync = { settled: vi.fn(async () => undefined), syncNow, onCalendarConnect: () => () => undefined, signingOut: noSigningOut() } as unknown as AppSync;

@@ -57,8 +57,8 @@ interface ToastOptions {
 
 interface ToastApi {
   show(message: string, options?: ToastOptions): void;
-  /** What a message's Undo runs, its step recorded in the undo history. `say` hears it if the undo is refused. */
-  undoOf(message: string, options: ToastOptions, say: (message: string) => void): ToastOptions['undo'];
+  /** What a message's Undo runs, its step recorded in the undo history. `say` hears it if the undo is refused or fails. */
+  undoOf(message: string, options: ToastOptions, say: (message: string, options?: ToastOptions) => void): ToastOptions['undo'];
   /** The green check, with what it says: a title, and under it a count, green when all is done, or a quieter line. */
   check(title: string, detail: string, done: boolean): void;
   /** Cmd+Z: the toast's Undo while it shows one, else the newest change in the undo history, saying what it undid. */
@@ -203,10 +203,11 @@ export function ToastProvider(props: { children: ReactNode }) {
       if (!step || !history) return undo;
       history.push({ ...step, words: step.words ?? message });
       // Its change is the newest step, so this is the same as Cmd+Z while it shows.
-      return async () => {
+      const run = async () => {
         const outcome = await history.undo({ showing: true });
-        if (outcome.kind !== 'done') say(undoMessage(outcome));
+        if (outcome.kind !== 'done') say(undoMessage(outcome), outcome.kind === 'failed' ? { undo: run } : {});
       };
+      return run;
     };
     const show: ToastApi['show'] = (message, { step, ...options } = {}) => {
       const undo = undoOf(message, { ...options, ...(step ? { step } : {}) }, show);

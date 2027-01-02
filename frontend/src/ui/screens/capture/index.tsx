@@ -648,17 +648,17 @@ export function Capture(props: {
     setFocusTo('addDue');
   };
   /**
-   * Puts `put` in place of the name from `at` to `end`, as an edit of the field, so the field's own undo takes it back, and
+   * Makes the name `now`, which puts `put` in place of it from `at` to `end`, as an edit of the field, so the field's own undo takes it back, and
    * the caret stays between the words it was between, in view, with the phone's keyboard up. After this click's updates, so
    * React takes the field's new value as it takes typing, rather than putting the old one back for a moment, which leaves
    * the browser's undo unable to step back.
    */
-  const editName = (input: HTMLInputElement, at: number, end: number, put: string, then: () => void) => {
+  const editName = (input: HTMLInputElement, now: string, at: number, end: number, put: string, then: () => void) => {
     const caret = input.selectionEnd ?? text.length;
     const back = caret >= end ? caret - end + at + put.length : Math.min(caret, at);
     queueMicrotask(() => {
       input.setSelectionRange(at, end);
-      if (!document.execCommand?.(put ? 'insertText' : 'delete', false, put)) type(text.slice(0, at) + put + text.slice(end));
+      if (!document.execCommand?.(put ? 'insertText' : 'delete', false, put)) type(now);
       input.setSelectionRange(back, back);
       then();
     });
@@ -680,8 +680,8 @@ export function Capture(props: {
       let at = 0;
       while (at < from.name.length && text[at] === from.name[at]) at++;
       let after = 0;
-      while (after < from.name.length - at && text.at(-1 - after) === from.name.at(-1 - after)) after++;
-      editName(input, at, text.length - after, from.name.slice(at, from.name.length - after), () => setNotice(said));
+      while (after < Math.min(from.name.length, text.length) - at && text.at(-1 - after) === from.name.at(-1 - after)) after++;
+      editName(input, from.name, at, text.length - after, from.name.slice(at, from.name.length - after), () => setNotice(said));
     } else {
       type(from.name);
       setNotice(said);
@@ -1169,7 +1169,7 @@ export function Capture(props: {
     const said = now !== text ? `Link added. Name: ${now}.` : 'Link added.';
     if (now === text || !input) return setNotice(said);
     const at = text.indexOf(link.inTitle!);
-    editName(input, at, at + link.inTitle!.length, link.site, () => setNotice(said));
+    editName(input, now, at, at + link.inTitle!.length, link.site, () => setNotice(said));
   };
   // Remove brings the offer back, and the address too if the name is as the site's name left it.
   const removeLink = (entry: (typeof links)[number]) => {

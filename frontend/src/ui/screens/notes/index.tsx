@@ -24,6 +24,7 @@ import { Button, Fold, Icon, nothingTagged, TagFills, TagFilter, useFilterTags, 
 import { useHomeNames } from './HomePicker';
 import { NoteRowButton } from './NoteList';
 import { NewNote, NotePopup } from './NotePopup';
+import '../../components/addhead.css';
 import './notes.css';
 
 const PAGE = 100;

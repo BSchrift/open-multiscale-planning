@@ -1,6 +1,6 @@
 import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { localToInstant } from '../../../core/dates';
 import { getRecord, practiceSessionId, updateSettings } from '../../../core/records';
 import type { Writer } from '../../../core/records';
@@ -98,6 +98,17 @@ describe('the Practices step of planning a stretch', () => {
       expect((await read(t, 'Scales'))?.kept_as_is_at).toBeNull();
       expect((await read(t, 'Stretch'))?.kept_as_is_at).toBe(NOW);
       expect(screen.getByRole('button', { name: 'Undo, Stretch' })).toBeVisible();
+    });
+
+    it('says when its Undo can’t be saved, and keeps it to press again', async () => {
+      const t = await flow(some);
+      const undo = await pause('Stretch');
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      vi.spyOn(t.db, 'transaction').mockRejectedValueOnce(new Error('The disk is full'));
+      await userEvent.click(undo);
+      expect(await screen.findByText("Couldn't undo. Try again.")).toBeVisible();
+      await userEvent.click(await screen.findByRole('button', { name: 'Undo, Stretch' }));
+      await waitFor(async () => expect(await read(t, 'Stretch')).toMatchObject({ state: 'active' }));
     });
 
     // The window that made it, and one opened since, whose undo history starts empty.

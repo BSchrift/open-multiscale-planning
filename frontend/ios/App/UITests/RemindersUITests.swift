@@ -18,14 +18,14 @@ final class RemindersUITests: ShellTestCase {
 
         // Shape the dough's start comes first. Do next block instead trades its work with the next block's, next week's
         // planning, and each block keeps its times.
-        back(after: answer("Do next block instead", alsoOffering: ["Start"], notOffering: ["Yes, started"], in: app), in: app)
+        back(after: answer("Do next block instead", alsoOffering: ["Start", "Mark done"], notOffering: ["Yes, started"], in: app), in: app)
         exists(planning(at: "10:10am to 10:40am", in: app))
         exists(app.labeled(startingWith: "Shape the dough, 10:50am to 11:20am, Project."))
 
-        // Planning's start, now the soonest, offers the same two, and its Start opens planning on its week: the app says
+        // Planning's start, now the soonest, has no Mark done, as the app sees whether it's finished, and its Start opens planning on its week: the app says
         // planning has drawn, where a stretch's Start opens Plan.
         let planningDrawn = XCTDarwinNotificationExpectation(notificationName: measured + "planning:drawn")
-        answer("Start", alsoOffering: ["Do next block instead"], in: app)
+        answer("Start", alsoOffering: ["Do next block instead"], notOffering: ["Mark done"], in: app)
         app.activate()
         XCTAssertEqual(XCTWaiter.wait(for: [planningDrawn], timeout: patience), .completed, "Start never opened planning")
         saveAndExitPlanning(app)
@@ -33,7 +33,7 @@ final class RemindersUITests: ShellTestCase {
 
         // Shape the dough's start, at its new time, starts it. Today can't show that before 10:50, but its end coming next,
         // rather than "Have you started?", does.
-        answer("Start", alsoOffering: ["Do next block instead"], notOffering: ["Yes, started"], in: app)
+        answer("Start", alsoOffering: ["Mark done", "Do next block instead"], notOffering: ["Yes, started"], in: app)
         app.activate()
         // Start reminders off, so Bake the loaf's check-in will come rather than its start. The visit to Settings is also
         // the time the app takes to hear the answer as it comes back to the front, and to set its reminders again.

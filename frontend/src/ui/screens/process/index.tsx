@@ -53,7 +53,7 @@ import type { ScreenProps } from '../../app/registry';
 import { useCutShares } from '../../app/shareImport';
 import { useApp, useMutation, useQuery, useStickyState, useToday } from '../../app/store';
 import { undoMessage } from '../../app/undoHistory';
-import type { UndoStep } from '../../app/undoHistory';
+import type { HeldStep, UndoStep } from '../../app/undoHistory';
 import { HomeForm } from '../../components/editors';
 import type { HomeKind } from '../../components/editors';
 import { EstimateSlider } from '../../components/EstimateSlider';
@@ -263,16 +263,15 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   // Every change saved and not undone here, oldest first, each with the item it changed on the card, if it did. Once
   // Process closes they join the undo history as steps of their own, which don't open it again, and pushed is what went.
   const log = useRef<{ change: UndoStep; item?: string }[]>([]);
-  const pushed = useRef<UndoStep[]>([]);
+  const pushed = useRef<{ change: UndoStep; held: HeldStep | undefined }[]>([]);
   // Set on mount as well as cleared on unmount, since StrictMode mounts twice.
   useEffect(() => {
     live.current = true;
     const changes = log;
     return () => {
       live.current = false;
-      pushed.current = changes.current.map((l) => l.change);
+      pushed.current = changes.current.map(({ change }) => ({ change, held: shared.push(change) }));
       changes.current = [];
-      for (const change of pushed.current) shared.push(change);
     };
   }, [shared]);
 
@@ -502,13 +501,15 @@ function Cards(props: ScreenProps & { data: ProcessData; stretch: Stretch | unde
   undoRef.current = undo;
   /**
    * The toast's Undo: the step back while it's still the last step, or once Process has closed, its changes from the undo
-   * history while they're its newest steps.
+   * history while they're its newest steps. left is what it hasn't undone yet, when one can't be saved and it's pressed again.
    */
-  const undoFromToast = async (entry: Entry) => {
+  const undoFromToast = async (entry: Entry, left?: HeldStep[]): Promise<void> => {
     if (live.current) return historyRef.current.at(-1) === entry ? undoRef.current() : undefined;
-    if (!entry.changes.length || pushed.current.at(-1) !== entry.changes.at(-1)) return;
-    for (let i = 0; i < entry.changes.length; i++) {
-      const outcome = await shared.undo({ showing: true });
+    if (!entry.changes.length || pushed.current.at(-1)?.change !== entry.changes.at(-1)) return;
+    const steps = left ?? pushed.current.flatMap(({ change, held }) => (held && entry.changes.includes(change) ? [held] : []));
+    for (let i = steps.length - 1; i >= 0; i--) {
+      const outcome = await shared.undo({ showing: true, step: steps[i] });
+      if (outcome.kind === 'failed') return toast.show(undoMessage(outcome), { undo: () => undoFromToast(entry, steps.slice(0, i + 1)) });
       if (outcome.kind !== 'done') return toast.show(undoMessage(outcome));
     }
   };

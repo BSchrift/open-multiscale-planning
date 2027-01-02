@@ -1,0 +1,1 @@
+You can now mark a block done from the notification that it's starting.

@@ -1,0 +1,1 @@
+Taking a day or time Capture finds in a name leaves your cursor and the keyboard where they were.

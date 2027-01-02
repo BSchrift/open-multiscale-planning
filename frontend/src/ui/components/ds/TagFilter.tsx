@@ -12,7 +12,7 @@ import { suggestTags } from '../../../core/tags';
 import type { TagColour, TagFilter as Filter } from '../../../core/tags';
 import type { LocalDate } from '../../../core/types';
 import { useOptionalNav } from '../../app/nav';
-import { PaneShown, useApp, useQuery, useStickyState, useToday } from '../../app/store';
+import { PaneShown, stickyNow, useApp, useQuery, useStickyState, useToday } from '../../app/store';
 import { Sheet } from '../Sheet';
 import { useKeepIn } from '../keepIn';
 import { useDialogFocus } from '../useDialogFocus';
@@ -321,12 +321,6 @@ export function liveOf(stored: unknown, today: string): Stored | null {
 }
 
 /**
- * The tag filter, kept on this device and never synced: every screen showing the slot shares it, until Show all or the
- * day changes. Given the tag list, a chosen tag no item has any more leaves it; with none left the filter turns off,
- * and the notice says so once. The tag list keeps a renamed tag's old name until its last item is renamed, so a rename
- * arriving over two pages of a pull doesn't flicker the filter off.
- */
-/**
  * The tags a screen's tag filter offers, with how many have each, which never hold the screen up: read once the screen's
  * own data is in, which `ready` says, and then only after a change to tags (queries.cachedTagList). Tags already read
  * are there from the first frame. Undefined until read, which useTagFilter takes as not known yet.
@@ -338,20 +332,45 @@ export function useFilterTags(ready: boolean): { tags: { tag: string; n: number 
   return useMemo(() => tags && { tags, known: tags.map((t) => t.tag) }, [tags]);
 }
 
+/**
+ * The tag filter, kept on this device and never synced: every screen showing the slot shares it, until Show all or the
+ * day changes. On a screen that lists the tags (`known`), once it has, a chosen tag no item has any more leaves it; with
+ * none left the filter turns off, and the notice says so once. The tag list keeps a renamed tag's old name until its last
+ * item is renamed, so a rename arriving over two pages of a pull doesn't flicker the filter off.
+ */
 export function useTagFilter(known?: readonly string[]): { filter: Filter | null; setFilter(filter: Filter | null): void; notice: string | null } {
+  const { db } = useApp();
   const today = useToday();
+  const shown = useContext(PaneShown) ?? true;
   const [stored, setStored] = useStickyState<Stored | null>('tagFilter', null);
   const [notice, setNotice] = useState<string | null>(null);
   const live = liveOf(stored, today);
 
+  // Checked against the tags as they are now, not `known`, which a screen hidden behind another read before a rename in
+  // Settings or its Undo. Both write the rename first and then set the filter, at once, so a read begun after the write
+  // comes back to the new filter: what's checked is the filter as stored by then, not as it was when the read began.
   useEffect(() => {
-    if (!known || !live) return;
-    const kept = live.tags.filter((tag) => known.includes(tag));
-    if (kept.length === live.tags.length) return;
-    if (kept.length) return setStored({ ...live, tags: kept });
-    setStored(null);
-    setNotice(`No item has ${tagsNamed(live)} any more, so every item shows again.`);
-  }, [known, live, setStored]);
+    if (!known || !live || !shown) return;
+    let over = false;
+    const check = async () => {
+      await cachedTagList(db);
+      // Changed while it was read, so read once more. Changed again, as in a long sync, it's left to the next change.
+      if (!over && !heldTagList(db)) await cachedTagList(db);
+      const now = heldTagList(db);
+      const latest = liveOf(stickyNow<unknown>('tagFilter', null), today);
+      if (over || !now || !latest) return;
+      const kept = latest.tags.filter((tag) => now.some((t) => t.tag === tag));
+      if (kept.length === latest.tags.length) return;
+      if (kept.length) return setStored({ ...latest, tags: kept });
+      setStored(null);
+      setNotice(`No item has ${tagsNamed(latest)} any more, so every item shows again.`);
+    };
+    // The screen's own read of the tags reports a failure; the filter stays as it is.
+    check().catch(() => undefined);
+    return () => {
+      over = true;
+    };
+  }, [known, live, shown, db, today, setStored]);
 
   const setFilter = useCallback(
     (next: Filter | null) => {

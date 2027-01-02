@@ -33,6 +33,7 @@ import { useDrawn } from '../../../app/drawn';
 import { useNav } from '../../../app/nav';
 import { useApp, useMutation, useQuery } from '../../../app/store';
 import { undoMessage, useUndoHistory } from '../../../app/undoHistory';
+import type { HeldStep } from '../../../app/undoHistory';
 import { isTaskBlock } from '../../../components/blocks/describe';
 import { KeepAsk } from '../../../components/editors/KeepAsk';
 import { useBothAsk } from '../../../components/blocks/BothAsk';
@@ -177,11 +178,13 @@ export function ScheduleStep(props: ScheduleStepProps) {
       const show = (message: string, undo?: () => unknown, stay = false) => setFlash({ text: message, ...(undo ? { undo } : {}), stay, key: ++flashes.current });
       if (o?.step && history) {
         history.push({ ...o.step, words: o.step.words ?? text });
-        const undo = async () => {
-          const outcome = await history.undo({ showing: true });
-          if (outcome.kind !== 'done') show(undoMessage(outcome));
+        const undo = async (step?: HeldStep) => {
+          const outcome = await history.undo({ showing: true, step });
+          // Tried again it's the one that failed, as a change can have come since.
+          if (outcome.kind === 'failed') show(undoMessage(outcome), () => undo(outcome.step), fromKeys.current);
+          else if (outcome.kind !== 'done') show(undoMessage(outcome));
         };
-        show(text, undo, fromKeys.current);
+        show(text, () => undo(), fromKeys.current);
       } else show(text, o?.undo);
     },
     [history, fromKeys],

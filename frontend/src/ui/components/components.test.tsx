@@ -167,6 +167,55 @@ describe('Toast', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     expect(await screen.findByText("Can't undo: Paint the shed changed since.")).toBeInTheDocument();
     expect(await title()).toBe('Paint the shed');
+
+    // One that can't be saved has Undo again, as a phone has no other way to try.
+    await userEvent.click(screen.getByText('rename'));
+    await screen.findByText('Renamed to Paint the gate.');
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(platform.db, 'transaction').mockRejectedValueOnce(new Error('The disk is full'));
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(await screen.findByText("Couldn't undo. Try again.")).toBeInTheDocument();
+    expect(await title()).toBe('Paint the gate');
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(async () => expect(await title()).toBe('Paint the shed'));
+  });
+
+  it('tries the Undo that failed again, and not a change made while it was failing', async () => {
+    const platform = await createTestPlatform();
+    const clock = fixedClock(0);
+    for (const id of ['a', 'b']) await transact(platform.db, clock, (w) => w.create('task', { kind: 'inbox', title: `${id} before` }, id));
+    const titles = async () => Promise.all(['a', 'b'].map(async (id) => (await getRecord(platform.db, 'task', id))?.title));
+    function Renames() {
+      const toast = useToast();
+      const rename = async (id: string) => {
+        const rec = await transact(platform.db, clock, async (w) => recorded(w.sql, await applyPlanChange(w, { writes: [{ type: 'task', id, fields: { title: `${id} after` } }] })));
+        toast.show(`Renamed ${id}.`, { step: { name: 'Rename', subject: { type: 'task', id }, ...rec } });
+      };
+      return ['a', 'b'].map((id) => (
+        <button key={id} onClick={() => void rename(id)}>
+          {id}
+        </button>
+      ));
+    }
+    render(
+      <AppProvider platform={platform} clock={clock}>
+        <ToastProvider>
+          <Renames />
+        </ToastProvider>
+      </AppProvider>,
+    );
+    await userEvent.click(screen.getByText('a'));
+    await screen.findByText('Renamed a.');
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    let fail = () => {};
+    vi.spyOn(platform.db, 'transaction').mockImplementationOnce(() => new Promise((_, reject) => (fail = () => reject(new Error('The disk is full')))));
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await userEvent.click(screen.getByText('b'));
+    await screen.findByText('Renamed b.');
+    act(() => fail());
+    await screen.findByText("Couldn't undo. Try again.");
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(async () => expect(await titles()).toEqual(['a before', 'b after']));
   });
 
   it('goes away on its own', async () => {

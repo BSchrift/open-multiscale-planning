@@ -41,6 +41,7 @@ export const REMINDER_ACTION = {
 const A = REMINDER_ACTION;
 const START_ACTIONS: ReminderAction[] = [
   { id: A.start, title: 'Start' },
+  { id: A.taskFinished, title: 'Mark done' },
   { id: A.nextBlock, title: 'Do next block instead' },
 ];
 const CHECK_IN_ACTIONS: ReminderAction[] = [

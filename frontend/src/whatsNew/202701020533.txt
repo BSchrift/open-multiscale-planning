@@ -1,0 +1,1 @@
+If an Undo can't be saved, the app now says so, and you can try it again.

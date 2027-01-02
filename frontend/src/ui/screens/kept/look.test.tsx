@@ -172,9 +172,9 @@ describe('opened by its tutorial', () => {
   it('starts at the Inbox whatever there is to change, and a look round records nothing, Look back included', async () => {
     const t = await plan(some, tour);
     await waitFor(() => expect(step()).toBe('2. Inbox, nothing to decide'));
+    // The tutorial's first card is for the Inbox, and waits while Look back shows. It has its place once the step has drawn.
+    await waitFor(() => expect(document.querySelector('[data-tour="week-steps"]')).not.toBeNull());
     const before = await written(t);
-    // The tutorial's first card is for the Inbox, and waits while Look back shows.
-    expect(document.querySelector('[data-tour="week-steps"]')).not.toBeNull();
     await userEvent.click(screen.getByRole('button', { name: /^1\. Look back/ }));
     expect(await row('Stretch')).toBeVisible();
     expect(document.querySelector('[data-tour="week-steps"]')).toBeNull();
@@ -261,6 +261,18 @@ describe('a row dealt with', () => {
     expect(line('Stretch')).toHaveTextContent('Not kept');
     expect(screen.getByRole('heading', { name: 'Look back' })).toHaveFocus();
     expect((await read(t, 'Stretch'))?.kept_as_is_at).toBe('2026-11-18T20:05:00Z');
+  });
+
+  it('says when its Undo can’t be saved, and keeps it to press again', async () => {
+    const t = await plan(some);
+    await userEvent.click(await screen.findByRole('button', { name: 'Keep it as it is, Stretch' }));
+    await undo('Stretch');
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(t.db, 'transaction').mockRejectedValueOnce(new Error('The disk is full'));
+    await userEvent.click(await undo('Stretch'));
+    expect(await screen.findByText("Couldn't undo. Try again.")).toBeVisible();
+    await userEvent.click(await undo('Stretch'));
+    await waitFor(async () => expect((await read(t, 'Stretch'))?.kept_as_is_at).toBeNull());
   });
 
   it('syncs before its Undo once its change is older than a toast, as Cmd+Z does', async () => {

@@ -418,6 +418,30 @@ describe('reminders', () => {
     expect((await getRecord(t.db, 'time_block', 'b1'))?.ended_at).toBeFalsy();
   });
 
+  it("a start's Mark done, pressed as the block starts, finishes the task and frees its time, with Undo", async () => {
+    const t = await open({ initial: { area: 'week', params: {} } });
+    t.clock.set(at(15));
+    await respond(t, REMINDER_ACTION.taskFinished, 'start');
+    await waitFor(async () => expect((await getRecord(t.db, 'task', 't1'))?.done_at).toBe(at(15)));
+    expect((await getRecord(t.db, 'time_block', 'b1'))?.ended_at).toBe(at(15));
+    const toast = (await screen.findByText('Marked Write the report done.')).closest('.toast') as HTMLElement;
+    expect(screen.queryByRole('region', { name: 'Today' })).toBeNull();
+    await act(async () => within(toast).getByRole('button', { name: 'Undo' }).click());
+    await waitFor(async () => expect((await getRecord(t.db, 'task', 't1'))?.done_at).toBeFalsy());
+    expect((await getRecord(t.db, 'time_block', 'b1'))?.ended_at).toBeFalsy();
+    expect((await getRecord(t.db, 'block_outcome', outcomeId('b1')))?.deleted_at).toBeTruthy();
+  });
+
+  it("a start's Mark done that reaches the app just before the block starts keeps the block, ended at its start", async () => {
+    const t = await open();
+    t.clock.set(at(14, 59));
+    await respond(t, REMINDER_ACTION.taskFinished, 'start');
+    await waitFor(async () => expect((await getRecord(t.db, 'task', 't1'))?.done_at).toBeTruthy());
+    const block = await getRecord(t.db, 'time_block', 'b1');
+    expect(block?.cancelled).toBeFalsy();
+    expect(block?.ended_at).toBe(at(15));
+  });
+
   it("a check-in's Mark done tapped after the block ended finishes the task as of the block's end", async () => {
     const t = await open();
     t.clock.set(at(16, 5));
@@ -530,7 +554,22 @@ describe('reminders', () => {
       expect((await getRecord(t.db, 'time_block', 'b1'))?.ended_at).toBe(at(15, 10));
     });
 
-    it('Mark done, which it never offers, logs nothing and opens Today', async () => {
+    it("its start's Mark done logs all its time, as it was done before", async () => {
+      const t = await open({ seed: practice });
+      t.clock.set(at(15));
+      await respond(t, REMINDER_ACTION.taskFinished, 'start');
+      await waitFor(async () => expect(await getRecord(t.db, 'block_outcome', outcomeId('b1'))).toMatchObject({ result: 'done', logged_min: 60 }));
+    });
+
+    it.each(['start', 'check_in'] as const)("Mark done on its %s, pressed after its time, logs all of it", async (kind) => {
+      const t = await open({ seed: practice });
+      t.clock.set(at(16, 30));
+      await respond(t, REMINDER_ACTION.taskFinished, kind);
+      await waitFor(async () => expect(await getRecord(t.db, 'block_outcome', outcomeId('b1'))).toMatchObject({ result: 'done', logged_min: 60 }));
+      expect(await screen.findByText('Marked Piano practice done.')).toBeVisible();
+    });
+
+    it('Mark done, which its end never offers, logs nothing and opens Today', async () => {
       const t = await open({ seed: practice, initial: { area: 'week', params: {} } });
       t.clock.set(at(16, 1));
       await respond(t, REMINDER_ACTION.taskFinished);

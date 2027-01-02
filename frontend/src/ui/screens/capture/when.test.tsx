@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { localToInstant } from '../../../core/dates';
@@ -248,11 +248,26 @@ describe.each(['desktop', 'phone'] as const)('Capture with a day and time, on %s
     expect(screen.queryByText(/Overlaps/)).toBeNull();
   });
 
-  it('a clash already there as the row opens is in what focus reads, on the phone’s line as on Starts at', async () => {
+  it('a day and time taken while typing stays in the name, and its line is said with any clash', async () => {
+    await open();
+    await userEvent.type(field(), 'Call the bank at 2');
+    await userEvent.click(await screen.findByRole('button', { name: 'Add this day and time: Today, 2pm' }));
+    await waitFor(() => expect(starts().value).toBe('14:00'));
+    expect(field()).toHaveValue('Call the bank');
+    // The row's own status line, beside the one that says the name changed.
+    await waitFor(() => expect(document.querySelector('.sr[role="status"]')).toHaveTextContent('Today, 2pm to 2:30pm. Overlaps Team sync by 30m.'));
+    await waitFor(() => expect(heard()).toHaveTextContent('Today, 2pm added. Name changed to Call the bank.'), { timeout: 2000 });
+    expect(field()).toHaveFocus();
+  });
+
+  it('a clash already there as the row opens is in what focus reads once the name doesn’t have it, on the phone’s line as on Starts at', async () => {
     await open();
     const seen = descriptionsOnFocus();
     await userEvent.type(field(), 'Call the bank at 2');
-    await userEvent.click(await screen.findByRole('button', { name: 'Add this day and time: Today, 2pm' }));
+    // From the keyboard, or on a phone with its keyboard closed.
+    const offer = await screen.findByRole('button', { name: 'Add this day and time: Today, 2pm' });
+    act(() => offer.focus());
+    await userEvent.keyboard('{Enter}');
     const focused = layout === 'desktop' ? starts : () => screen.getByText('Today, 2pm to 2:30pm').closest('p')!;
     await waitFor(() => expect(focused()).toHaveFocus());
     expect(seen.at(-1)).toContain('Overlaps Team sync by 30m.');
@@ -733,10 +748,23 @@ describe.each(['desktop', 'phone'] as const)('Capture with a day and time, on %s
       expect(addTime()).toBeVisible();
       expect(slider()).toHaveAttribute('aria-valuetext', 'No estimate');
       expect(field()).toHaveValue('Call mum');
-      // On desktop Enter on Day would open its calendar, so focus is in the name, where it saves. A phone opens its calendar
-      // over the sheet for a date field in focus, and this one is filled in already, so it goes on to Add time.
-      await waitFor(() => expect(layout === 'desktop' ? field() : addTime()).toHaveFocus());
+      // Taken while typing, it's still in the name, to type on or save.
+      await waitFor(() => expect(field()).toHaveFocus());
       await waitFor(() => expect(heard()).toHaveTextContent('Fri Dec 4 added. Name changed to Call mum.'), { timeout: 2000 });
+    });
+
+    it('a day, or a deadline, taken with the name out of focus goes on to Add time or its line on a phone, where a date field opens its calendar', async () => {
+      await open();
+      for (const [words, name, to] of [
+        ['Call mum on Friday', 'Add this day and time: Fri Dec 4', addTime],
+        [' by Friday', 'Add this deadline: Due Fri Dec 4', () => screen.getByText('Due Fri Dec 4').closest('p')!],
+      ] as const) {
+        await userEvent.type(field(), words);
+        const offer = await screen.findByRole('button', { name });
+        act(() => offer.focus());
+        await userEvent.keyboard('{Enter}');
+        await waitFor(() => expect(layout === 'desktop' ? field() : to()).toHaveFocus());
+      }
     });
 
     it('offers nothing for words it doesn’t know, nor for a repeat', async () => {
@@ -755,8 +783,8 @@ describe.each(['desktop', 'phone'] as const)('Capture with a day and time, on %s
       expect(screen.queryByLabelText('Day')).toBeNull();
       expect(screen.getByText('Due Fri Dec 4')).toBeVisible();
       expect(field()).toHaveValue('Renew the car insurance');
-      // On a phone the line, which VoiceOver reads, as a day and time's is: a date field in focus opens a calendar over Save.
-      await waitFor(() => expect(layout === 'phone' ? screen.getByText('Due Fri Dec 4').closest('p') : field()).toHaveFocus());
+      await waitFor(() => expect(field()).toHaveFocus());
+      await waitFor(() => expect(heard()).toHaveTextContent('Due Fri Dec 4 added. Name changed to Renew the car insurance.'), { timeout: 2000 });
       await userEvent.click(screen.getByRole('button', { name: 'Clear deadline' }));
       expect(field()).toHaveValue('Renew the car insurance by Friday');
       await userEvent.click(await screen.findByRole('button', { name: 'Add this deadline: Due Fri Dec 4' }));

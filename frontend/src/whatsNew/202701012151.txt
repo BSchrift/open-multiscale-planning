@@ -1,0 +1,1 @@
+On iPhone, Save under a description in Process stays in sight as the keyboard closes.

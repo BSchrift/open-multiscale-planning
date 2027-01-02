@@ -53,6 +53,24 @@ async function keyboardUp(page: Page): Promise<number> {
   return top;
 }
 
+/** The keyboard put away by its bar's Done, which takes the cursor from the field with it. */
+async function keyboardDown(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    (document.activeElement as HTMLElement).blur();
+    delete (window.visualViewport as { height?: number }).height;
+    window.visualViewport!.dispatchEvent(new Event('resize'));
+    document.getElementById('standin-keyboard')!.remove();
+  });
+}
+
+/** Where a press in an element's middle lands: on it, or on what's over it. */
+const pressed = (control: Locator) =>
+  control.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return el.contains(hit) ? 'itself' : (hit?.closest('button, input, [class]')?.outerHTML.slice(0, 80) ?? 'nothing');
+  });
+
 /** The sheet sits on the keyboard with its top on the screen, and a tap on each control, clear above it, reaches it. */
 async function inReach(sheet: Locator, top: number, controls: Locator[]): Promise<void> {
   // A popup rises as it opens (task.css), and on a busy runner it was still rising when its buttons were measured, so
@@ -141,6 +159,40 @@ test("the task popup's Save and Cancel stay above the keyboard, with its name on
   const top = await keyboardUp(page);
   await page.screenshot({ path: info.outputPath('task-popup.png') });
   await inReach(popup, top, [popup.getByRole('button', { name: 'Rename Feed the starter' }), popup.getByRole('button', { name: 'Save' }), popup.getByRole('button', { name: 'Cancel' })]);
+});
+
+// On iOS 26 the keyboard bar's Next skips a field something covers, and stayed in Address, so a link's name went on its end.
+test("a link's two fields both show above the task popup's buttons once the keyboard is up", async ({ page }, info) => {
+  await openProject(page);
+  await page.getByRole('button', { name: 'Feed the starter', exact: true }).click();
+  const popup = page.getByRole('dialog', { name: 'Feed the starter' });
+  await popup.getByRole('button', { name: 'Add link' }).click();
+  await expect(popup.getByLabel('Address')).toBeFocused();
+  const top = await keyboardUp(page);
+  await page.screenshot({ path: info.outputPath('add-link.png') });
+  await expect.poll(() => pressed(popup.getByLabel('Name (optional)'))).toBe('itself');
+  await inReach(popup, top, [popup.getByLabel('Address'), popup.getByLabel('Name (optional)'), popup.getByRole('button', { name: 'Save' })]);
+});
+
+// The bar steps aside while the keyboard is up, and came back over them.
+test("Process's Save and Cancel under a description stay in sight as the keyboard goes and the bar comes back", async ({ page }, info) => {
+  // An iPhone 13 Pro's screen between its status bar and its home indicator, where the bar holds the whole decision.
+  await page.setViewportSize({ width: 390, height: 763 });
+  await nav(page).getByRole('button', { name: 'Inbox, 3 to sort' }).click();
+  await page.getByRole('button', { name: 'Process 3 items' }).click();
+  const card = page.getByRole('dialog', { name: 'Process Inbox' });
+  await card.getByRole('button', { name: 'Add details' }).click();
+  await page.getByRole('dialog', { name: 'Add details' }).getByRole('button', { name: 'Description' }).click();
+  const description = card.getByRole('textbox', { name: 'Description' });
+  await expect(description).toBeFocused();
+  await keyboardUp(page);
+  await page.keyboard.type('Ask about the rate');
+  await keyboardDown(page);
+  await expect(card.getByRole('button', { name: /^Where it goes/ })).toBeVisible();
+  await page.screenshot({ path: info.outputPath('process-description.png') });
+  for (const name of ['Save', 'Cancel']) await expect.poll(() => pressed(card.getByRole('button', { name, exact: true }))).toBe('itself');
+  await card.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(card.getByText('Ask about the rate')).toBeVisible();
 });
 
 test("the note popup's Save and Cancel stay above the keyboard, with its name on the screen", async ({ page }, info) => {

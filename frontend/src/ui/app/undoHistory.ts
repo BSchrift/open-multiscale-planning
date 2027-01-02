@@ -59,7 +59,7 @@ export type UndoOutcome =
   | { kind: 'done'; redo: boolean; step: UndoStep }
   | { kind: 'refused'; redo: boolean; reason: Refusal; title: string | null }
   | { kind: 'empty'; redo: boolean }
-  | { kind: 'failed'; redo: boolean };
+  | { kind: 'failed'; redo: boolean; step: HeldStep };
 
 /** What the toast says after an undo or a redo. */
 export function undoMessage(outcome: UndoOutcome): string {
@@ -118,7 +118,7 @@ export function createUndoHistory(deps: { db: Db; clock: Clock; sync: () => Prom
       // Back where it was, but for one that was never in the history. A change since has begun a new redo list, and emptying it both.
       if (at >= 0) list.splice(at, 0, step);
       tell();
-      return { kind: 'failed', redo };
+      return { kind: 'failed', redo, step };
     }
     if (result.refused) {
       tell();
@@ -171,7 +171,7 @@ export function createUndoHistory(deps: { db: Db; clock: Clock; sync: () => Prom
       tell();
       return undos.at(-1);
     },
-    undo: (options: { showing?: boolean; step?: HeldStep } = {}) => inTurn(false, options.showing, options.step),
+    undo: (options: { showing?: boolean; step?: HeldStep | undefined } = {}) => inTurn(false, options.showing, options.step),
     redo: () => inTurn(true),
     /** The names of the next undo and redo, for the Mac's Edit menu and the iPad's. */
     next: () => ({ undo: undos.at(-1)?.name ?? null, redo: redos.at(-1)?.name ?? null }),

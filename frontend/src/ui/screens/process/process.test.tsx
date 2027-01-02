@@ -1502,6 +1502,36 @@ describe('Once Process closes', () => {
     expect((await task(t.db, 'i1'))?.kind).toBe('inbox');
     expect(t.history.next()).toEqual({ undo: null, redo: 'Add project' });
   });
+
+  it('closed, that toast’s Undo that can’t be saved can be pressed again, for what it hadn’t undone and nothing older', async () => {
+    const t = await renderInApp(<Closable />, {
+      seed: async (w) => {
+        await w.create('objective', { title: 'Keep the house', state: 'active' }, 'g1');
+        await w.create('task', { kind: 'inbox', title: 'Call the bank' }, 'i1');
+        await w.create('task', { kind: 'inbox', title: 'Buy a lamp' }, 'i2');
+      },
+    });
+    await screen.findByRole('heading', { name: 'Call the bank' });
+    await userEvent.click(btn('Mark done'));
+    await screen.findByRole('heading', { name: 'Buy a lamp' });
+    await newProject('Japan trip');
+    await userEvent.click(await within(card()).findByRole('button', { name: 'Add to Japan trip' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Process Inbox' })).toBeNull());
+    fireEvent.pointerDown(document.querySelector('.clearveil')!);
+    fireEvent.click(document.querySelector('.clearveil')!, { detail: 1 });
+    await waitFor(() => expect(toast()).toHaveTextContent('Added Buy a lamp to Japan trip.'));
+    const [project] = await t.db.all<{ id: string }>("SELECT id FROM project WHERE title = 'Japan trip'");
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const real = t.db.transaction.bind(t.db);
+    vi.spyOn(t.db, 'transaction').mockImplementationOnce(real).mockRejectedValueOnce(new Error('The disk is full'));
+    await userEvent.click(toastUndo());
+    await waitFor(() => expect(toast()).toHaveTextContent("Couldn't undo. Try again."));
+    expect((await task(t.db, 'i2'))?.kind).toBe('inbox');
+    expect((await getRecord(t.db, 'project', project!.id))?.deleted_at).toBeFalsy();
+    await userEvent.click(toastUndo());
+    await waitFor(async () => expect((await getRecord(t.db, 'project', project!.id))?.deleted_at).toBeTruthy());
+    expect((await task(t.db, 'i1'))?.done_at).toBeTruthy();
+  });
 });
 
 describe('Adding a project from the picker', () => {

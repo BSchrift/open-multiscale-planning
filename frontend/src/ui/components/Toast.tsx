@@ -13,7 +13,7 @@ import { createContext, useContext, useEffect, useId, useLayoutEffect, useMemo, 
 import type { ReactNode, RefObject } from 'react';
 import { fadeAway } from '../app/motion';
 import { TOAST_UNDO_MS, undoMessage, useUndoHistory } from '../app/undoHistory';
-import type { UndoStep } from '../app/undoHistory';
+import type { HeldStep, UndoStep } from '../app/undoHistory';
 import { escFree, onLastEsc } from '../app/lastEsc';
 import { useTour } from '../tour/needed';
 import { DoneCheck } from './ds/DoneCheck';
@@ -203,11 +203,12 @@ export function ToastProvider(props: { children: ReactNode }) {
       if (!step || !history) return undo;
       history.push({ ...step, words: step.words ?? message });
       // Its change is the newest step, so this is the same as Cmd+Z while it shows.
-      const run = async () => {
-        const outcome = await history.undo({ showing: true });
-        if (outcome.kind !== 'done') say(undoMessage(outcome), outcome.kind === 'failed' ? { undo: run } : {});
+      const run = async (step?: HeldStep) => {
+        const outcome = await history.undo({ showing: true, step });
+        // Tried again it's the one that failed, as a change can have come since.
+        if (outcome.kind !== 'done') say(undoMessage(outcome), outcome.kind === 'failed' ? { undo: () => run(outcome.step) } : {});
       };
-      return run;
+      return () => run();
     };
     const show: ToastApi['show'] = (message, { step, ...options } = {}) => {
       const undo = undoOf(message, { ...options, ...(step ? { step } : {}) }, show);

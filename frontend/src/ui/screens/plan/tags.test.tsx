@@ -66,6 +66,13 @@ describe.each(['desktop', 'phone'] as const)('planning ahead, on %s', (layout) =
     expect(processButton(layout, 'Process these 2, tagged errands')).toHaveTextContent(/^Process these 2$/);
   });
 
+  it('turns the filter off when no item has its tag, and says so', async () => {
+    filtered({ tags: ['gone'], match: 'any' });
+    await open(layout, 'inbox', 2);
+    expect((await screen.findAllByText('No item has #gone any more, so every item shows again.'))[0]).toBeVisible();
+    expect(names()).toHaveLength(3);
+  });
+
   it('says so when nothing in the Inbox has the tag', async () => {
     filtered({ tags: ['kitchen'], match: 'any' });
     await open(layout, 'inbox', 2);

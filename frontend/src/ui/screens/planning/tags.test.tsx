@@ -132,6 +132,17 @@ async function picked(w: Writer) {
   await w.create('practice', { title: 'Morning stretch', target_min: 30, per: 'day', days: [1, 2], preferred_times: [7 * 60], state: 'active' }, 'pr');
 }
 
+it.each([
+  ['the Inbox step', 0, seed],
+  ['Pick tasks', 1, seed],
+  ['Schedule', 2, picked],
+] as const)('%s turns the filter off when no item has its tag, and says so', async (_, step, seeded) => {
+  filtered({ tags: ['gone'], match: 'any' });
+  await openPlanning({ step, seed: seeded, zone: 'America/Chicago' });
+  expect((await screen.findAllByText('No item has #gone any more, so every item shows again.'))[0]).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Filter by tag, showing all' })).toBeVisible();
+});
+
 describe.each(['desktop', 'phone'] as const)('Schedule, on %s', (layout) => {
   it('puts the slot at the top, and with a tag chosen places only the picked tasks that have it', async () => {
     filtered({ tags: ['errands'], match: 'any' });

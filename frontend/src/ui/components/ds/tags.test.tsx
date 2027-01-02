@@ -1,14 +1,15 @@
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { useLayoutEffect, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { SQL } from '../../../core/queries';
 import { tagColour } from '../../../core/tags';
 import type { TagFilter as Filter } from '../../../core/tags';
 import { renderInApp } from '../../app/testing';
 import { MAX_TAGS } from '../../../core/tags';
-import { nothingTagged, TagField, TagFills, TagFilter, TagPill, TagPills, useTagFilter } from '.';
+import { nothingTagged, TagField, TagFills, TagFilter, TagPill, TagPills, useFilterTags, useTagFilter } from '.';
 
 afterEach(() => {
   cleanup();
@@ -550,26 +551,61 @@ describe('useTagFilter', () => {
   });
 
   it('drops a chosen tag no item has any more, and turns off, saying so once, when none is left', async () => {
-    function Pruned() {
-      const [known, setKnown] = useState(['errands', 'town']);
-      return (
-        <>
-          <Screen name="Inbox" known={known} />
-          <button type="button" onClick={() => setKnown(['errands'])}>
-            Rename town away
-          </button>
-          <button type="button" onClick={() => setKnown(['calls'])}>
-            Delete errands
-          </button>
-        </>
-      );
+    function Listing() {
+      return <Screen name="Inbox" known={useFilterTags(true)?.known} />;
     }
-    await renderInApp(<Pruned />);
+    const t = await renderInApp(<Listing />, { seed: (w) => w.create('task', { kind: 'inbox', title: 'Post office', tags: ['errands', 'town'] }, 'i1') });
+    const tag = (tags: string[]) => act(() => t.write((w) => w.setMany([{ type: 'task', id: 'i1', fields: { tags } }])));
     await userEvent.click(screen.getByRole('button', { name: 'Choose' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Rename town away' }));
-    expect(shows('Inbox')).toBe('any: errands');
-    await userEvent.click(screen.getByRole('button', { name: 'Delete errands' }));
-    expect(shows('Inbox')).toBe('all');
+    await tag(['errands']);
+    await waitFor(() => expect(shows('Inbox')).toBe('any: errands'));
+    await tag(['calls']);
+    await waitFor(() => expect(shows('Inbox')).toBe('all'));
     expect(screen.getByText('No item has #errands any more, so every item shows again.')).toBeTruthy();
+  });
+
+  it.each<[string, Filter | null]>([
+    ['any: calls', { tags: ['calls'], match: 'any' }],
+    ['all', null],
+  ])('keeps to %s, chosen while the tags were being read', async (chosen, next) => {
+    let choose!: (filter: Filter | null) => void;
+    function Listing(props: { known?: string[] }) {
+      choose = useTagFilter().setFilter;
+      return <Screen name="Inbox" {...props} />;
+    }
+    const t = await renderInApp(<Listing known={['errands', 'calls']} />, { seed: (w) => w.create('task', { kind: 'inbox', title: 'Post office', tags: ['errands', 'calls'] }, 'i1') });
+    const all = t.db.all.bind(t.db);
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const reading = vi.spyOn(t.db, 'all').mockImplementation(async (sql, params) => {
+      const rows = await all(sql, params);
+      if (sql === SQL.tagList) await held;
+      return rows as never;
+    });
+    await userEvent.click(screen.getByRole('button', { name: 'Choose' }));
+    expect(reading).toHaveBeenCalledWith(SQL.tagList);
+    // The read comes back before the screen has drawn the new choice.
+    await act(async () => {
+      choose(next);
+      release();
+      await new Promise((resolve) => setTimeout(resolve));
+    });
+    expect(shows('Inbox')).toBe(chosen);
+  });
+
+  it('reads the tags once more at most when changes keep landing as it reads them', async () => {
+    const t = await renderInApp(<Screen name="Inbox" known={['errands', 'town']} />);
+    const all = t.db.all.bind(t.db);
+    let reads = 0;
+    vi.spyOn(t.db, 'all').mockImplementation(async (sql, params) => {
+      const rows = await all(sql, params);
+      // A page of a long sync, ten in all.
+      if (sql === SQL.tagList && ++reads <= 10) t.db.notifyChanged({ source: 'remote', ids: ['i1'] });
+      return rows as never;
+    });
+    await userEvent.click(screen.getByRole('button', { name: 'Choose' }));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(reads).toBe(2);
+    expect(shows('Inbox')).toBe('any: errands town');
   });
 });

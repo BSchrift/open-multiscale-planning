@@ -27,7 +27,8 @@ let touched = performance.now();
 const touch = (event: Event) => {
   if (!(event.target instanceof Element && event.target.closest('.tour'))) touched = performance.now();
 };
-for (const type of ['pointerdown', 'keydown']) window.addEventListener(type, touch, true);
+// A screen reader, or what's pasted or dictated, may come with no press or key.
+for (const type of ['pointerdown', 'keydown', 'click', 'input']) window.addEventListener(type, touch, true);
 /** The tour is about to press something for them. */
 export const presses = () => void (touched = performance.now());
 

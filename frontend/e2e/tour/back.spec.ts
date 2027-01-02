@@ -2,7 +2,7 @@
 // moves through the tutorial, and changes nothing.
 
 import { expect, test } from '../platform';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { HISTORY } from '../../src/core/history-testing';
 import { voice } from '../../src/ui/tour/words';
 import { openSeeded, planStretch, startPlanningOnToday } from '../seed';
@@ -270,18 +270,21 @@ test('goes back from planning a week just opened, and on to the same week', asyn
   expect(((await kept(page)) as { written: unknown }).written).toEqual((before as { written: unknown }).written);
 });
 
-test("has no Back out of planning once something's been done there, and keeps the week they were on", async ({ page }, info) => {
-  await partWay(page, ['hours', 'mind'], ITEM);
-  await planNext(page, info.project.name === 'phone');
-  await through(page);
-  await page.getByRole('button', { name: 'Next week' }).click();
-  await expect(dates(page)).toHaveText('Nov 16 to 22');
-  await step(page, 'Pick');
-  await at(page, 'pick-list');
-  expect(await along(page, 'back', 'week-steps')).toEqual(['inbox-process', 'week-steps']);
-  await expect(back(page)).toHaveCount(0);
-  await expect(dates(page)).toHaveText('Nov 16 to 22');
-});
+// A screen reader may press a button with nothing but its click.
+for (const by of ['hand', 'click alone'])
+  test(`has no Back out of planning once something's been done there by ${by}, and keeps the week they were on`, async ({ page }, info) => {
+    await partWay(page, ['hours', 'mind'], ITEM);
+    await planNext(page, info.project.name === 'phone');
+    await through(page);
+    const press = (button: Locator) => (by === 'hand' ? button.click() : button.evaluate((el: HTMLElement) => el.click()));
+    await press(page.getByRole('button', { name: 'Next week' }));
+    await expect(dates(page)).toHaveText('Nov 16 to 22');
+    await press(page.getByRole('navigation', { name: 'Planning steps' }).getByRole('button', { name: /Pick/ }));
+    await at(page, 'pick-list');
+    expect(await along(page, 'back', 'week-steps')).toEqual(['inbox-process', 'week-steps']);
+    await expect(back(page)).toHaveCount(0);
+    await expect(dates(page)).toHaveText('Nov 16 to 22');
+  });
 
 test('closed by the browser on its first card after going back, shows the rest as each is come to', async ({ page }, info) => {
   await used(page, info.project.name === 'phone');

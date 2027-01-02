@@ -54,6 +54,14 @@ jobs:
         working-directory: infrastructure
       - run: npm ci --ignore-scripts
         working-directory: frontend
+      - if: endsWith(matrix.run.suite, '-ab')
+        run: |
+          git fetch -q --depth=1 origin "$BEFORE"
+          git worktree add -q --detach "$RUNNER_TEMP/before" FETCH_HEAD
+          (cd "$RUNNER_TEMP/before/infrastructure" && npm ci)
+          (cd "$RUNNER_TEMP/before/frontend" && npm ci --ignore-scripts)
+        env:
+          BEFORE: dev-process
       - name: Time it
         run: |
           nproc
@@ -70,6 +78,13 @@ jobs:
               infra) make test-infra >"$log" 2>&1 || code=$? ;;
               integration) make test-integration >"$log" 2>&1 || code=$? ;;
               backend) make test-backend >"$log" 2>&1 || code=$? ;;
+              infra-ab | integration-ab)
+                target="test-${SUITE%-ab}"
+                (cd "$RUNNER_TEMP/before" && make "$target") >"$log.before" 2>&1 || echo "before failed: $?"
+                echo "RESULT $SUITE run $i: before, $(echo "$(date +%s.%N) - $start" | bc | cut -d. -f1) s"
+                start=$(date +%s.%N)
+                make "$target" >"$log" 2>&1 || code=$?
+                ;;
               race)
                 (cd backend && go test -race -count=1 ./...) >"$log" 2>&1 || code=$?
                 (cd config && go test -race -count=1 ./...) >>"$log" 2>&1 || code=$?

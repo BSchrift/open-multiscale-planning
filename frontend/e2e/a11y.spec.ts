@@ -362,6 +362,11 @@ for (const scheme of ['light', 'dark'] as const) {
     await check(page, "Make it a…'s projects");
     await page.keyboard.press('Escape');
     await sheet.locator('.capmake').press('Enter');
+    await row('Note').press('Enter');
+    await expect(sheet.getByText('Leaves out')).toBeVisible();
+    await screenStill(page);
+    await check(page, 'A note in Capture');
+    await sheet.locator('.capmake').press('Enter');
     await row('Project').press('Enter');
     await expect(sheet.getByText('Leaves out')).toBeVisible();
     await sheet.getByRole('button', { name: 'Change dates' }).press('Enter');

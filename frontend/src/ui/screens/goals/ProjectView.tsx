@@ -47,9 +47,9 @@ import { ProjectProgress } from './ProjectTimeline';
 import { Button, Fold, nothingTagged, TagFilter, useTagFilter } from '../../components/ds';
 import { Icon } from '../../components/ds/Icon';
 import { TagPills } from '../../components/ds/TagPill';
-import { homeKey } from '../notes/HomePicker';
+import { homeKey } from '../notes/homes';
 import { HomeNotes, NoteList, useNotes } from '../notes/NoteList';
-import type { HomeOption } from '../notes/HomePicker';
+import type { HomeOption } from '../notes/homes';
 import { NewNote } from '../notes/NotePopup';
 import { useFocusLanding } from '../../components/useFocusLanding';
 

@@ -21,7 +21,7 @@ import { useApp, useMutation, useQuery } from '../../app/store';
 import { useToast } from '../../components/Toast';
 import { useFocusLanding } from '../../components/useFocusLanding';
 import { Button, Fold, Icon, nothingTagged, TagFills, TagFilter, useFilterTags, useTagFilter } from '../../components/ds';
-import { useHomeNames } from './HomePicker';
+import { useHomeNames } from './homes';
 import { NoteRowButton } from './NoteList';
 import { NewNote, NotePopup } from './NotePopup';
 import './notes.css';

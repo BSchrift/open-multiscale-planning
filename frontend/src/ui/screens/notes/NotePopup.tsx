@@ -24,8 +24,9 @@ import { Button, Icon, TagField, useTagList } from '../../components/ds';
 import '../task/task.css';
 import './notes.css';
 import { PopupShell } from '../task/PopupShell';
-import { HomeList, homeKey, useHomes } from './HomePicker';
-import type { HomeOption } from './HomePicker';
+import { HomeList } from './HomePicker';
+import { homeKey, useHomes } from './homes';
+import type { HomeOption } from './homes';
 import { SheetHead } from '../../components/Sheet';
 
 const ON_ITS_OWN: HomeOption = { key: 'own', label: 'Notes', type: 'On its own', home: null };

@@ -58,6 +58,7 @@ async function found(page: Page, title: string): Promise<string[]> {
 }
 
 for (const [row, button, said] of [
+  ['Note', 'Add note', 'Added note Repaint the hallway.'],
   ['Project', 'Add project', 'Added project Repaint the hallway, Dec 1 to Dec 31.'],
   ['Practice', 'Add practice', 'Added practice Repaint the hallway, 30m a day.'],
   ['Goal', 'Add goal', 'Added goal Repaint the hallway.'],
@@ -84,7 +85,7 @@ for (const [row, button, said] of [
     await page.clock.runFor(SETTLED_MS);
     await press(page, button);
     await expect(toast(page)).toContainText(said);
-    expect(await found(page, 'Repaint the hallway')).toEqual([expect.stringMatching(new RegExp(`^Repaint the hallway, ${row}`))]);
+    expect(await found(page, 'Repaint the hallway')).toEqual([expect.stringMatching(new RegExp(`^Repaint the hallway, ${row}`, 'i'))]);
   });
 }
 
@@ -113,6 +114,36 @@ test('A task in a project: found in the list, set, then saved to its milestone, 
   await press(page, 'Save to Inbox');
   await expect(toast(page)).toContainText('Saved to Inbox, tomorrow');
   expect(await found(page, 'Repaint the hallway')).toEqual([expect.stringContaining('Inbox')]);
+});
+
+test('A note: it keeps the description and a link, goes on a project, and is in Notes with both', async ({ page }, info) => {
+  const phone = info.project.name === 'phone';
+  await open(page, phone);
+  await capture(page, phone);
+  await name(page).fill('Paint for the hall');
+  await press(page, 'Add details');
+  await sheet(page).getByRole('textbox', { name: 'Description' }).fill('Pale Oat, eggshell. https://example.com/paint');
+  await name(page).focus();
+  await press(page, 'Add this link: example.com');
+  await make(page).click();
+  await screenStill(page);
+  await page.screenshot({ path: info.outputPath('make-list.png'), animations: 'disabled' });
+  await page.keyboard.press('Escape');
+  await choose(page, phone, 'Note');
+  const home = sheet(page).getByRole('button', { name: 'Belongs to, Notes', exact: true });
+  await expect(home).toBeVisible();
+  if (phone) await expectTapTarget(home);
+  await screenStill(page);
+  await page.screenshot({ path: info.outputPath('note-ready.png'), animations: 'disabled' });
+  await home.click();
+  await page.getByRole('dialog', { name: 'Belongs to' }).getByRole('option', { name: /^Kitchen renovation/ }).click();
+  await page.clock.runFor(SETTLED_MS);
+  await press(page, 'Add note');
+  await expect(toast(page)).toContainText('Added note Paint for the hall to Kitchen renovation.');
+  const nav = page.getByRole('navigation', { name: 'Main' });
+  if (phone) await nav.getByRole('button', { name: 'More' }).click();
+  await (phone ? page : nav).getByRole('button', { name: /^Notes/ }).click();
+  await expect(page.getByRole('button', { name: /^Paint for the hall/ })).toHaveAccessibleName('Paint for the hall Pale Oat, eggshell. https://example.com/paint Saved Dec 1 · 1 link · Kitchen renovation');
 });
 
 test('a draft closed with a project chosen opens again on it, after a reload too, and Back leaves an Inbox task', async ({ page }, info) => {
@@ -152,11 +183,15 @@ test('desktop, by keyboard alone: ⌥Enter, the arrows and Enter make each, Esc 
   await expect(toast(page)).toContainText('Added task Order the paint to Kitchen renovation.');
 
   await start('Repaint the hallway');
-  for (const key of ['Alt+Enter', 'ArrowDown', 'Enter', 'Enter']) await page.keyboard.press(key);
+  for (const key of ['Alt+Enter', 'ArrowDown', 'ArrowDown', 'Enter', 'Enter']) await page.keyboard.press(key);
   await expect(toast(page)).toContainText('Added project Repaint the hallway, Dec 1 to Dec 31.');
 
+  await start('Gate code');
+  for (const key of ['Alt+Enter', 'ArrowDown', 'Enter', 'Enter']) await page.keyboard.press(key);
+  await expect(toast(page)).toContainText('Added note Gate code.');
+
   await start('Stretch');
-  for (const key of ['Alt+Enter', 'ArrowDown', 'ArrowDown', 'Enter', 'Enter']) await page.keyboard.press(key);
+  for (const key of ['Alt+Enter', 'ArrowDown', 'ArrowDown', 'ArrowDown', 'Enter', 'Enter']) await page.keyboard.press(key);
   await expect(toast(page)).toContainText('Added practice Stretch');
 
   await start('Run a half marathon');
@@ -205,7 +240,7 @@ test('desktop: the list hangs under the popup from its button, a mouse at rest t
   await expect(sheet(page)).toBeVisible();
 });
 
-test('phone at the largest text with the keyboard up: the name and the buttons stay in view, on one line, for a task and for a project', async ({ page }, info) => {
+test('phone at the largest text with the keyboard up: the name and the buttons stay in view, on one line, for a task, a note and a project', async ({ page }, info) => {
   test.skip(info.project.name !== 'phone', "the phone's text sizes");
   await page.setViewportSize({ width: 375, height: 667 });
   await open(page, true);
@@ -235,6 +270,12 @@ test('phone at the largest text with the keyboard up: the name and the buttons s
   await inView(['Cancel', 'Save to Inbox']);
   await make(page).scrollIntoViewIfNeeded();
   await expect(make(page)).toBeInViewport();
+  await covers(0);
+  await choose(page, true, 'Note');
+  await covers(keyboard);
+  await inView(['Back', 'Add note']);
+  expect(await sheet(page).evaluate((el) => el.scrollWidth - el.clientWidth), 'no sideways scroll').toBeLessThanOrEqual(1);
+  await page.screenshot({ path: info.outputPath('capture-note-largest-keyboard.png') });
   await covers(0);
   await choose(page, true, 'Project');
   await covers(keyboard);

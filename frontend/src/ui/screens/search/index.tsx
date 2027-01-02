@@ -26,7 +26,7 @@ import { mark, optionId, SearchList, step } from '../../components/SearchList';
 import type { Choice, ChoiceGroup } from '../../components/SearchList';
 import { useDialogFocus } from '../../components/useDialogFocus';
 import { NotePopup } from '../notes/NotePopup';
-import { useHomes } from '../notes/HomePicker';
+import { useHomes } from '../notes/homes';
 import { countWords, resultRows } from './rows';
 import type { PlaceInfo, ResultRow } from './rows';
 import './search.css';

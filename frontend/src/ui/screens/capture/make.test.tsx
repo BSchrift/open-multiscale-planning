@@ -1,13 +1,17 @@
-// Capture's Make it a…: a task in a project, a project, a practice or a goal.
+// Capture's Make it a…: a task in a project, a note, a project, a practice or a goal.
 
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { META, setMeta } from '../../../core/db';
+import { deletedNotes } from '../../../core/queries';
 import { listRecords } from '../../../core/records';
 import type { Writer } from '../../../core/records';
-import type { RecordType } from '../../../core/types';
+import type { Memo, RecordType } from '../../../core/types';
+import { noFiles } from '../../../core/sync-testing';
+import type { AppSync } from '../../../core/syncRunner';
 import type { Layout, RouteParams } from '../../app/registry';
-import { renderApp, renderInApp, renderScreen, sendTo } from '../../app/testing';
+import { fakeSync, renderApp, renderInApp, renderScreen, sendTo } from '../../app/testing';
 import type { HarnessOptions } from '../../app/testing';
 import { EST_STEPS } from '../../components/EstimateSlider';
 import { Capture } from '.';
@@ -26,6 +30,11 @@ async function seed(w: Writer) {
   await w.create('project', { title: 'Quarterly report', ...running }, 'p2');
   await w.create('milestone', { project_id: 'p1', title: 'Order the cabinets', due: '2026-12-18' }, 'm1');
 }
+/** With a tag to type, as a #word is one only once something has it. */
+const tagSeed = async (w: Writer) => {
+  await seed(w);
+  await w.create('task', { kind: 'one_off', title: 'Post the letter', tags: ['errand'], schedule: { type: 'once' } }, 't1');
+};
 const NOW = '2026-12-01T19:40:00Z'; // Tuesday, 1:40pm in Chicago.
 
 // Half a second and more goes by between one press and the next, as for a person, but where a test says otherwise.
@@ -74,23 +83,23 @@ async function makeIn(place: string) {
 const added = async (db: Parameters<typeof listRecords>[0], type: RecordType) =>
   (await listRecords(db, type)).filter((r) => !['g1', 'p1', 'p2', 'm1', 't1'].includes(r.id) && (r as { kind?: string }).kind !== 'planning');
 const nothingSaved = async (db: Parameters<typeof listRecords>[0]) => {
-  for (const type of ['task', 'project', 'practice', 'objective'] as const) expect(await added(db, type)).toEqual([]);
+  for (const type of ['task', 'memo', 'project', 'practice', 'objective'] as const) expect(await added(db, type)).toEqual([]);
 };
 const OPTION_ENTER = '{Alt>}{Enter}{/Alt}';
 
 describe.each(['desktop', 'phone'] as const)('Make it a… on %s', (layout) => {
-  it('lists a task in a project, then a project, a practice and a goal, and saves nothing as one is chosen', async () => {
+  it('lists a task in a project, a note, then a project, a practice and a goal, and saves nothing as one is chosen', async () => {
     const t = await open(layout);
     expect(says()).toBe('Make it a…');
-    expect(makeButton()).toHaveAccessibleName('Make it a…, project, practice or goal');
+    expect(makeButton()).toHaveAccessibleName('Make it a…, note, project, practice or goal');
     await userEvent.type(field(), 'Repaint the hallway');
     await userEvent.click(makeButton());
     if (layout === 'desktop') {
-      expect(rows()).toEqual(['Task in a project…', 'Project', 'Practice', 'Goal']);
+      expect(rows()).toEqual(['Task in a project…', 'Note', 'Project', 'Practice', 'Goal']);
       expect(within(screen.getByRole('menu', { name: 'Make it a' })).getAllByRole('separator')).toHaveLength(1);
     } else {
       const list = screen.getByRole('dialog', { name: 'Make it a' });
-      expect(within(list).getAllByRole('button').map((b) => b.textContent || b.getAttribute('aria-label'))).toEqual(['Close', 'Task in a project…', 'Project', 'Practice', 'Goal']);
+      expect(within(list).getAllByRole('button').map((b) => b.textContent || b.getAttribute('aria-label'))).toEqual(['Close', 'Task in a project…', 'Note', 'Project', 'Practice', 'Goal']);
     }
     await userEvent.click(screen.getByText('Goal'));
     expect(says()).toBe('Goal');
@@ -177,6 +186,89 @@ describe.each(['desktop', 'phone'] as const)('Make it a… on %s', (layout) => {
     expect(await listRecords(t.db, 'time_block')).toEqual([]);
   });
 
+  it('a note: on its own in one press, with the name, description, tags and links it had, and what it has no place for named', async () => {
+    const t = await open(layout, {}, { seed: tagSeed });
+    await press('Add details');
+    await userEvent.type(screen.getByRole('textbox', { name: 'Description' }), 'Pale Oat, eggshell.');
+    fireEvent.change(screen.getByRole('slider', { name: 'Time estimate' }), { target: { value: String(EST_STEPS.indexOf(30)) } });
+    await press('Add day');
+    fireEvent.change(screen.getByLabelText('Day'), { target: { value: '2026-12-02' } });
+    await userEvent.type(field(), 'Paint for the hall https://example.com/paint #errand ');
+    await userEvent.click(await screen.findByRole('button', { name: /^Add this link/ }));
+    await make('Note');
+    expect(says()).toBe('Note');
+    expect(field()).toHaveAccessibleName('Add note, name');
+    if (layout === 'phone') expect(sheet().querySelector('.capgrab label')).toHaveTextContent('Add note');
+    // A note has no time, day or place to send to, and keeps the rest, the tag lit as it's typed.
+    expect(screen.getByText('Leaves out 30m, Tomorrow')).toBeVisible();
+    expect(screen.getByText(/^Saves as “Paint for the hall/)).toBeVisible();
+    for (const gone of ['Time estimate', 'Send to, Inbox']) expect(screen.queryByLabelText(gone)).toBeNull();
+    expect(screen.getByRole('textbox', { name: 'Description' })).toBeVisible();
+    await nothingSaved(t.db);
+    await press('Add note');
+    expect(await screen.findByText(/^Added note Paint for the hall .*\.$/)).toBeVisible();
+    const [note] = (await added(t.db, 'memo')) as Memo[];
+    expect(note).toMatchObject({ title: expect.stringMatching(/^Paint for the hall/), body: 'Pale Oat, eggshell.', tags: ['errand'], home: null, saved_on: '2026-12-01' });
+    expect(await listRecords(t.db, 'attachment')).toMatchObject([{ memo_id: note!.id, kind: 'link' }]);
+    expect(await added(t.db, 'task')).toEqual([]);
+    expect(await listRecords(t.db, 'time_block')).toEqual([]);
+    expect(t.close).toHaveBeenCalledOnce();
+  });
+
+  it('Enter twice, before the first is written, adds one note, and Undo leaves none in Notes to restore', async () => {
+    const t = await open(layout);
+    await userEvent.type(field(), 'Paint for the hall https://example.com/paint ');
+    await userEvent.click(await screen.findByRole('button', { name: /^Add this link/ }));
+    await make('Note');
+    fireEvent.submit(field().form!);
+    fireEvent.submit(field().form!);
+    await screen.findByText(/^Added note Paint for the hall/);
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(await added(t.db, 'memo')).toHaveLength(1);
+    await act(async () => void (await t.history.undo()));
+    expect(await added(t.db, 'memo')).toEqual([]);
+    expect(await deletedNotes(t.db)).toEqual([]);
+  });
+
+  it('a note has the file picked for it, kept on this device to upload', async () => {
+    const sync = { ...fakeSync(), files: { ...noFiles(), usage: async () => ({ used: 0, quota: 1e9 }) } } as unknown as AppSync;
+    const t = await open(layout, {}, { sync, seed: async (w) => void (await seed(w), await setMeta(w.sql, META.lastSyncAt, '2026-12-01T19:00:00Z')) });
+    await userEvent.type(field(), 'Paint for the hall');
+    await make('Note');
+    await press('Add details');
+    fireEvent.change(await waitFor(() => within(sheet()).getByLabelText('Add file', { selector: 'input' })), { target: { files: [new File(['%PDF-1.4'], 'Receipt.pdf', { type: 'application/pdf' })] } });
+    await within(sheet()).findByRole('button', { name: 'Remove Receipt.pdf' });
+    await press('Add note');
+    await screen.findByText('Added note Paint for the hall.');
+    const [note] = await added(t.db, 'memo');
+    const [file] = await listRecords(t.db, 'attachment');
+    expect(file).toMatchObject({ memo_id: note!.id, kind: 'file', name: 'Receipt.pdf' });
+    expect(file).not.toHaveProperty('task_id', expect.any(String));
+    expect(await t.platform.files.get(file!.id)).toBeTruthy();
+  });
+
+  it('a note on a project, a goal or a practice, found in Belongs to, which starts as Notes', async () => {
+    const t = await open(layout);
+    await userEvent.type(field(), 'Paint for the hall');
+    await make('Note');
+    await userEvent.click(button('Belongs to, Notes'));
+    const homes = await screen.findByRole('dialog', { name: 'Belongs to' });
+    expect(await within(homes).findByRole('option', { name: 'A calmer home' })).toBeVisible();
+    await userEvent.click(within(homes).getByRole('option', { name: /^Kitchen renovation/ }));
+    expect(button('Belongs to, Kitchen renovation')).toBeVisible();
+    await press('Add note');
+    expect(await screen.findByText('Added note Paint for the hall to Kitchen renovation.')).toBeVisible();
+    expect(await added(t.db, 'memo')).toMatchObject([{ home: { type: 'project', id: 'p1' } }]);
+  });
+
+  it('a note kept for a project that has gone since is on its own', async () => {
+    localStorage.setItem('multiscale.captureDraft', JSON.stringify({ text: 'Paint for the hall', notes: '', where: '', milestone: null, links: [], step: { kind: 'note', before: { where: '', milestone: null, week: null } }, making: { goal: '', newGoal: null, start: '', end: '', target: 30, per: 'day', home: { home: { type: 'project', id: 'gone' }, label: 'Gone' } } }));
+    const t = await open(layout);
+    await waitFor(() => expect(button('Belongs to, Notes')).toBeVisible());
+    await press('Add note');
+    await waitFor(async () => expect(await added(t.db, 'memo')).toMatchObject([{ title: 'Paint for the hall', home: null }]));
+  });
+
   it('Back goes back to Capture as it was, with the place Send to had', async () => {
     const t = await open(layout);
     await userEvent.type(field(), 'Repaint the hallway');
@@ -196,12 +288,7 @@ describe.each(['desktop', 'phone'] as const)('Make it a… on %s', (layout) => {
   });
 
   it("says what a project leaves out, with the name for a screen reader, and Back brings it back", async () => {
-    await open(layout, {}, {
-      seed: async (w) => {
-        await seed(w);
-        await w.create('task', { kind: 'one_off', title: 'Post the letter', tags: ['errand'], schedule: { type: 'once' } }, 't1');
-      },
-    });
+    await open(layout, {}, { seed: tagSeed });
     fireEvent.change(screen.getByRole('slider', { name: 'Time estimate' }), { target: { value: String(EST_STEPS.indexOf(30)) } });
     await press('Add day');
     fireEvent.change(screen.getByLabelText('Day'), { target: { value: '2026-12-02' } });
@@ -370,12 +457,7 @@ describe('What Make it a… keeps', () => {
   });
 
   it.each(['', '#errand '])('with no name but “%s”, Add goal says it needs one, with focus in it, and typing one clears that', async (typed) => {
-    const t = await open('desktop', {}, {
-      seed: async (w) => {
-        await seed(w);
-        await w.create('task', { kind: 'one_off', title: 'Post the letter', tags: ['errand'], schedule: { type: 'once' } }, 't1');
-      },
-    });
+    const t = await open('desktop', {}, { seed: tagSeed });
     if (typed) await userEvent.type(field(), typed);
     await make('Goal');
     await press('Add goal');
@@ -390,8 +472,9 @@ describe('What Make it a… keeps', () => {
 
 describe('Make it a… by keyboard alone', () => {
   it.each([
-    ['a project', `${OPTION_ENTER}{ArrowDown}{Enter}{Enter}`, 'project'],
-    ['a practice', `${OPTION_ENTER}{ArrowDown}{ArrowDown}{Enter}{Enter}`, 'practice'],
+    ['a note', `${OPTION_ENTER}{ArrowDown}{Enter}{Enter}`, 'memo'],
+    ['a project', `${OPTION_ENTER}{ArrowDown}{ArrowDown}{Enter}{Enter}`, 'project'],
+    ['a practice', `${OPTION_ENTER}{ArrowDown}{ArrowDown}{ArrowDown}{Enter}{Enter}`, 'practice'],
     ['a goal', `${OPTION_ENTER}{ArrowUp}{Enter}{Enter}`, 'objective'],
   ] as const)('⌥Enter, the arrows and Enter twice make %s', async (_, keys, type) => {
     const t = await open();
@@ -421,7 +504,7 @@ describe('Make it a… by keyboard alone', () => {
     for (const el of [screen.getByRole('slider', { name: 'Time estimate' }), screen.getByRole('textbox', { name: 'Description' }), button('Send to, Inbox')]) {
       el.focus();
       await userEvent.keyboard(OPTION_ENTER);
-      expect(rows()).toHaveLength(4);
+      expect(rows()).toHaveLength(5);
       await userEvent.keyboard('{Escape}');
       expect(screen.queryByRole('menu')).toBeNull();
       expect(field()).toHaveFocus();
@@ -472,7 +555,7 @@ describe('Make it a… by keyboard alone', () => {
     reads.held = true;
     await open();
     fireEvent.keyDown(field(), { key: 'Enter', altKey: true });
-    expect(rows()).toEqual(['Task in a project…', 'Project', 'Practice', 'Goal']);
+    expect(rows()).toEqual(['Task in a project…', 'Note', 'Project', 'Practice', 'Goal']);
     expect(screen.getByRole('menuitem', { name: 'Task in a project…' })).toHaveFocus();
   });
 
@@ -487,7 +570,7 @@ describe('Make it a… by keyboard alone', () => {
   it('a key held down does nothing more: Enter takes the row and saves nothing, and Esc goes back one step', async () => {
     const t = await open();
     await userEvent.type(field(), 'Repaint the hallway');
-    await userEvent.keyboard(`${OPTION_ENTER}{ArrowDown}{Enter}`);
+    await userEvent.keyboard(`${OPTION_ENTER}{ArrowDown}{ArrowDown}{Enter}`);
     expect(says()).toBe('Project');
     for (let i = 0; i < 3; i++) expect(fireEvent.keyDown(field(), { key: 'Enter', repeat: true })).toBe(false);
     await userEvent.keyboard(OPTION_ENTER);
@@ -500,7 +583,7 @@ describe('Make it a… by keyboard alone', () => {
 
   it('with nothing typed it works the same, and Enter waits for a name', async () => {
     const t = await open();
-    await userEvent.keyboard(`${OPTION_ENTER}{ArrowDown}{Enter}{Enter}`);
+    await userEvent.keyboard(`${OPTION_ENTER}{ArrowDown}{ArrowDown}{Enter}{Enter}`);
     expect(says()).toBe('Project');
     await nothingSaved(t.db);
     await userEvent.keyboard('Repaint the hallway{Enter}');
@@ -513,8 +596,8 @@ describe('Undo after Make it a…', () => {
     await userEvent.click(within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('button', { name: /^Capture/ }));
     await screen.findByRole('dialog', { name: 'Capture' });
   };
-  const app = async () => {
-    const t = await renderApp({ layout: 'desktop', seed, now: NOW });
+  const app = async (from = seed) => {
+    const t = await renderApp({ layout: 'desktop', seed: from, now: NOW });
     await openCapture();
     await userEvent.type(field(), 'Repaint the hallway');
     fireEvent.change(screen.getByRole('slider', { name: 'Time estimate' }), { target: { value: String(EST_STEPS.indexOf(45)) } });
@@ -545,6 +628,30 @@ describe('Undo after Make it a…', () => {
     expect(screen.getByRole('slider', { name: 'Time estimate' })).toHaveAttribute('aria-valuetext', '45m');
     await userEvent.keyboard('{Enter}');
     await waitFor(async () => expect(await added(t.db, 'task')).toMatchObject([{ kind: 'inbox', title: 'Repaint the hallway', estimate_min: 45 }]));
+  });
+
+  it('takes a note away with its link, and opens Capture as it was, its description, tag, link and home too', async () => {
+    const t = await app(tagSeed);
+    await press('Add details');
+    await userEvent.type(screen.getByRole('textbox', { name: 'Description' }), 'Two coats.');
+    await userEvent.type(field(), ' https://example.com/paint #errand ');
+    await userEvent.click(await screen.findByRole('button', { name: /^Add this link/ }));
+    await make('Note');
+    await userEvent.click(button('Belongs to, Notes'));
+    await userEvent.click(await within(await screen.findByRole('dialog', { name: 'Belongs to' })).findByRole('option', { name: /^Kitchen renovation/ }));
+    await press('Add note');
+    await userEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+    await screen.findByRole('dialog', { name: 'Capture' });
+    expect(await added(t.db, 'memo')).toEqual([]);
+    expect(await listRecords(t.db, 'attachment')).toEqual([]);
+    expect(says()).toBe('Note');
+    expect(button('Belongs to, Kitchen renovation')).toBeVisible();
+    expect(within(sheet()).getByText('Two coats.')).toBeVisible();
+    expect(screen.getByRole('button', { name: /^Remove link: / })).toBeVisible();
+    await press('Back');
+    expect(screen.getByRole('slider', { name: 'Time estimate' })).toHaveAttribute('aria-valuetext', '45m');
+    await press('Save to Inbox');
+    await waitFor(async () => expect(await added(t.db, 'task')).toMatchObject([{ kind: 'inbox', notes: 'Two coats.', tags: ['errand'] }]));
   });
 
   it('takes a task in a project away the same, with its day and time, and goes back to where it was', async () => {
@@ -591,15 +698,15 @@ describe('Undo after Make it a…', () => {
 describe("⌥Enter in the Mac's one line window", () => {
   it('has its first row in focus with no projects, once they are read', async () => {
     await open('desktop', { from: 'outside', id: 'w0', list: 'open', words: 'Repaint the hallway' }, { seed: async () => undefined });
-    expect(rows()).toEqual(['Project', 'Practice', 'Goal']);
-    expect(screen.getByRole('menuitem', { name: 'Project' })).toHaveFocus();
+    expect(rows()).toEqual(['Note', 'Project', 'Practice', 'Goal']);
+    expect(screen.getByRole('menuitem', { name: 'Note' })).toHaveFocus();
   });
 
   it('opens Capture on its words with the list open, and a draft kept before comes back after them', async () => {
     localStorage.setItem('multiscale.captureDraft', JSON.stringify({ text: 'Call the bank', notes: '', where: '', milestone: null, links: [] }));
     const t = await open('desktop', { from: 'outside', id: 'w1', list: 'open', words: 'Repaint the hallway' });
     expect(field()).toHaveValue('Repaint the hallway');
-    expect(rows()).toHaveLength(4);
+    expect(rows()).toHaveLength(5);
     await userEvent.keyboard('{ArrowUp}{Enter}');
     expect(says()).toBe('Goal');
     expect(field()).toHaveFocus();

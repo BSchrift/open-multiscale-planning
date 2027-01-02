@@ -16,7 +16,7 @@ import { useApp, useQuery, useToday } from '../../app/store';
 import { Icon } from '../../components/ds/Icon';
 import { Fold } from '../../components/ds/Fold';
 import { TagPills } from '../../components/ds/TagPill';
-import { homeKey, useHomeNames } from './HomePicker';
+import { homeKey, useHomeNames } from './homes';
 import { NotePopup } from './NotePopup';
 import './notes.css';
 import { Sheet } from '../../components/Sheet';

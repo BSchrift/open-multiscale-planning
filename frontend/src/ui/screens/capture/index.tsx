@@ -2,9 +2,10 @@
 // optional and folded away: Send to, one list of places, where a project, one of its milestones, One offs or a goal's
 // backlog skips the Inbox, then Tags, then a description, in which Enter makes a new line and ⌘Enter saves, then
 // attachments, which upload once the task is saved. Tags typed in the line, and the Saves as line under it, are tags.tsx's.
-// On its own it can make something else: Make it a…, or ⌥Enter from any field, lists a task in a project, a project, a
-// practice and a goal (make.tsx). Choosing one saves nothing: it says what was chosen in the button's place and on the
-// save button, a kind has its own fields in place of a task's, and Esc or Back goes back to Capture as it was. Enter then
+// On its own it can make something else: Make it a…, or ⌥Enter from any field, lists a task in a project, a note, a
+// project, a practice and a goal (make.tsx). Choosing one saves nothing: it says what was chosen in the button's place and
+// on the save button, a kind has its own fields in place of a task's, though a note keeps the tags, the description, the
+// links and the files, and Esc or Back goes back to Capture as it was. Enter then
 // saves it, and Undo takes it away and opens Capture as it was just before. Typing with the list open shuts it and goes on
 // in the name. For half a second after the popup or a list changes, a tap or a click on what has just come does nothing,
 // and neither does a key still held down.
@@ -42,6 +43,7 @@ import { placeBlock } from '../../../core/blocks';
 import { captureWhen, fieldTime, findWhen, firstOverlap, lengthTo, nextFreeStart, timeField } from '../../../core/captureSlot';
 import type { FoundWhen, WhenFields } from '../../../core/captureSlot';
 import { captureTitle, MAX_TITLE } from '../../../core/captureTitle';
+import { recordedNote } from '../../../core/memos';
 import { addressKey, findLinks, fingerprint, MAX_ANSWERED, tidyTitle } from '../../../core/linkOffers';
 import type { FoundLink } from '../../../core/linkOffers';
 import { addWeeks, formatMinutes, formatTimeOfDay, isDay, localMinutes, nowInstant, thisWeek, weekStart } from '../../../core/dates';
@@ -96,8 +98,8 @@ import { TimeFields } from '../../components/TimeFields';
 import type { TimeChoice } from '../../components/TimeFields';
 import { Icon } from '../../components/ds/Icon';
 import { Fold } from '../../components/ds/Fold';
-import { kindName, makeDates, makeEntries, MakeFieldset, MakeSheet, madeWords, NAME_IT, noFields, PLACE, toMake } from './make';
-import type { MakeFields, MakeKind } from './make';
+import { kindName, makeDates, makeEntries, MakeFieldset, makeNote, MakeSheet, madeWords, NAME_IT, noFields, NoteHome, PLACE, toMake } from './make';
+import type { MakeFields, MakeKind, NoteFields } from './make';
 import { allPlaces, BACKLOG, ONE_OFFS, placeKey, projectPlaces, readPlace } from './places';
 import { CaptureLine, useCaptureTags } from './tags';
 import type { ExtraTags } from './tags';
@@ -340,6 +342,8 @@ export function Capture(props: {
   const canMake = !slot && !props.day;
   const [step, setStep] = useState<Step | null>((canMake && was?.step) || null);
   const making = step?.kind ?? null;
+  /** Whether it's for what has tags, a description, links and files: a task or a note, but no new home. */
+  const holds = !making || making === 'note';
   const [fields, setFields] = useState<MakeFields>(was?.making ?? noFields);
   const [makeError, setMakeError] = useState('');
   // Make it a…'s list, or the projects, and where on the screen it hangs from.
@@ -462,26 +466,27 @@ export function Capture(props: {
   // Pressed with Capture already open, it opened nothing to time.
   useEffect(() => () => perf.cancel('capture.control'), []);
   const ids = { field: useId(), where: useId(), when: useId(), overlap: useId(), note: useId(), left: useId(), nameless: useId() };
-  const save = useMutation(async (w, fields: Fields<'task'>, drafts: readonly (readonly [string, NewAttachment])[], at: Slot | undefined, into: WeekChoice) => {
+  const save = useMutation(async (w, fields: Fields<'task'>, drafts: readonly (readonly [string, NewAttachment])[], at: Slot | undefined, into: WeekChoice, note: NoteFields | null) => {
     const goal = where.startsWith(BACKLOG) ? where.slice(BACKLOG.length) : null;
-    const task = goal ? await addToBacklog(w, goal, fields, clock) : await w.create('task', fields);
-    for (const [id, a] of drafts) await w.create('attachment', { task_id: task, ...recordOf(a) }, id);
+    const noted = note && (await makeNote(w, note, clock));
+    const task = noted ? noted.id : goal ? await addToBacklog(w, goal, fields, clock) : await w.create('task', fields);
+    for (const [id, a] of drafts) await w.create('attachment', { [note ? 'memo_id' : 'task_id']: task, ...recordOf(a) }, id);
     // A one off's block for its day goes under the id set times use, so they never place a second.
     const placed = at ? await placeBlock(w, task, slotInstants(at, clock.zone()), clock, fields.kind === 'one_off' ? dueBlockId(task, at.date) : undefined) : null;
     // Next week is the same pick, dated a week later. With no estimate it counts as Process counts it: an hour in a
     // project, half an hour in One offs.
     const pickWeek = into && addWeeks(thisWeek(clock), into === 'next' ? 1 : 0);
     if (pickWeek) await setWeekPick(w, pickWeek, task, fields.estimate_min || (fields.kind === 'project' ? 60 : 30));
-    // Undo takes away what this made: the block, the attachments and the task.
+    // Undo takes away what this made: the block, the attachments and the task, or the note.
     const gone = { deleted_at: nowInstant(clock) };
     const undo: PlanChange = {
       writes: [
         ...(placed?.writes ?? []),
         ...drafts.map(([id]): RecordWrite => ({ type: 'attachment', id, fields: gone })),
-        { type: 'task', id: task, fields: gone },
+        ...(noted ? noted.reverse.writes : [{ type: 'task' as const, id: task, fields: gone }]),
       ],
     };
-    return { waiting: await inboxCount(w.sql), task, undo: await recorded(w.sql, undo) };
+    return { waiting: await inboxCount(w.sql), task, undo: await (noted ? recordedNote(w.sql, { id: task, reverse: undo }) : recorded(w.sql, undo)) };
   });
   const make = useMutation(async (w, chosen: Home) => {
     // Enter can come before the settings are read below, so the stretch's end is read again here.
@@ -814,7 +819,7 @@ export function Capture(props: {
     const was: Whole = { ...keeping, details, estimate, rowSetTime, sched, due, taken, timeDismissed, week, drafts: files, tags: tagged.extra };
     toast.show(message, { step: { ...made, after: reopen(nav, was) }, focusUndo: true, stay: true });
   };
-  const makeIt = async (kind: MakeKind, title: string) => {
+  const makeIt = async (kind: Home['kind'], title: string) => {
     const home = toMake(kind, title, fields, dates, goals);
     if (typeof home === 'string') {
       setMakeError(home);
@@ -835,12 +840,13 @@ export function Capture(props: {
       if (making) setMakeError(NAME_IT);
       return nameRef.current?.focus();
     }
-    if (making) return makeIt(making, title);
+    if (making && making !== 'note') return makeIt(making, title);
+    const note = making ? { title, body: notes.trim() ? notes : null, home: fields.home?.home ?? null, tags: tagged.tags } : null;
     // A range that ends before it starts waits, the line under it saying why.
-    if (rangeError) return void refs.end.current?.focus();
+    if (rangeError && !note) return void refs.end.current?.focus();
     // The row's time as the clock now has it, so a start the clock has passed while Capture was open moves on. With no
     // start, the day alone goes with the task, with the range on it.
-    const own = sched ? captureWhen(placing(sched), est, earliestNow()) : null;
+    const own = sched && !note ? captureWhen(placing(sched), est, earliestNow()) : null;
     const at = slot?.slot ?? own?.slot ?? undefined;
     const dayAlone = !at && own?.date ? own.date : null;
     const taken = links.flatMap((l): NewAttachment[] => (l.taken ? [{ kind: 'link', name: l.found.name, url: l.found.url }] : []));
@@ -856,13 +862,20 @@ export function Capture(props: {
         toast.show(`Couldn't save ${a.name}. Try again.`);
         return undefined;
       }
-      return save.run(answered.length ? { ...task, link_offers_answered: answered.slice(-MAX_ANSWERED) } : task, attached, at, chosenWeek);
+      return save.run(answered.length ? { ...task, link_offers_answered: answered.slice(-MAX_ANSWERED) } : task, attached, at, note ? null : chosenWeek, note);
     });
     if (done === undefined) return perf.cancel('capture.save');
     setKept(aside);
     if (at) addedToWeek(weekStart(at.date));
-    else if (chosenWeek) addedToWeek(addWeeks(thisWeek(clock), chosenWeek === 'next' ? 1 : 0));
+    else if (chosenWeek && !note) addedToWeek(addWeeks(thisWeek(clock), chosenWeek === 'next' ? 1 : 0));
     const { waiting, task: id, undo } = done;
+    // The files are in this device's store now, so Undo needs only where.
+    const stored = attached.slice(0, drafts.length).map(([kept, a]) => (a.kind === 'link' ? a : { ...a, bytes: kept }));
+    if (note) {
+      sayMade(`Added note ${title}${fields.home ? ` to ${fields.home.label}` : ''}.`, { name: 'Add note', subject: { type: 'memo', id }, ...undo }, stored);
+      perf.stopAfterPaint('capture.save');
+      return close();
+    }
     if (at || dayAlone || dueDate || step) {
       const word = dayAlone && dayWord(dayAlone, today);
       const planned = at
@@ -872,8 +885,7 @@ export function Capture(props: {
       const message = step ? `${said}.` : said;
       const saving = { name: 'Save', subject: { type: 'task' as const, id }, ...undo };
       if (slot) toast.show(message, { step: saving });
-      // The files are in this device's store now, so Undo needs only where.
-      else if (step) sayMade(message, { ...saving, name: 'Add task' }, attached.slice(0, drafts.length).map(([kept, a]) => (a.kind === 'link' ? a : { ...a, bytes: kept })));
+      else if (step) sayMade(message, { ...saving, name: 'Add task' }, stored);
       else {
         // The control that saved goes with Capture, so focus moves to Undo, which holds the toast until the next tap,
         // and a screen reader hears what was placed, and beside what. Opened for a day, focus goes back to what opened it,
@@ -952,7 +964,7 @@ export function Capture(props: {
   // The next address not yet answered here, once it's ended, while the task has room for another attachment.
   const answeredKeys = new Set([...links.map((l) => l.found.key), ...drafts.flatMap((d) => (d.kind === 'link' ? [addressKey(d.url)] : []))]);
   const roomForLink = drafts.length + links.filter((l) => l.taken).length < protocol.attachments.maxPerTask;
-  const linkOffer = (!saved && !making && roomForLink && findLinks(text, notes, { title: typing === 'title', notes: typing === 'notes' }).find((f) => !answeredKeys.has(f.key))) || null;
+  const linkOffer = (!saved && holds && roomForLink && findLinks(text, notes, { title: typing === 'title', notes: typing === 'notes' }).find((f) => !answeredKeys.has(f.key))) || null;
   const search = useTaskSearch({
     finder,
     typed,
@@ -968,13 +980,13 @@ export function Capture(props: {
     // After how many match, or what became a tag, a day and time or an address found in what's typed, as the lines under
     // the name offer them.
     said: (matched) =>
-      [shut && `List closed. Name: ${text}.`, notice, making ? '' : [tagged.said || matched, offered && `${offered}? ${offerAction}.`, linkOffer && `${linkOffer.site}? Add this link.`].filter(Boolean).join('. ')]
+      [shut && `List closed. Name: ${text}.`, notice, holds && [tagged.said || matched, offered && `${offered}? ${offerAction}.`, linkOffer && `${linkOffer.site}? Add this link.`].filter(Boolean).join('. ')]
         .filter(Boolean)
         .join(' '),
   });
   const listing = !!finder && !making && (!!slot || (!sched && due === null && !!typed && (listed || search.total > 0)));
   if (!slot && listing !== listed) setListed(listing);
-  const listShown = search.shown || (tagged.open && !making);
+  const listShown = search.shown || (tagged.open && holds);
   // With a time to follow, the line or the draft takes each step as the thumb moves.
   const slider = <EstimateSlider label="Time estimate" value={est} onChange={setTime} {...(slot || sched ? { onMove: setTime } : {})} />;
   // Under the name from the start, but in Add details on a draft, whose time already gives the length, and on phone
@@ -1214,17 +1226,18 @@ export function Capture(props: {
   const onKeys = (event: KeyboardEvent<HTMLInputElement>) => {
     // Held down, it's the Enter that chose what's here, not one to save it.
     if (event.key === 'Enter' && event.repeat) return event.preventDefault();
-    if (making || (!tagged.onKeys(event) && !search.onKeys(event))) startKey(event);
+    if ((holds && tagged.onKeys(event)) || (!making && search.onKeys(event))) return;
+    startKey(event);
   };
-  const combo = making ? { autoComplete: 'off' } : (tagged.combo ?? search.combo);
+  const combo = (holds && tagged.combo) || (making ? { autoComplete: 'off' } : search.combo);
   const list = (
     <>
-      {!making && tagged.list}
+      {holds && tagged.list}
       {search.list}
-      {!saved && !making && tagged.saves}
+      {!saved && holds && tagged.saves}
     </>
   );
-  // What was filled in for a task that a project, a practice or a goal has no place for. Back brings it back.
+  // What was filled in for a task that what's chosen has no place for. Back brings it back.
   const files = drafts.length + links.filter((l) => l.taken).length;
   const left =
     making &&
@@ -1232,9 +1245,7 @@ export function Capture(props: {
       estimate && formatMinutes(estimate),
       when?.date && dayWord(when.date, today),
       dueDate && `due ${dueDay(dueDate, today)}`,
-      ...tagged.tags.map((t) => `#${t}`),
-      notes.trim() && 'description',
-      files && plural(files, 'attachment'),
+      ...(holds ? [] : [...tagged.tags.map((t) => `#${t}`), notes.trim() && 'description', files && plural(files, 'attachment')]),
     ]
       .filter(Boolean)
       .join(', ');
@@ -1246,7 +1257,14 @@ export function Capture(props: {
           {NAME_IT}
         </div>
       )}
-      {making !== 'goal' && (
+      {making === 'note' && (
+        <NoteHome
+          value={fields.home}
+          onChange={(home) => setFields((now) => ({ ...now, home }))}
+          onShut={() => (changedAt.current = performance.now())}
+        />
+      )}
+      {(making === 'project' || making === 'practice') && (
         <MakeFieldset
           key={making}
           kind={making}
@@ -1281,7 +1299,7 @@ export function Capture(props: {
         className={`${className} capmake${chosen ? ' chosen' : ''}`}
         type="button"
         ref={makeRef}
-        aria-label={chosen ? `${chosen}, change` : 'Make it a…, project, practice or goal'}
+        aria-label={chosen ? `${chosen}, change` : 'Make it a…, note, project, practice or goal'}
         aria-haspopup={phone || !canMake ? 'dialog' : 'menu'}
         aria-expanded={!!makeList}
         aria-keyshortcuts="Alt+Enter"
@@ -1355,7 +1373,7 @@ export function Capture(props: {
             </div>
             {held}
             <CaptureLine
-              tags={making ? { ...tagged.line, ...UNTAGGED } : tagged.line}
+              tags={holds ? tagged.line : { ...tagged.line, ...UNTAGGED }}
               id={ids.field}
               className="field"
               autoFocus
@@ -1376,23 +1394,23 @@ export function Capture(props: {
             />
             {kindFields}
             {offer}
-            {!making && linkLines}
+            {holds && linkLines}
             {list}
             {!making && time}
             {!making && row}
             {!making && rowLines}
             <div className="row caplinks">
-              {!making && detailsToggle('link')}
+              {holds && detailsToggle('link')}
               {addDayButton('link')}
               {!dueInDetails && addDueButton('link')}
-              {!making && tagged.plusTag}
+              {holds && tagged.plusTag}
               {makeButton('link')}
             </div>
-            <Fold open={details && !making} className="stack">
-              {detailsTime}
+            <Fold open={details && holds} className="stack">
+              {!making && detailsTime}
               {dueInDetails && addDueButton('link')}
-              {sendTo}
-              {weekPills}
+              {!making && sendTo}
+              {!making && weekPills}
               {tagged.field}
               {description}
               {attachments}
@@ -1430,7 +1448,7 @@ export function Capture(props: {
       <DesktopSheet fade={fade} onClose={step ? back : close} {...(slot?.anchor ? { anchor: slot.anchor } : {})}>
         <form ref={form} className="capform" onSubmit={submit} onKeyDownCapture={onFormKeys}>
           <CaptureLine
-            tags={making ? { ...tagged.line, ...UNTAGGED } : tagged.line}
+            tags={holds ? tagged.line : { ...tagged.line, ...UNTAGGED }}
             className="capinput"
             autoFocus
             aria-label={`Capture to ${place}`}
@@ -1453,7 +1471,7 @@ export function Capture(props: {
           {kindFields}
           {held}
           {offer}
-          {!making && linkLines}
+          {holds && linkLines}
           {list}
           {!making && (time || row) && (
             <div className="stack capbody">
@@ -1462,10 +1480,10 @@ export function Capture(props: {
             </div>
           )}
           {!making && rowLines}
-          <Fold open={details && !saved && !making} className="capdetails">
-            {detailsTime}
-            {sendTo}
-            {weekPills}
+          <Fold open={details && !saved && holds} className="capdetails">
+            {!making && detailsTime}
+            {!making && sendTo}
+            {!making && weekPills}
             {tagged.field}
             {description}
             {attachments}
@@ -1485,7 +1503,7 @@ export function Capture(props: {
                 <span className="row capacts">
                   {/* A place chosen is on the line over the others, and reached before them. */}
                   {!making && chosen && makeButton('capact')}
-                  {!making && detailsToggle('capact')}
+                  {holds && detailsToggle('capact')}
                   {addDayButton('capact')}
                   {addDueButton('capact')}
                   {(making || !chosen) && makeButton('capact')}
@@ -1519,7 +1537,7 @@ export function Capture(props: {
   return root ? createPortal(desktop, root) : desktop;
 }
 
-/** A kind's name has no tags, so a #word in it lights nothing and keeps no key. */
+/** A new home's name has no tags, so a #word in it lights nothing and keeps no key. */
 const UNTAGGED = { fills: () => null, onKeyDownCapture: () => undefined, describedBy: undefined };
 
 /** "today", "tomorrow" or "Fri Dec 4", after Due. */

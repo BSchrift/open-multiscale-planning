@@ -1,0 +1,1 @@
+Make it a… in Capture can make a note, with its description, tags, links and files.

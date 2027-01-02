@@ -635,11 +635,12 @@ The shared components live in `frontend/src/ui/components/ds`. Use them rather t
   - Capture keeps what's typed instead, for the next time it opens; its Cancel clears it.
   - `onEscape` is for one where Esc goes back a step first, as Capture's does after Make it a….
 - **Capture's Make it a…** (`screens/capture/make.tsx`): a button after its Add buttons, or ⌥Enter from any field, lists
-  what else it can make: a task in a project, a project, a practice or a goal. The list is a `Menu` under the popup, which
+  what else it can make: a task in a project, a note, a project, a practice or a goal. The list is a `Menu` under the popup, which
   typing shuts and goes on in the name (`onType`), and on phone a sheet of rows. Choosing one saves nothing. What was
   chosen takes the button's place, in bold with a chevron, a place on a line of its own; a kind's own fields take the
-  task's; and Back, with Esc, takes Cancel's. Save to Inbox, Add task, Add project, Add practice or Add goal says what
-  Enter does, on the filled button. At the accessibility text sizes on phone the button is that name's first word, since the
+  task's, though a note keeps its tags, description, links and files and adds Belongs to, which starts as Notes; and Back,
+  with Esc, takes Cancel's. Save to Inbox, Add task, Add note, Add project, Add practice or Add goal says what Enter does,
+  on the filled button. At the accessibility text sizes on phone the button is that name's first word, since the
   heading over it says the rest. For half a second after the popup or a list changes, a tap or a click on what has just
   come does nothing, and a key held down never does more than its first press.
 - **`Pill`** and **`useToast`** were built before the folder and are exported from it.

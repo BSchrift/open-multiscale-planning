@@ -919,7 +919,7 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
       await make.click();
       await screenStill(page);
       const rows = list.getByRole(phone ? 'button' : 'menuitem').filter({ hasText: /./ });
-      await expect(rows).toHaveCount(4);
+      await expect(rows).toHaveCount(5);
       // On the smallest phone at the largest text the list scrolls.
       for (const r of await rows.all()) {
         await r.scrollIntoViewIfNeeded();
@@ -939,6 +939,8 @@ for (const [width, height] of [...PHONES, ...WIDER]) {
       await page.getByRole('dialog', { name: 'Task in a project' }).getByRole('option', { name: new RegExp(NAMES[1]!) }).click();
       await page.clock.runFor(550);
       await whole(`a place chosen at ${size}`, [make, button('Back'), button('Add task')]);
+      await choose(`the list for a note at ${size}`, 'Note');
+      await whole(`a note at ${size}`, [sheet.getByRole('button', { name: 'Belongs to, Notes', exact: true }), button('Add details'), make, button('Back'), button('Add note')]);
       await choose(`the list again at ${size}`, 'Project');
       await button('Change dates').click();
       await whole(`a project at ${size}`, [sheet.getByRole('combobox', { name: 'Goal' }), sheet.locator('.daybox').first(), sheet.locator('.daybox').last(), make, button('Back'), button('Add project')]);

@@ -86,8 +86,9 @@ import { addedToWeek } from '../../components/week/ownAdd';
 import { nothingTagged, tagsNamed, TagFilter, useFilterTags, useTagFilter } from '../../components/ds';
 import { Sheet } from '../../components/Sheet';
 import { begun, progressOf } from '../../tour/progress';
-import { HomeList, useHomes } from '../notes/HomePicker';
-import type { HomeOption } from '../notes/HomePicker';
+import { HomeList } from '../notes/HomePicker';
+import { useHomes } from '../notes/homes';
+import type { HomeOption } from '../notes/homes';
 
 export default function Screen(props: ScreenProps) {
   const { stretchStart, stretchEnd } = props.params;

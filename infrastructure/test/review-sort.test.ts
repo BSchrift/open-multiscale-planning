@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { chmod, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, readFile, rename, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
@@ -170,6 +170,13 @@ describe('scripts/review-sort.sh', { concurrency: 8 }, () => {
     // Committed in part: the rest would go unread.
     await writeFile(join(dir, 'new.ts'), 'a');
     await assert.rejects(sort(), nothing);
+  });
+
+  it("answers in a worktree that links another's node_modules, as this repo's .gitignore leaves the link out", async () => {
+    const { dir, commit, sort } = await branch({ '.gitignore': await readFile(join(repo, '.gitignore'), 'utf8') });
+    await commit({ 'frontend/src/ui/a.tsx': 'a\n' });
+    await symlink(tmpdir(), join(dir, 'frontend/node_modules'));
+    assert.match(await sort(), /^quick: /);
   });
 
   it("answers nothing when the lines can't be counted", async () => {

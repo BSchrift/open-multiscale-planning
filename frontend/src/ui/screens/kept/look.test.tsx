@@ -172,9 +172,9 @@ describe('opened by its tutorial', () => {
   it('starts at the Inbox whatever there is to change, and a look round records nothing, Look back included', async () => {
     const t = await plan(some, tour);
     await waitFor(() => expect(step()).toBe('2. Inbox, nothing to decide'));
+    // The tutorial's first card is for the Inbox, and waits while Look back shows. It has its place once the step has drawn.
+    await waitFor(() => expect(document.querySelector('[data-tour="week-steps"]')).not.toBeNull());
     const before = await written(t);
-    // The tutorial's first card is for the Inbox, and waits while Look back shows.
-    expect(document.querySelector('[data-tour="week-steps"]')).not.toBeNull();
     await userEvent.click(screen.getByRole('button', { name: /^1\. Look back/ }));
     expect(await row('Stretch')).toBeVisible();
     expect(document.querySelector('[data-tour="week-steps"]')).toBeNull();

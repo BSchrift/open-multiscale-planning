@@ -701,7 +701,7 @@ func (a *account) get(recordType, id string) (record, bool) {
 // A test user's records share one partition, which DynamoDB holds to about 1,000 write units a second. A full batch
 // costs up to about 800 of them, since the by_seq index copies each record and a transaction bills twice, so writes of
 // full batches wait a second after the last one. Two back to back throttle, and prod's throttle alarm then stops the
-// next release. The local stack's DynamoDB throttles nothing, so there they don't wait.
+// next release. The local stack's stand-in, DynamoDB Local, has no such limit, so there they don't wait.
 func pauseAfterFullBatch() {
 	if !target.local() {
 		time.Sleep(time.Second)

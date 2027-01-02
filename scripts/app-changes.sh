@@ -8,6 +8,7 @@ is_test() {
   case "$1" in
     *.test.ts | *.test.tsx | *.spec.ts | *_test.go | */testdata/* | infrastructure/test/*) return 0 ;;
     frontend/e2e/* | frontend/electron/e2e/* | frontend/src/test/* | backend/integration/*) return 0 ;;
+    frontend/src/platform/testing.ts) return 0 ;;
     frontend/ios/App/UITests/* | frontend/ios/*/Tests/*) return 0 ;;
     *) return 1 ;;
   esac
@@ -25,14 +26,30 @@ is_app() {
 }
 
 # comments_alone <from> <to> <path>: whether only the file's comments change between two commits, which changes nothing
-# that runs. The file is the same in both once its whole-line comments are out. They stay in where the file has a string
-# of many lines (` or """), since a line of one can look like a comment.
+# that runs. The file is the same in both once its whole-line comments are out, and so is its mode. A Package.swift's
+# first comment names the Swift tools it's built with, so none of its are only words.
 # shortcut: reads // and /* */ alone, and only where they start a line; the others when one is stopped wrongly.
 comments_alone() {
   local before after
-  before="$(git show "$1:$3" 2>/dev/null | code)" && after="$(git show "$2:$3" 2>/dev/null | code)" && [ "$before" = "$after" ]
+  case "$3" in */Package.swift) return 1 ;; esac
+  before="$(mode "$1" "$3" && git show "$1:$3" 2>/dev/null | code)" || return 1
+  after="$(mode "$2" "$3" && git show "$2:$3" 2>/dev/null | code)" || return 1
+  [ "$before" = "$after" ]
 }
-code() { perl -0pe 'unless (/`|"""/) { s{^[ \t]*//+([ \t].*)?\n}{}gm; s{^[ \t]*/\*.*?\*/[ \t]*\n?}{}gms }'; }
+mode() { git ls-tree --format='%(objectmode)' "$1" -- "$2"; }
+
+# The code it's given without its whole-line comments. Reads from left to right, so that a comment or a string that
+# starts first is taken whole, whatever it holds: what's kept is in $1. Comments stay in where the file has a string of
+# many lines (` or """), since a line of one can look like a comment.
+code() {
+  perl -0pe '
+    unless (/`|"""/) {
+      s{
+        ^[ \t]* (?: //+ (?:[ \t][^\n]*)? \n | /\* .*? \*/ [ \t]* \n? )
+        | ( " (?:\\.|[^"\\\n])* " | \x27 (?:\\.|[^\x27\\\n])* \x27 | //[^\n]* | /\* .*? \*/ )
+      }{ $1 // "" }gmsex
+    }'
+}
 
 # app_change <from> <to>, with paths on stdin: prints the first that changes the app or the server, if one does.
 app_change() {

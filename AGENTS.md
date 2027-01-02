@@ -169,14 +169,16 @@ the files the change touches and how much code it changes, and names the rule th
 | --- | --- |
 | `none` | No one: only words, pictures, tests or comments change |
 | `quick` | `quick-reviewer` |
-| `ask` | `review-sorter` first, which gets the diff and nothing else, and answers `quick` or `both` |
+| `ask` | `review-sorter` first, which answers `quick` or `both` |
 | `both` | `quick-reviewer`, then `reviewer` once the first one's findings are fixed |
 
+- **The sorter gets the diff and nothing else:** the file that `git diff origin/main...HEAD > <file>` writes, and its
+  number of lines (`wc -l < <file>`), so that it knows when it has read to the end.
 - **A change can only move up.** Whoever builds or reads it may ask for more review than it was given, never for less. Run
   the script again when the change has grown.
 - **Each round has a fresh reviewer,** never one kept alive.
-- **A change to this file, to CLAUDE.md or to anything in `.claude` gets both,** though it's all words, since every agent
-  follows them.
+- **A change to the rules agents follow gets both,** though it's all words: this file, CLAUDE.md, `.mcp.json` or
+  anything in `.claude`, in any folder.
 
 They read the code before its description, prove what they doubt, and report the most serious first, with file and line.
 The builder fixes. The builder's role, the sorter's and both reviewers' are written down in

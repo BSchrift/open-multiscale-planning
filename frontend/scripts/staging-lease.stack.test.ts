@@ -3,6 +3,8 @@
 
 import { execFileSync, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
@@ -85,6 +87,31 @@ describe.skipIf(!ENDPOINT)("scripts/staging-lease.sh, staging's test users one r
     await run.said('holds staging');
     run.child.kill('SIGTERM');
     expect((await run.done).code).toBe(143);
+    expect(items(name)).toBe(0);
+  }, 60_000);
+
+  // The moment between taking them and running the step: an aws of its own takes the lease, then stops the script.
+  it('gives them back when it is stopped as it takes them', async () => {
+    const name = table();
+    const bin = mkdtempSync(join(tmpdir(), 'lease-'));
+    const real = execFileSync('sh', ['-c', 'command -v aws'], { encoding: 'utf8' }).trim();
+    writeFileSync(join(bin, 'aws'), `#!/bin/sh\n"${real}" "$@" || exit\ncase "$*" in *put-item*) kill -TERM "$PPID";; esac\n`, { mode: 0o755 });
+    const run = await lease(name, 'nightly', ['echo', 'ran'], { PATH: `${bin}:${process.env.PATH}` }).done;
+    expect(run.code).toBe(143);
+    expect(run.out).not.toContain('ran\n');
+    expect(items(name)).toBe(0);
+  }, 60_000);
+
+  it("leaves the holder's lease alone when it is stopped while it waits", async () => {
+    const name = table();
+    const first = lease(name, 'nightly', ['sh', '-c', 'echo first in; sleep 8']);
+    await first.said('first in');
+    const second = lease(name, 'release-staging of abc123', ['echo', 'second ran']);
+    await second.said('Waiting for');
+    second.child.kill('SIGTERM');
+    expect((await second.done).out).not.toMatch(/second ran|lapsed|Couldn't/);
+    expect(items(name)).toBe(1);
+    expect((await first.done).code).toBe(0);
     expect(items(name)).toBe(0);
   }, 60_000);
 
